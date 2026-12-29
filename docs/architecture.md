@@ -3,9 +3,9 @@
 ## 1. 总体分层与边界
 
 ```
-前端 UI (React + AntD，后续阶段接入)
-  ↓ 仅调用统一 API 客户端（1A-4）
-前端纯内核 (src/core: timebase.ts / transform.ts)
+前端 UI (React + AntD；1A-4 仅提供最小联调页，正式桌面工作区在 1B 接入)
+  ↓ 仅调用统一 API 客户端 (src/api/client.ts，1A-4 已实现)
+前端纯内核 (src/core: timebase.ts / transform.ts；src/editor: patch.ts / history.ts，1A-4 已实现)
   ↓ JSON / REST /api/v1（业务路由 1A-2 起）
 后端纯内核 (app/core: timebase.py / transform.py / schemas / plugins / renderers.ir)
   ↓ 读写模型与纯函数计算（1A-1 不触盘）

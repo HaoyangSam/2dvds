@@ -21,9 +21,24 @@ npm ci
 npm run typecheck
 npm run test:core
 
-# 一键全量验收（推荐；兼容 Windows PowerShell 5.1 与 PowerShell 7）
+# 一键全量验收（推荐；5 步门禁含生产构建，兼容 Windows PowerShell 5.1 与 PowerShell 7）
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\admin\Documents\2dvds\scripts\run_tests.ps1
 ```
+
+## 本地启动前后端联调（1A-4）
+
+```powershell
+# 终端 1：后端（建议显式指定 DVDS_HOME 隔离测试运行目录；默认端口对齐 Vite 代理 8765）
+cd C:\Users\admin\Documents\2dvds\backend
+$env:DVDS_HOME = Join-Path $env:TEMP 'dvds_dev_home'
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8765
+
+# 终端 2：前端 Vite（访问 http://127.0.0.1:5173/，/api/* 自动代理至 http://127.0.0.1:8765）
+cd C:\Users\admin\Documents\2dvds\frontend
+npm run dev
+```
+- Vite 代理目标可通过环境变量 `DVDS_BACKEND_ORIGIN` 覆盖（默认 `http://127.0.0.1:8765`），同源访问无需额外开启后端 CORS。
+- 联调页位于 `http://127.0.0.1:5173/`，仅用于健康检查、项目新建/打开/保存/关闭与本地草稿名称撤销/重做验证，不是正式桌面工作区。
 
 ## 契约同步流程
 

@@ -6,7 +6,16 @@
 
 - **阶段 1A-1（纯底层内核与 Schema）：已完成并通过全部测试**，详见 `docs/stage-reports/1A-1.md`。
 - **阶段 1A-2（基础持久化与最小 API）：已完成并通过全部测试**，详见 `docs/stage-reports/1A-2.md`。
-- 尚未开始：1A-3（WAL 崩溃恢复/在线备份/另存为/自动保存与恢复分档/会话接管/文件账本对账）、1A-4（前端基础接入与联调）。未经确认不进入下一阶段。
+- **阶段 1A-3（可靠性机制）：已完成并通过全部测试**，详见 `docs/stage-reports/1A-3.md`。
+- **阶段 1A-4（前端基础接入与 1A 统一验收）：已完成并通过全部测试与浏览器实测**，详见 `docs/stage-reports/1A-4.md`。
+- **阶段 1A 全部完成**；后续 1B（字体扫描/导入预览、角色基础编辑与正式桌面工作区）需用户确认后开工。
+
+## 1A-4 新增实现内容
+
+- 前端统一 API 客户端 `frontend/src/api/client.ts`：完整类型定义（`src/api/types.ts`）、`X-Request-ID` 自动注入与透传、`ErrorResponse` 结构化映射为 `ApiClientError`、`warnings` 回调、超时与网络错误区分，封装 1A-2/1A-3 全部 18 个接口方法。
+- 前端撤销/重做纯内核 `frontend/src/editor/history.ts` 与 `patch.ts`：不可变字段补丁、精确恢复新增/删除键、逆序反向回放、上限 100 步、`merge_key` 500ms 滑动窗口合并与首尾折叠、净零变化剔除、新编辑清空 redo、`clear()` 双栈清空不改外部数据。
+- 最小 Ant Design 联调页（`src/App.tsx`，明确标注非最终桌面 UI）+ Vite `/api` 代理（默认转发至 `http://127.0.0.1:8765`）。
+- 一键验收脚本 `scripts/run_tests.ps1` 升级为 5 步门禁（Schema 导出、后端 pytest、前端类型检查、前端 Node 测试、Vite 生产构建）。
 
 ## 1A-2 新增实现内容
 
