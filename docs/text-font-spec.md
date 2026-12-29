@@ -1,4 +1,4 @@
-# 文字与字体规范（Schema 契约已在 1A-1 冻结，字体管理与排版在后续阶段）
+# 文字与字体规范（Schema 契约在 1A-1 冻结；字体管理 1B 交付；文字排版/文字动画/字幕轨阶段 4 已交付）
 
 ## 1. 字体与色彩、文本框边界（1A-1 已实现 Schema）
 
@@ -18,4 +18,12 @@
 ## 3. 字体管理实现进度与后续边界
 
 - **1B 字体管理第一版（已实现并通过测试与真实浏览器验收）**：完成字体扫描（跳过系统 `.fon` 标记不支持；`.ttc` 支持扫描 `face_index` 与 CSS family 预览，暂不支持上传导入 `.ttc` 并返回明确 422 提示）、系统字体身份登记与项目字体导入注册、分页与家族搜索、预览（系统字体 CSS family 本地引用；导入字体受控 `@font-face` URL，服务端响应前核对磁盘 SHA-256 防篡改换脸）、设为默认字体（写 `project_settings.default_font_id` 并纳入乐观锁与引用保护）、缺失/版本差异三类检测（`resolved/missing/version_mismatch`）与基础配置管理。字体上传上限默认 50MB（可在运行设置调整），分块流式写 `cache/.incoming/` 临时文件、magic+fontTools 校验后接 `file_operation_journal` 落盘为 `assets/fonts/<font_asset_id>_v1.<ext>`。导入必须先勾选核对声明（未勾选 422 零落盘）。
-- **阶段 4 文字排版与绘制（仍未实现，不在 1B 提前开发）**：完整文字排版引擎、画布文字绘制、字体文件烘焙/图集与文字动画均留待阶段 4 或对应后续阶段独立设计实施；`TextEntity`/`TextStyle` Schema 已冻结，但 1B 不提供文字编辑排版功能。
+- **阶段 4 文字排版、绘制、文字动画与字幕轨（已交付并通过统一验收，详见 `docs/stage-reports/4.md`）**：
+  - **Schema 与场景文字节点**：`TextEntity`/`TextStyle` 在 1A-1 原字段名、类型与约束基础上未改名/删除；`SceneNode` 增加 `node_kind='text'` 与 `text: TextNodeContent`（`text_kind ∈ {title, subtitle, label, dialogue}`、`content` 原样保留换行、`box_mode ∈ {fixed, auto}`、`style: TextStyle`）。非 text 节点携带 `text` 或 text 节点携带 `asset_id`/`character_id`/`base_expression != 'normal'` 均被 Schema 与 SQLite CHECK 双重 422/拒绝。显示宽度修改只换算 `scale_x`（`lock_aspect_ratio=True` 时联动 `scale_y`），`geometry.base_width/base_height` 永不被改写。
+  - **排版引擎（纯内核 + FreeType 测量）**：`core/text_layout.py` 支持中文/英文/数字/中英文标点混排、显式 `\n`/`\r\n` 分行、按 grapheme 自动换行、字间距 `letter_spacing_px`、行高 `font_size_px * line_height_ratio`、左/中/右水平对齐与上/中/下垂直对齐（超宽负偏移如实输出不夹 0）、`box_mode='fixed'|'auto'`（auto 计算 `layout_width/layout_height` 不改 `geometry`）。`warn` 溢出保留全文并给出 `overflowed=true` 与 `overflow_px_x/y`；`ellipsis` 按 `max_lines` 截断末行为 `base_width` 内最长前缀 + `'…'`，输出 `truncated=true` 与实际截断 grapheme 数（极端窄框连省略号都放不下时保底 `'…'`）。
+  - **Grapheme 保护与不冒充塑形**：`text_graphemes.py` 与 TS 端同源，保护组合音符（如 `e+U+0301`）、ZWJ 家庭/职业 Emoji、Emoji 肤色修饰符、VS16、国旗区域指示符对、CRLF（14 组共享向量 Python/Node 双端一致）。cmap 缺字写入 `unsupported_characters`（`\n`、ZWJ、VS16 不误报）；阿拉伯等复杂连写脚本特征列入 `unsupported_features` 并在预检阻断。
+  - **明确不支持的排版能力（不虚标）**：**不支持竖排文字（vertical writing mode）**；**不做 HarfBuzz 级复杂连写塑形**（阿拉伯字母连写变形、印度系复杂合字等不保证字形正确，故检测后阻断而非输出错误字形）；**不伪造合成粗体**——请求 `font_weight` 与绑定静态字面不符时附 `FONT_FACE_STYLE_DIFFERS` 警告并按真实字面字重渲染（可变字体则按 `wght` 轴值设置 FreeType 变体）。
+  - **光栅渲染与缓存**：后端 `renderers/text_render.py` + `text_render_service.py` 用 Pillow FreeType 生成 RGBA PNG 样张（支持填充 RGBA、描边宽度/颜色、阴影偏移/模糊、`style.opacity`、分段高亮色；`style.italic=True` 在 Pillow 样张中使用 0.26 系数合成右倾斜切并自动外扩防裁切边距——合成 TTF/非斜体字面无原生斜体轮廓时后端不会静默忽略 italic，前端 Konva 则同时用浏览器 `fontStyle=italic` 渲染；`italic=False` 默认路径画布尺寸与原公式完全一致；外扩描边/阴影边距不裁切，同输入字节确定一致）。LRU 缓存绑定 `(path, file_sha256, face_index)`。`.woff2` 可直接加载；`.ttc` 通过系统字体扫描引用 `face_index` 加载（上传导入 `.ttc` 按 1B 边界仍拒绝）。**不做字体文件烘焙/图集（glyph atlas）**，前端画布直接按后端 layout 行/段偏移用 Konva `Text` 绘制。
+  - **缺字体铁律（无任何例外）**：字体文件移走/丢失时 batch layout 该项 `layout=None`（即使设了项目默认字体也不顶替，同批其他节点正常排版）；样张接口返回 `409 TEXT_FONT_MISSING`；前端画布只画红虚线警示框与固定提示 `⚠ 字体缺失（未静默替换）` 而不画原正文，属性面板显示缺字体 Alert 并提供去字体面板/显式换字体入口；预检 `missing_fonts` 非空 `ready=false`。
+  - **版本差异诚实提示**：文件 SHA 与登记 `expected_sha256` 不符时 `font_status='version_mismatch'`、附 `FONT_VERSION_MISMATCH` 警告但按真实当前文件排版（预检中非阻断）；E2E 实测改字节后重排并提示。
+  - **文字动画与字幕**：时间轴 `text` 事件支持 `typewriter`（channel `typewriter`）与 `subtitle_highlight`（channel `highlight`），文字节点同时支持 `motion` 的 `position/scale/opacity` 淡入平移缩放；字幕轨独立 revision、硬/软重叠裁决、`absolute` 与 `audio_relative`（需给锚点起点映射，未给绝不按 0 激活）锚定、`shift` 联动平移与 SRT 导入导出（导出只含已保存轨 `enabled=true` 的句）均已实现。详见 `docs/api.md`、`docs/animation-dsl.md` 与 `docs/data-schema.md` 第 8 节。

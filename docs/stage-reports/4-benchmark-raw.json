@@ -1,0 +1,149 @@
+{
+  "generated_at": "2026-12-29T13:12:51.687458+00:00",
+  "pure_cpu": true,
+  "gpu_used": false,
+  "note": "全部测试字体由 fontTools 在临时目录现场合成；未复制或分发任何系统字体。未使用 GPU 加速。",
+  "environment": {
+    "cpu_model": "Intel(R) Core(TM) i5-10400 CPU @ 2.90GHz",
+    "logical_cores": 12,
+    "python_version": "3.11.18 (main, Dec 15 2026, 20:43:22) [MSC v.1944 64 bit (AMD64)]",
+    "platform": "Windows-10-10.0.19044-SP0",
+    "machine": "AMD64",
+    "total_ram_gb": 15.65
+  },
+  "benchmarks": {
+    "single_text_1000_chars_layout": {
+      "iterations": 50,
+      "warmup_iterations": 5,
+      "sample_size": 1,
+      "mean_ms": 11.8722,
+      "p50_ms": 11.8196,
+      "p95_ms": 12.3157,
+      "max_ms": 12.9384,
+      "min_ms": 11.5226,
+      "ops_per_sec": 84.23,
+      "content_chars": 1000,
+      "layout_lines": 31
+    },
+    "batch_200_text_nodes_layout": {
+      "iterations": 30,
+      "warmup_iterations": 3,
+      "sample_size": 200,
+      "mean_ms": 122.4832,
+      "p50_ms": 120.2812,
+      "p95_ms": 145.8787,
+      "max_ms": 146.2483,
+      "min_ms": 118.9472,
+      "ops_per_sec": 8.16,
+      "item_count": 200,
+      "all_ok_count": 200
+    },
+    "subtitle_1000_cues_overlap_and_eval": {
+      "overlap_check": {
+        "iterations": 100,
+        "warmup_iterations": 5,
+        "sample_size": 1000,
+        "mean_ms": 88.0798,
+        "p50_ms": 87.2239,
+        "p95_ms": 89.2682,
+        "max_ms": 118.9289,
+        "min_ms": 86.6326,
+        "ops_per_sec": 11.35
+      },
+      "validate_cues": {
+        "iterations": 100,
+        "warmup_iterations": 5,
+        "sample_size": 1000,
+        "mean_ms": 91.5534,
+        "p50_ms": 90.8154,
+        "p95_ms": 95.9067,
+        "max_ms": 103.768,
+        "min_ms": 89.8896,
+        "ops_per_sec": 10.92
+      },
+      "evaluate_at": {
+        "iterations": 200,
+        "warmup_iterations": 10,
+        "sample_size": 1000,
+        "mean_ms": 4.3271,
+        "p50_ms": 4.3197,
+        "p95_ms": 4.4125,
+        "max_ms": 4.5298,
+        "min_ms": 4.2609,
+        "ops_per_sec": 231.1
+      },
+      "active_count_at_1500s": 1
+    },
+    "srt_1000_parse_serialize": {
+      "parse_srt": {
+        "iterations": 100,
+        "warmup_iterations": 5,
+        "sample_size": 1000,
+        "mean_ms": 6.4763,
+        "p50_ms": 5.4026,
+        "p95_ms": 5.7104,
+        "max_ms": 32.4188,
+        "min_ms": 5.2675,
+        "ops_per_sec": 154.41
+      },
+      "serialize_srt": {
+        "iterations": 100,
+        "warmup_iterations": 5,
+        "sample_size": 1000,
+        "mean_ms": 11.8968,
+        "p50_ms": 11.5249,
+        "p95_ms": 12.0597,
+        "max_ms": 37.182,
+        "min_ms": 11.3779,
+        "ops_per_sec": 84.06
+      },
+      "srt_text_bytes": 97517,
+      "parsed_count": 1000
+    },
+    "freetype_cache_hit": {
+      "iterations": 200,
+      "warmup_iterations": 1,
+      "sample_size": 1,
+      "mean_ms": 12.0043,
+      "p50_ms": 11.9206,
+      "p95_ms": 12.328,
+      "max_ms": 17.0713,
+      "min_ms": 11.5696,
+      "ops_per_sec": 83.3,
+      "cache_stats_initial_cleared": {
+        "font_meta_entries": 0,
+        "sha_entries": 0,
+        "measure_entries": 0
+      },
+      "cache_stats_after_1_cold": {
+        "font_meta_entries": 1,
+        "sha_entries": 1,
+        "measure_entries": 63
+      },
+      "cache_stats_after_201_total": {
+        "font_meta_entries": 1,
+        "sha_entries": 1,
+        "measure_entries": 63
+      }
+    },
+    "raster_png_with_stroke_shadow": {
+      "iterations": 30,
+      "warmup_iterations": 3,
+      "sample_size": 1,
+      "mean_ms": 30.5722,
+      "p50_ms": 30.5466,
+      "p95_ms": 30.9274,
+      "max_ms": 31.1417,
+      "min_ms": 30.3248,
+      "ops_per_sec": 32.71,
+      "png_byte_size": 12163,
+      "line_count": 5,
+      "scale": 1.0
+    }
+  },
+  "cleanup": {
+    "temp_root": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_bench4_879n9qrk",
+    "temp_root_removed": true,
+    "dvds_home_env": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_bench4_879n9qrk\\dvds_home"
+  }
+}

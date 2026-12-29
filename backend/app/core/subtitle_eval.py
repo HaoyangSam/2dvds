@@ -113,42 +113,54 @@ def find_subtitle_overlaps(
     for nid in sorted(by_node):
         group = by_node[nid]
         n = len(group)
+        # 预计算每个启用 cue 的解析区间，避免内层 O(N^2) 循环反复执行 Fraction/锚点解析。
+        # 输出仍严格按原始 group 的 (i, j) 字典序追加，保证与逐对朴素实现结果完全一致。
+        enabled_flags = [bool(c.enabled) for c in group]
+        resolved_cache: list[tuple[int, int, int, int] | None] = [None] * n
+        rel_cache: list[tuple[Fraction, Fraction] | None] = [None] * n
+        for k in range(n):
+            if not enabled_flags[k]:
+                continue
+            try:
+                rb = resolve_cue_bounds_us(group[k], fps_num, fps_den, mapping)
+            except DomainError as exc:
+                if exc.code not in ("AUDIO_ANCHOR_UNRESOLVED",):
+                    raise
+                rb = None
+            resolved_cache[k] = (rb[0].numerator, rb[0].denominator, rb[1].numerator, rb[1].denominator) if rb is not None else None
         for i in range(n):
+            if not enabled_flags[i]:
+                continue
+            a = group[i]
+            resolved_a = resolved_cache[i]
             for j in range(i + 1, n):
-                a, b = group[i], group[j]
-                if not a.enabled or not b.enabled:
+                if not enabled_flags[j]:
                     continue
-                resolved_a: tuple[Fraction, Fraction] | None = None
-                resolved_b: tuple[Fraction, Fraction] | None = None
-                try:
-                    resolved_a = resolve_cue_bounds_us(a, fps_num, fps_den, mapping)
-                except DomainError as exc:
-                    if exc.code not in ("AUDIO_ANCHOR_UNRESOLVED",):
-                        raise
-                try:
-                    resolved_b = resolve_cue_bounds_us(b, fps_num, fps_den, mapping)
-                except DomainError as exc:
-                    if exc.code not in ("AUDIO_ANCHOR_UNRESOLVED",):
-                        raise
-
-                overlap = False
+                b = group[j]
+                resolved_b = resolved_cache[j]
                 if resolved_a is not None and resolved_b is not None:
-                    s = max(resolved_a[0], resolved_b[0])
-                    e = min(resolved_a[1], resolved_b[1])
-                    overlap = s < e
-                elif (
-                    a.anchor.anchor_mode == "audio_relative"
-                    and b.anchor.anchor_mode == "audio_relative"
-                    and a.anchor.audio_clip_instance_id == b.anchor.audio_clip_instance_id
-                ):
-                    ra = _relative_domain_bounds(a, fps_num, fps_den)
-                    rb = _relative_domain_bounds(b, fps_num, fps_den)
-                    overlap = max(ra[0], rb[0]) < min(ra[1], rb[1])
+                    asn, asd, aen, aed = resolved_a
+                    bsn, bsd, ben, bed = resolved_b
+                    # 精确有理数比较：b_start >= a_end 或 a_start >= b_end 时必不重叠（半开区间）
+                    if bsn * aed >= aen * bsd or asn * bed >= ben * asd:
+                        continue
+                    overlap = True
                 else:
-                    # 跨绝对/音频域或不同未知音频锚点：无法确定区间时不静默假设，记入未检查列表
-                    pair = SubtitleOverlapPair(a.cue_id, b.cue_id, nid, warning_only=True, cross_domain_unchecked=True)
-                    res.unchecked_cross_domain.append(pair)
-                    continue
+                    if rel_cache[i] is None:
+                        rel_cache[i] = _relative_domain_bounds(a, fps_num, fps_den)
+                    if rel_cache[j] is None:
+                        rel_cache[j] = _relative_domain_bounds(b, fps_num, fps_den)
+                    rel_a, rel_b = rel_cache[i], rel_cache[j]
+                    if (
+                        a.anchor.anchor_mode == "audio_relative"
+                        and b.anchor.anchor_mode == "audio_relative"
+                        and a.anchor.audio_clip_instance_id == b.anchor.audio_clip_instance_id
+                    ):
+                        overlap = max(rel_a[0], rel_b[0]) < min(rel_a[1], rel_b[1])
+                    else:
+                        pair = SubtitleOverlapPair(a.cue_id, b.cue_id, nid, warning_only=True, cross_domain_unchecked=True)
+                        res.unchecked_cross_domain.append(pair)
+                        continue
 
                 if overlap:
                     both_soft = bool(a.allow_overlap and b.allow_overlap)

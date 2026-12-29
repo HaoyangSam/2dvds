@@ -233,3 +233,38 @@
 - 场景与快照：`SCENE_NOT_FOUND`、`SCENE_SCHEMA_NOT_READY`、`SCENE_NODE_REFERENCED_BY_TIMELINE`、`SCENE_SNAPSHOT_REPAIRED`（警告）、`SCENE_SNAPSHOT_STALE_SKIPPED`（警告）。
 - 时间轴：`TIMELINE_NOT_FOUND`、`TIMELINE_EVENT_KIND_UNSUPPORTED`、`TIMELINE_TARGET_NOT_FOUND`、`TIMELINE_TARGET_TYPE_MISMATCH`、`TIMELINE_OVERLAP_CONFLICT`（409 硬冲突）、`TIMELINE_OVERLAP_WARNING`（软重叠警告）、`TIMELINE_ORPHAN_EVENTS_REMOVED`（警告，提示同事务清理事件数）、`TIMELINE_SNAPSHOT_STALE_SKIPPED`（警告）。
 - 表情与模板：`EXPRESSION_COMPONENT_NOT_FOUND`、`ACTION_PRESET_NOT_FOUND`、`ACTION_PRESET_EVENT_OUT_OF_RANGE`（422 时长越界）；并复用 1A/2 的 `REVISION_CONFLICT`、`COMMAND_CONFLICT`、`CHARACTER_IN_USE`、`CHARACTER_NOT_FOUND`、`ASSET_IN_USE`、`SNAPSHOT_EXPORT_FAILED`、`IMAGE_FILE_INVALID` 等。
+
+## 阶段 4 API 增量
+
+全部端点均挂载于当前打开项目会话且逐一执行 `_assert_project_id(request, project_id)`：URL 中 `project_id` 与当前会话项目不一致时返回 **409 `PROJECT_ID_MISMATCH`**（见 `test_i_cross_project_and_project_id_mismatch_guards`），防止跨项目串写。
+
+### 文字排版、真实字体样张与预检（`api/v1/text.py`，前缀 `/api/v1/projects/{project_id}`）
+
+| 方法 | 路径 | 请求体与响应/行为 |
+|---|---|---|
+| POST | `/text-layout/batch` | body `TextLayoutBatchRequest { items: TextEntity[] }`（上限 1000）。返回 `TextNodeLayoutBatchResponse { items: TextNodeLayoutItem[], elapsed_ms }`，每项含 `id, ok, font_status('resolved'/'missing'/'version_mismatch'), layout, warnings, error_code, message`。字体缺失时该项 `ok=false, font_status='missing', layout=None, error_code='TEXT_FONT_MISSING'`，**同批其他正常项仍完整排版，绝不拿默认字体替代**；`expected_sha256` 不符时 `font_status='version_mismatch'` 并按当前真实文件计算（附 `FONT_VERSION_MISMATCH` 警告） |
+| POST | `/text-render/preview-png` | body `TextRenderPreviewRequest { entity: TextEntity, scale: float=1.0 (0.25..4.0) }`。返回 `image/png`（RGBA），响应头带 `X-Font-Status` 与 `X-Text-Layout-Lines`；含描边/阴影自动外扩边距不裁切，`style.italic=True` 时按 0.26 系数合成右倾斜切并外扩防裁切；同输入两次返回字节完全一致。字体缺失或无法 FreeType 光栅化返回 **409 `TEXT_FONT_MISSING`** |
+| POST | `/scenes/{scene_id}/text-preflight` | body `TextPreflightRequest { scene?, timeline_events?, subtitle_cues?, audio_anchor_starts_us?, time_us=0 }`（草稿字段省略时取已保存版本；传入草稿只读不写库、不改任何 revision）。返回 `TextPreflightReport`：`ready` 仅受 `missing_fonts`、`overflow_items`（仅 `warn` 溢出）、`unsupported_char_items`、`unsupported_feature_items`、`unresolved_audio_anchor_cues` 阻断影响；`ellipsis_truncated_items` 与 `version_mismatch_fonts` 为非阻断列表。`checked_text_node_count`/`checked_subtitle_cue_count` 给出实际检查计数；溢出始终检查完整终态文本 |
+
+### 字幕轨、shift 与 SRT（`api/v1/subtitles.py`，前缀 `/api/v1/projects/{project_id}/scenes/{scene_id}`）
+
+| 方法 | 路径 | 请求体与响应/行为 |
+|---|---|---|
+| GET | `/subtitles` | 返回 `SubtitleTrackView`；从未保存过时返回 `exists=false, revision=0, cues=[]` |
+| PUT | `/subtitles` | body `SaveSubtitleTrackRequest { base_revision, command_id, cues[], audio_anchor_starts_us? }`。`audio_anchor_starts_us` 仅用于保存时跨域重叠精确检查，**不写入事实表**。乐观锁不符 409 `REVISION_CONFLICT`（`details.current_revision`），`command_id` 重放幂等（`idempotent_replay=true`）/不同请求同 ID 409 `COMMAND_CONFLICT`。硬重叠 409 `SUBTITLE_OVERLAP_CONFLICT`（附冲突 cue ID，DB/快照零写）；软重叠成功并返回警告码 **`SUBTITLE_OVERLAP_WARNING`**（时间轴事件软重叠则为 `TIMELINE_OVERLAP_WARNING`）。非字幕/不存在目标 422 `SUBTITLE_TARGET_NOT_SUBTITLE`。成功字幕 `revision` +1（不改场景/时间轴 revision）并导出 `.subtitles.json`；写盘失败仍 200 `snapshot_synced=false` |
+| GET | `/subtitles/snapshot-status` | 返回 `SubtitleTrackSnapshotStatusResponse`（DB revision 与磁盘/账本快照同步状态） |
+| POST | `/subtitles/snapshot-retry` | 从 SQLite 当前字幕轨 revision 重新导出 `.subtitles.json`，字幕 `revision` 不变 |
+| POST | `/subtitles/shift` | body `SubtitleShiftRequest { base_revision, timeline_base_revision?, text_node_id?, delta_us, sync_timeline_events=true, command_id }`。单事务平移指定字幕（`absolute` 改 `start_us`、`audio_relative` 改 `offset_us`）及受影响字幕节点上的 `motion`/`text` 事件起点。起点 `<0` 返回 422 整体回滚；受影响事件为 `frame` span 返回 **422 `SUBTITLE_SHIFT_FRAME_EVENT_UNSUPPORTED`** 整体回滚；`base_revision` 过期 409 零写。返回 `SubtitleShiftResult`（移动 cue 数、移动事件数、字幕与时间轴最新 revision），成功两份 JSON 同步 |
+| POST | `/subtitles/parse-srt` | body 含 `srt_text`（`SrtParseRequest`）。纯解析返回 `SrtParseResponse`（毫秒 ×1000 精确转整数微秒），支持 UTF-8 BOM/CRLF/多行；格式错、`end<=start` 或非法时间数字返回 **422 `SRT_INVALID`**（详情含行号线索）。**接口绝不写库**，前后字幕 revision 不变 |
+| POST | `/subtitles/export-srt` | body `SrtExportRequest { audio_anchor_starts_us? }`（可空）。按**已保存**字幕轨导出 `text/plain`（UTF-8、CRLF、序号 1..N），仅导出 `enabled=true` 句；含未解析 `audio_relative` 句返回 **409 `AUDIO_ANCHOR_UNRESOLVED`**（提供正确映射后可导出）；非整毫秒微秒按纯整数半向上规则换算到毫秒 |
+
+### 场景接口在阶段 4 的增量（`api/v1/scenes.py`）
+- `SceneNode` 支持 `node_kind='text'` 与 `text`；`POST /scenes/{scene_id}/save` 采用差量节点保存，删除被字幕引用的文字节点未确认时返回 **409 `SCENE_NODE_REFERENCED_BY_SUBTITLE`**；传 `remove_orphan_subtitle_cues=True` 后单事务清理孤儿 cue 并令字幕轨 `revision` +1（`SaveSceneResult.removed_subtitle_cue_count` 返回清理数）。`POST /scenes/{scene_id}/save` 与 `GET /scenes/{scene_id}/preview-ir` 对文字节点返回 `RenderNode.kind='text'`、`text` payload 非空、`asset_ref=None`；`POST /scenes/preview-ir` 与时间轴预览请求支持透传 `subtitle_cues` 与 `audio_anchor_starts_us`。
+- 字体相关既有接口行为增强：移除被文字引用的导入字体底层资产返回 `409 ASSET_IN_USE`（引用标签含 `scene_text` 中文场景/节点说明）、移除项目字体登记（导入或系统）返回 `409 FONT_IN_USE`；`GET /fonts/missing-check` 的 `used_by` 包含文字节点引用项。
+
+### 阶段 4 新增主要错误码与警告码
+- 文字：`TEXT_FONT_MISSING`（409，缺字绝不替换）、`TEXT_FONT_FILE_NOT_FOUND`（409）；排版结果内 `font_status='version_mismatch'` 非致命（`error_code` 为空或按字段记录，warnings 附 `FONT_VERSION_MISMATCH`）。
+- 字幕：`SUBTITLE_OVERLAP_CONFLICT`（409 硬重叠）、`SUBTITLE_TARGET_NOT_SUBTITLE`（422）、`SCENE_NODE_REFERENCED_BY_SUBTITLE`（409 节点被字幕引用）、`SUBTITLE_TRACK_NOT_FOUND`（404）、`AUDIO_ANCHOR_UNRESOLVED`（409，缺锚点映射导出/负起点等）、`SRT_INVALID`（422）。
+- shift：`SUBTITLE_SHIFT_FRAME_EVENT_UNSUPPORTED`（422，frame span 事件不支持平移整体回滚）、`SUBTITLE_SHIFT_SPAN_MODE_UNSUPPORTED`（422）；时间/位置非法沿用 422 校验错误。
+- 警告码：字幕软重叠 **`SUBTITLE_OVERLAP_WARNING`**；时间轴软重叠 `TIMELINE_OVERLAP_WARNING`；字体哈希差异 `FONT_VERSION_MISMATCH`（非阻断）；请求字重与静态字面不符 `FONT_FACE_STYLE_DIFFERS`（非阻断）；省略截断仅为报告列表 `ellipsis_truncated_items` 不报错码。
+

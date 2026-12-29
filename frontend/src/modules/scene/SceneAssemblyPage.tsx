@@ -433,10 +433,10 @@ export default function SceneAssemblyPage(props: Props) {
       textKind: textKindPick,
       content: isTitle ? '新建标题文字' : isSub ? '字幕占位文本' : TEXT_KIND_LABELS[textKindPick],
       font: { font_id: pf.font_id, source_type: pf.source_type },
-      baseWidth: Math.round(draft.width * 0.8),
+      baseWidth: Math.round(draft.width * 0.6),
       baseHeight: isTitle || isSub ? 120 : 96,
-      x: draft.width / 2,
-      y: isSub ? Math.round(draft.height * 0.84) : Math.round(draft.height * 0.25),
+      x: draft.camera?.x ?? 0,
+      y: (draft.camera?.y ?? 0) + (isTitle ? -Math.round(draft.height * 0.28) : isSub ? Math.round(draft.height * 0.32) : 0),
       layerOrder: Math.max(0, ...draft.nodes.filter((n) => n.parent_node_id === null).map((n) => n.layer.layer_order)) + 1,
     });
     applyDraftChange({ ...draft, nodes: [...draft.nodes, node] }, null, '添加文字节点');
@@ -741,6 +741,14 @@ export default function SceneAssemblyPage(props: Props) {
                     return (
                       <Card size="small" title="文字内容与样式（仅本地草稿）" style={{ background: '#fcfcff' }} data-testid="text-style-panel">
                         <Space direction="vertical" size={6} style={{ width: '100%' }}>
+                          <Space wrap size={4}>
+                            <span style={{ fontSize: 12 }}>文字类型</span>
+                            <Select
+                              size="small" style={{ width: 175 }} value={tc.text_kind} data-testid="text-kind-prop-select"
+                              onChange={(v) => patchText((x) => ({ ...x, text_kind: v }), null, '切换 text_kind')}
+                              options={(['title', 'subtitle', 'label', 'dialogue'] as TextKind[]).map((k) => ({ value: k, label: `${k}（${TEXT_KIND_LABELS[k]}）` }))}
+                            />
+                          </Space>
                           <Input.TextArea
                             size="small" autoSize={{ minRows: 3, maxRows: 8 }} value={tc.content}
                             onChange={(e) => patchText((t) => ({ ...t, content: e.target.value }), `tc:${selectedNode.node_id}`, '修改文字内容')}

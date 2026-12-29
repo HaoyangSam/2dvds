@@ -779,3 +779,352 @@ def test_i_cross_project_and_project_id_mismatch_guards(env, tmp_path):
     assert rb_sub.status_code == 404
     rb_pre = client.post(f"/api/v1/projects/{pid_b}/scenes/{scene_id}/text-preflight", json={})
     assert rb_pre.status_code == 404
+
+
+def test_e5_text_motion_position_opacity_timeline_save_and_preview_ir(env):
+    client, _app, pid, tp = env
+    font = _import_ttf_http(client, pid, _synth_ttf(tp / "e5_motion.ttf"))
+    tn = _text_node(new_id("sno"), font["font_id"], "淡入移动标题")
+    tn.transform.x = 0.0
+    # 先用文字节点建场景，非文字对照取背景 RenderNode（kind='background'）
+    r = client.post(f"/api/v1/projects/{pid}/scenes", json={"name": "E5场景", "nodes": [tn.model_dump(mode="json")], "command_id": _cmd()})
+    assert r.status_code == 200, r.text
+    sid = r.json()["scene"]["id"]
+
+    # 时间轴保存针对文字节点的 motion（position + opacity）事件
+    ev_pos = {
+        "id": new_id("evt"), "event_kind": "motion", "target_instance_id": tn.node_id, "track_id": "trk_pos_1",
+        "channel": "position", "span": {"mode": "microsecond", "start_us": 1_000_000, "duration_us": 2_000_000},
+        "anchor": {"anchor_mode": "absolute", "offset_us": 0}, "priority": 0, "allow_overlap": False, "easing": "linear",
+        "params": {"kind": "transform", "target_x": 120.0},
+    }
+    ev_opa = {
+        "id": new_id("evt"), "event_kind": "motion", "target_instance_id": tn.node_id, "track_id": "trk_opa_1",
+        "channel": "opacity", "span": {"mode": "microsecond", "start_us": 1_000_000, "duration_us": 2_000_000},
+        "anchor": {"anchor_mode": "absolute", "offset_us": 0}, "priority": 0, "allow_overlap": False, "easing": "linear",
+        "params": {"kind": "transform", "target_opacity": 0.4},
+    }
+    tl_url = f"/api/v1/projects/{pid}/scenes/{sid}/timeline"
+    r_tl = client.put(tl_url, json={"base_revision": 0, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_pos, ev_opa]})
+    assert r_tl.status_code == 200, r_tl.text
+
+    def text_ir_at(t_us: int) -> dict:
+        resp = client.get(f"/api/v1/projects/{pid}/scenes/{sid}/preview-ir", params={"time_us": t_us})
+        assert resp.status_code == 200, resp.text
+        return next(n for n in resp.json()["nodes"] if n["id"] == tn.node_id)
+
+    n0 = text_ir_at(0)
+    n_mid = text_ir_at(1_500_000)   # 区间 [1s,3s) 内 u=0.25：opacity = 1 + (0.4-1)*0.25 = 0.85；x = 120*0.25 = 30
+    n_end = text_ir_at(3_500_000)   # 已结束终值延续：opacity = 0.4、x = 120
+
+    assert abs(n_mid["opacity"] - 0.85) < 1e-6
+    assert abs(n_end["opacity"] - 0.4) < 1e-6
+    assert abs(n0["opacity"] - 1.0) < 1e-6
+    assert abs((n_end["world_matrix"]["e"] - n0["world_matrix"]["e"]) - 120.0) < 1e-6
+    # style.opacity 是样式乘数，不被 motion 直接改写
+    assert abs(n_end["text"]["style"]["opacity"] - 1.0) < 1e-6
+    # 非文字背景节点 IR 不受文字 motion 事件影响（颜色背景节点 opacity 恒 1）
+    bg_id = f"{sid}:bg_color"
+    bg0 = next(n for n in client.get(f"/api/v1/projects/{pid}/scenes/{sid}/preview-ir", params={"time_us": 0}).json()["nodes"] if n["id"] == bg_id)
+    bg_end = next(n for n in client.get(f"/api/v1/projects/{pid}/scenes/{sid}/preview-ir", params={"time_us": 3_500_000}).json()["nodes"] if n["id"] == bg_id)
+    assert bg0 == bg_end and bg_end["opacity"] == 1.0
+
+
+
+# ==========================================================================
+# 4-T5 针对锁定方案精确子条款的直接补测（只新增测试，不改生产逻辑）
+# ==========================================================================
+
+def test_t5_migration_integrity_untagged_fk_on_and_non_atomic_commit(tmp_path):
+    from app.db.migrator import apply_migrations, current_db_version, LATEST_PROJECT_DB_VERSION
+    DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / 'app' / 'db' / 'project_migrations'
+    from app.db.connection import open_connection
+
+    mig_root = Path(DEFAULT_MIGRATIONS_DIR)
+    mig_v4 = tmp_path / "migs_v4_only"
+    mig_v4.mkdir()
+    for f in sorted(mig_root.glob("*.sql")):
+        if int(f.name[:4]) <= 4:
+            (mig_v4 / f.name).write_bytes(f.read_bytes())
+
+    conn = open_connection(tmp_path / "mig_semantics.db")
+    try:
+        assert apply_migrations(conn, mig_v4, atomic_batch=True) == 4
+        assert apply_migrations(conn, mig_root, atomic_batch=True) == 5
+        assert current_db_version(conn, mig_root) == 5
+        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert list(conn.execute("PRAGMA foreign_key_check")) == []
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+        # 未标记迁移：进入时保持 foreign_keys=ON，atomic_batch=False 各文件独立提交（0006 提交、0007 自身回滚）
+        un_dir = tmp_path / "migs_untagged"
+        un_dir.mkdir()
+        for f in sorted(mig_root.glob("*.sql")):
+            (un_dir / f.name).write_bytes(f.read_bytes())
+        (un_dir / "0006_untagged_ok.sql").write_text("CREATE TABLE un_ok_t (id TEXT PRIMARY KEY);\n", encoding="utf-8")
+        (un_dir / "0007_untagged_bad.sql").write_text("CREATE TABLE un_bad_partial (id TEXT);\nINSERT INTO no_such_tbl VALUES (1);\n", encoding="utf-8")
+        with pytest.raises(Exception):
+            apply_migrations(conn, un_dir, atomic_batch=False)
+        assert current_db_version(conn, un_dir) == 6
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert "un_ok_t" in tables and "un_bad_partial" not in tables
+        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    finally:
+        conn.close()
+    assert LATEST_PROJECT_DB_VERSION == 5
+
+
+def test_t5_gap_closure_schema_style_c1_real_system_ttc_d5_e1_e2_e3_e5(env, tmp_path, monkeypatch):
+    import copy, json, shutil, io
+    from PIL import Image
+    from pydantic import ValidationError, TypeAdapter
+    from app.schemas.timeline import TimelineEventEntity
+    from app.schemas.text import TextNodeContent, TextStyle
+    from app.schemas.subtitle import SaveSubtitleTrackRequest
+    from app.core.text_graphemes import grapheme_clusters, slice_graphemes
+    from app.core.timeline_eval import evaluate_text_events_at
+    from app.db.migrator import apply_migrations as _am
+    _DM = Path(__file__).resolve().parents[1] / 'app' / 'db' / 'project_migrations'
+    from app.db.connection import open_connection
+
+    client, app, pid, tp = env
+    migs_root = Path(_DM)
+    v1_dir = tmp_path / "only_0001"
+    v1_dir.mkdir()
+    (v1_dir / "0001_core.sql").write_bytes(migs_root.joinpath("0001_core.sql").read_bytes())
+    c1 = open_connection(tmp_path / "v1_direct.db")
+    try:
+        assert _am(c1, v1_dir, atomic_batch=True) == 1
+        assert _am(c1, migs_root, atomic_batch=True) == 5  # v1 直升 v5
+        assert c1.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert list(c1.execute("PRAGMA foreign_key_check")) == []
+    finally:
+        c1.close()
+
+    svc = app.state.project_service
+    root = svc.require_open_paths()[0]
+    pj = json.loads((root / "project.json").read_text(encoding="utf-8"))
+    assert pj.get("schema_version", pj.get("project_schema_version", 1)) == 1
+
+    font1 = _import_ttf_http(client, pid, _synth_ttf(tp / "g_main.ttf", family="GapMain", ps_name="GapMain-Regular"), "g_main.ttf")
+    font2 = _import_ttf_http(client, pid, _synth_ttf(tp / "g_alt.ttf", family="GapAlt", ps_name="GapAlt-Regular"), "g_alt.ttf")
+
+    # B.1: node_kind='text' 缺 text 或混填 asset/asset_revision → 422 且场景列表不变
+    n_good = _text_node(new_id("sno"), font1["font_id"], "正文")
+    bad_no_text = n_good.model_dump(mode="json")
+    bad_no_text["text"] = None
+    before_sc_cnt = len(client.get(f"/api/v1/projects/{pid}/scenes").json())
+    r_bt = client.post(f"/api/v1/projects/{pid}/scenes", json={"name": "非法文字场景", "nodes": [bad_no_text], "command_id": _cmd()})
+    assert r_bt.status_code == 422
+    assert len(client.get(f"/api/v1/projects/{pid}/scenes").json()) == before_sc_cnt
+    bad_asset = n_good.model_dump(mode="json")
+    bad_asset["asset_id"] = "ast_" + "2" * 32
+    bad_asset["asset_revision"] = 1
+    assert client.post(f"/api/v1/projects/{pid}/scenes", json={"name": "非法资产混填", "nodes": [bad_asset], "command_id": _cmd()}).status_code == 422
+
+    # B.3/B.4: extra='forbid' 与 NaN 拒绝；letter_spacing 精确公式；italic 与 style.opacity 影响光栅 PNG
+    for model_cls, bad_obj in [
+        (TextStyle, {**n_good.text.style.model_dump(mode="json"), "unknown_field_xyz": 1}),
+        (TextNodeContent, {**n_good.text.model_dump(mode="json"), "extra_k": 1}),
+    ]:
+        with pytest.raises(ValidationError):
+            model_cls.model_validate(bad_obj)
+    with pytest.raises(ValidationError):
+        TextStyle.model_validate({**n_good.text.style.model_dump(mode="json"), "font_size_px": float("nan")})
+    with pytest.raises(ValidationError):
+        SaveSubtitleTrackRequest.model_validate({"base_revision": 0, "command_id": "cmd_x", "cues": [], "extra_top": True})
+
+    ent_a = _entity(font1["font_id"], "ABC", box_mode="auto")
+    e_dict_a = ent_a.model_dump(mode="json")
+    e_dict_b = copy.deepcopy(e_dict_a)
+    e_dict_a["style"]["letter_spacing_px"] = 0
+    e_dict_b["style"]["letter_spacing_px"] = 10
+    items_b = client.post(f"/api/v1/projects/{pid}/text-layout/batch", json={"items": [e_dict_a, e_dict_b]}).json()["items"]
+    w0 = items_b[0]["layout"]["lines"][0]["width_px"]
+    w10 = items_b[1]["layout"]["lines"][0]["width_px"]
+    assert abs((w10 - w0) - 20.0) < 1e-4
+
+    e_base_png = _entity(font1["font_id"], "样张样式", stroke=True)
+    d_ita = e_base_png.model_dump(mode="json"); d_ita["style"]["italic"] = True
+    d_opa = e_base_png.model_dump(mode="json"); d_opa["style"]["opacity"] = 0.3
+    p0 = client.post(f"/api/v1/projects/{pid}/text-render/preview-png", json={"entity": e_base_png.model_dump(mode="json")})
+    p_ita = client.post(f"/api/v1/projects/{pid}/text-render/preview-png", json={"entity": d_ita})
+    p_opa = client.post(f"/api/v1/projects/{pid}/text-render/preview-png", json={"entity": d_opa})
+    assert p0.status_code == 200 and p_ita.status_code == 200 and p_opa.status_code == 200
+    assert p0.content != p_ita.content and p0.content != p_opa.content
+    im_opa = Image.open(io.BytesIO(p_opa.content)).convert("RGBA")
+    assert im_opa.getchannel("A").getextrema()[1] < 140
+
+    # C.1 真实系统字体 msyh.ttc（只读扫描原路径、绝不复制进项目目录）
+    msyh_path = Path("C:/Windows/Fonts/msyh.ttc")
+    assert msyh_path.is_file()
+    monkeypatch.setattr(font_service, "_discover_system_font_files", lambda font_dirs=None: [msyh_path])
+    font_service.scan_system_fonts(svc.app_db, font_dirs=[msyh_path.parent])
+    with svc.app_db.connect() as aconn:
+        rows = aconn.execute("SELECT font_key, face_index FROM system_fonts ORDER BY face_index").fetchall()
+    assert len(rows) >= 1
+    r_reg_m = client.post(f"/api/v1/projects/{pid}/fonts/register-system", json={"font_keys": [rows[0]["font_key"]]})
+    assert r_reg_m.status_code == 200, r_reg_m.text
+    msyh_font = r_reg_m.json()[0]
+    ent_m = _entity(msyh_font["font_id"], "微软雅黑系统字体混排 ABC", source_type="system")
+    r_m = client.post(f"/api/v1/projects/{pid}/text-layout/batch", json={"items": [ent_m.model_dump(mode="json")]})
+    assert r_m.json()["items"][0]["ok"] is True and r_m.json()["items"][0]["font_status"] == "resolved"
+    rp_m = client.post(f"/api/v1/projects/{pid}/text-render/preview-png", json={"entity": ent_m.model_dump(mode="json")})
+    assert rp_m.status_code == 200 and rp_m.headers.get("x-font-status") == "resolved"
+    assert not list((root / "assets" / "fonts").glob("*msyh*"))
+
+    # D.5 missing-check missing_count 增加/恢复及 used_by 换字体后释放
+    n_d5 = _text_node(new_id("sno"), font1["font_id"], "缺字依赖引用测试")
+    sc_d5 = client.post(f"/api/v1/projects/{pid}/scenes", json={"name": "D5场景", "nodes": [n_d5.model_dump(mode="json")], "command_id": _cmd()})
+    assert sc_d5.status_code == 200
+    d5_sid = sc_d5.json()["scene"]["id"]
+    mc_url = f"/api/v1/projects/{pid}/fonts/missing-check"
+    mc0 = client.get(mc_url).json()
+    mc_base_missing = mc0["missing_count"]
+    f1_path = root / font1["relative_path"]
+    tmp_moved_f1 = tmp_path / "d5_moved_font.ttf"
+    shutil.move(str(f1_path), str(tmp_moved_f1))
+    try:
+        mc1 = client.get(mc_url).json()
+        assert mc1["missing_count"] == mc_base_missing + 1
+        it1 = next(i for i in mc1["items"] if i["font_id"] == font1["font_id"])
+        assert it1["status"] == "missing" and any(n_d5.node_id in u for u in it1["used_by"])
+    finally:
+        shutil.move(str(tmp_moved_f1), str(f1_path))
+    assert client.get(mc_url).json()["missing_count"] == mc_base_missing
+    cur_sc = client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}").json()
+    for nd in cur_sc["nodes"]:
+        if nd["node_id"] == n_d5.node_id:
+            nd["text"]["style"]["font"] = {"font_id": font2["font_id"], "source_type": "project_imported"}
+    r_rebind = client.post(f"/api/v1/projects/{pid}/scenes/{d5_sid}/save", json={
+        "base_revision": cur_sc["revision"], "command_id": _cmd(), "nodes": cur_sc["nodes"],
+        "name": cur_sc["name"], "description": cur_sc.get("description", ""),
+        "width": cur_sc["width"], "height": cur_sc["height"], "camera": cur_sc["camera"],
+        "background_color": cur_sc.get("background_color"),
+    })
+    assert r_rebind.status_code == 200, r_rebind.text
+    it3 = next(i for i in client.get(mc_url).json()["items"] if i["font_id"] == font1["font_id"])
+    assert all(n_d5.node_id not in u for u in it3["used_by"])
+
+    # E.1 文字时间轴保存 + timeline.json + lip_sync/audio_relative 422
+    ev_tw_http = {
+        "id": new_id("evt"), "event_kind": "text", "target_instance_id": n_d5.node_id, "track_id": "trk_tw_gap",
+        "channel": "typewriter", "span": {"mode": "microsecond", "start_us": 0, "duration_us": 2_000_000},
+        "anchor": {"anchor_mode": "absolute", "offset_us": 0}, "priority": 0, "allow_overlap": False, "easing": "linear",
+        "params": {"kind": "typewriter", "start_chars": 0, "end_chars": None},
+    }
+    ev_hl_http = {
+        "id": new_id("evt"), "event_kind": "text", "target_instance_id": n_d5.node_id, "track_id": "trk_hl_gap",
+        "channel": "highlight", "span": {"mode": "microsecond", "start_us": 0, "duration_us": 2_000_000},
+        "anchor": {"anchor_mode": "absolute", "offset_us": 0}, "priority": 0, "allow_overlap": False, "easing": "linear",
+        "params": {"kind": "subtitle_highlight", "from_char": 0, "to_char": 2, "color": {"r": 1.0, "g": 0.8, "b": 0.0, "a": 1.0}},
+    }
+    tl_url2 = f"/api/v1/projects/{pid}/scenes/{d5_sid}/timeline"
+    sc_rev_before_tl = client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}").json()["revision"]
+    r_tl2 = client.put(tl_url2, json={"base_revision": 0, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_tw_http, ev_hl_http]})
+    assert r_tl2.status_code == 200, r_tl2.text
+    assert r_tl2.json()["revision"] == 1
+    assert client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}").json()["revision"] == sc_rev_before_tl
+    tl_snap_json = json.loads((root / "scenes" / f"{d5_sid}.timeline.json").read_text(encoding="utf-8"))
+    assert tl_snap_json["_snapshot"]["object_type"] == "scene_timeline" and tl_snap_json["_snapshot"]["revision"] == 1
+    ev_lip = {**ev_tw_http, "id": new_id("evt"), "event_kind": "lip_sync", "channel": "lip_sync", "params": {"kind": "lip_sync", "viseme": "A"}}
+    assert client.put(tl_url2, json={"base_revision": 1, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_lip]}).status_code == 422
+    ev_ar = copy.deepcopy(ev_tw_http)
+    ev_ar["anchor"] = {"anchor_mode": "audio_relative", "audio_clip_instance_id": "clip_x", "offset_us": 0}
+    assert client.put(tl_url2, json={"base_revision": 1, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_ar]}).status_code == 422
+
+    # E.2 motion scale 反映 IR local_matrix + 硬重叠 409 + 软重叠 200 警告
+    ev_sc1 = {
+        "id": new_id("evt"), "event_kind": "motion", "target_instance_id": n_d5.node_id, "track_id": "trk_sc_gap1",
+        "channel": "scale", "span": {"mode": "microsecond", "start_us": 3_000_000, "duration_us": 2_000_000},
+        "anchor": {"anchor_mode": "absolute", "offset_us": 0}, "priority": 0, "allow_overlap": False, "easing": "linear",
+        "params": {"kind": "transform", "target_scale_x": 1.5, "target_scale_y": 2.0},
+    }
+    r_tl_sc = client.put(tl_url2, json={"base_revision": 1, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_tw_http, ev_hl_http, ev_sc1]})
+    assert r_tl_sc.status_code == 200, r_tl_sc.text
+    ir_mid_sc = client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}/preview-ir", params={"time_us": 4_000_000}).json()
+    tn_ir_mid = next(n for n in ir_mid_sc["nodes"] if n["id"] == n_d5.node_id)
+    assert 1.0 < tn_ir_mid["local_matrix"]["a"] < 1.5 and 1.0 < tn_ir_mid["local_matrix"]["d"] < 2.0
+    ir_end_sc = client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}/preview-ir", params={"time_us": 5_500_000}).json()
+    tn_ir_end = next(n for n in ir_end_sc["nodes"] if n["id"] == n_d5.node_id)
+    assert abs(tn_ir_end["local_matrix"]["a"] - 1.5) < 1e-4 and abs(tn_ir_end["local_matrix"]["d"] - 2.0) < 1e-4
+
+    ev_sc_overlap = {**copy.deepcopy(ev_sc1), "id": new_id("evt"), "span": {"mode": "microsecond", "start_us": 3_500_000, "duration_us": 2_000_000}}
+    r_hard_tl = client.put(tl_url2, json={"base_revision": 2, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_tw_http, ev_hl_http, ev_sc1, ev_sc_overlap]})
+    assert r_hard_tl.status_code == 409 and r_hard_tl.json()["error"]["code"] == "TIMELINE_OVERLAP_CONFLICT"
+    assert client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}/timeline").json()["revision"] == 2
+    ev_sc_overlap["allow_overlap"] = True
+    ev_sc1_soft = copy.deepcopy(ev_sc1); ev_sc1_soft["allow_overlap"] = True
+    r_soft_tl = client.put(tl_url2, json={"base_revision": 2, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_tw_http, ev_hl_http, ev_sc1_soft, ev_sc_overlap]})
+    assert r_soft_tl.status_code == 200 and "TIMELINE_OVERLAP_WARNING" in [w["code"] for w in r_soft_tl.json()["warnings"]]
+
+    # E.3 ZWJ/组合音符不拆簇 + frame 与 microsecond 区间精确 Fraction 不串帧
+    zwj_text = "A👨‍👩‍👧‍👦e\u0301中"
+    total_z = len(grapheme_clusters(zwj_text))
+    ev_z = TypeAdapter(TimelineEventEntity).validate_python({
+        "id": new_id("evt"), "event_kind": "text", "target_instance_id": n_d5.node_id, "track_id": "trk_z",
+        "channel": "typewriter", "span": {"mode": "frame", "start_frame": 30, "duration_frames": 60},
+        "anchor": {"anchor_mode": "absolute", "offset_us": 0}, "priority": 0, "allow_overlap": False, "easing": "linear",
+        "params": {"kind": "typewriter", "start_chars": 0, "end_chars": None},
+    })
+    assert evaluate_text_events_at([ev_z], n_d5.node_id, total_z, time_us=999_999, fps_num=30, fps_den=1).visible_grapheme_count == 0
+    prefixes = []
+    for k in range(1, total_z + 1):
+        t_us = int(1_000_000 + (2_000_000 * k) / total_z) - (1000 if k < total_z else 0)
+        if k == total_z:
+            t_us = 3_500_000
+        vc = evaluate_text_events_at([ev_z], n_d5.node_id, total_z, time_us=t_us, fps_num=30, fps_den=1).visible_grapheme_count
+        assert vc is not None and 0 <= vc <= total_z
+        prefixes.append(vc)
+    assert prefixes == sorted(prefixes) and prefixes[-1] == total_z
+    for vc in set(prefixes):
+        assert len(grapheme_clusters(slice_graphemes(zwj_text, vc))) == vc
+
+    # E.5 POST 草稿 preview-ir 与 GET 已保存 preview-ir（自动读 DB 字幕）激活/非激活与输入不变
+    cue_e5 = _cue(d5_sid, n_d5.node_id, "草稿激活字幕内容", 2_500_000, 2_000_000)
+    cur_scene_e5 = client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}").json()
+    draft_body = {
+        "scene": cur_scene_e5, "timeline_events": [], "subtitle_cues": [cue_e5],
+        "audio_anchor_starts_us": [], "time_us": 3_000_000, "seed": 0,
+    }
+    draft_body_copy = copy.deepcopy(draft_body)
+    r_p_draft_in = client.post(f"/api/v1/projects/{pid}/scenes/preview-ir", json=draft_body)
+    assert r_p_draft_in.status_code == 200, r_p_draft_in.text
+    assert draft_body == draft_body_copy
+    nd_in = next(n for n in r_p_draft_in.json()["nodes"] if n["id"] == n_d5.node_id)
+    assert nd_in["kind"] == "text" and nd_in["asset_ref"] is None and nd_in["text"]["content"] == "草稿激活字幕内容"
+    draft_body["time_us"] = 5_000_000
+    nd_out = next(n for n in client.post(f"/api/v1/projects/{pid}/scenes/preview-ir", json=draft_body).json()["nodes"] if n["id"] == n_d5.node_id)
+    assert nd_out["kind"] == "text" and nd_out["text"]["subtitle_active"] is False
+
+    r_sub_save = client.put(f"/api/v1/projects/{pid}/scenes/{d5_sid}/subtitles", json={"base_revision": 0, "command_id": _cmd(), "cues": [cue_e5]})
+    assert r_sub_save.status_code == 200
+    g_in = next(n for n in client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}/preview-ir", params={"time_us": 3_000_000}).json()["nodes"] if n["id"] == n_d5.node_id)
+    g_out = next(n for n in client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}/preview-ir", params={"time_us": 5_000_000}).json()["nodes"] if n["id"] == n_d5.node_id)
+    assert g_in["text"]["content"] == "草稿激活字幕内容" and g_in["text"]["subtitle_active"] is True and g_in["asset_ref"] is None
+    assert g_out["text"]["subtitle_active"] is False and g_out["asset_ref"] is None
+
+    # F.2 不存在 text_node_id 422 SUBTITLE_TARGET_NOT_SUBTITLE、duration=0 422；F.3 负 offset_us 合法且 anchor+offset>=0 时正确激活
+    r_bad_target = client.put(f"/api/v1/projects/{pid}/scenes/{d5_sid}/subtitles", json={
+        "base_revision": 1, "command_id": _cmd(),
+        "cues": [_cue(d5_sid, "sno_" + "f" * 32, "不存在节点", 0, 1_000_000)],
+    })
+    assert r_bad_target.status_code == 422 and r_bad_target.json()["error"]["code"] == "SUBTITLE_TARGET_NOT_SUBTITLE"
+    r_zero_dur = client.put(f"/api/v1/projects/{pid}/scenes/{d5_sid}/subtitles", json={
+        "base_revision": 1, "command_id": _cmd(),
+        "cues": [_cue(d5_sid, n_d5.node_id, "零时长", 0, 0)],
+    })
+    assert r_zero_dur.status_code == 422
+    c_neg_off = _cue(d5_sid, n_d5.node_id, "负偏移有效句", 0, 500_000, anchor_mode="audio_relative", clip_id="clip_ok", offset_us=-500_000)
+    r_neg_off = client.put(f"/api/v1/projects/{pid}/scenes/{d5_sid}/subtitles", json={
+        "base_revision": 1, "command_id": _cmd(), "cues": [c_neg_off],
+        "audio_anchor_starts_us": [{"audio_clip_instance_id": "clip_ok", "start_us": 2_000_000}],
+    })
+    assert r_neg_off.status_code == 200, r_neg_off.text
+    ir_neg_off = client.post(f"/api/v1/projects/{pid}/scenes/preview-ir", json={
+        "scene": client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}").json(), "timeline_events": [],
+        "subtitle_cues": client.get(f"/api/v1/projects/{pid}/scenes/{d5_sid}/subtitles").json()["cues"], "audio_anchor_starts_us": [{"audio_clip_instance_id": "clip_ok", "start_us": 2_000_000}],
+        "time_us": 1_600_000, "seed": 0,
+    })
+    assert ir_neg_off.status_code == 200, ir_neg_off.text
+    assert next(n for n in ir_neg_off.json()["nodes"] if n["id"] == n_d5.node_id)["text"]["content"] == "负偏移有效句"

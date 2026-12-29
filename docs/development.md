@@ -182,3 +182,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_tests.ps1
   ```
   脚本零第三方 npm 依赖（Node 22 原生 `fetch`/`WebSocket` + Chrome CDP，SQLite 断言通过 `backend/.venv` Python 只读 `mode=ro` 连接查询），自动完成：创建 `%TEMP%\dvds_s3_e2e_<8hex>` 独立根目录并用 Pillow 生成 6 张测试 PNG → 用 `scripts/start_app.ps1 -Port 8000 -DvdsHome <tmp>\dvds_home -NoBuildCheck` 启动单端口生产服务 → 用本机 Chrome（`--remote-debugging-port=9333` 独立 user-data-dir）跑 `scripts/stage3_e2e_cdp.mjs` 的 21 步全流程验收 → 将 `e2e_results.json` 拷回 `docs/stage-reports/3-e2e-raw.json` → 关闭 8000/9333 监听与测试 Chrome/服务子进程并删除临时根目录。全过时自动清理 progress 文件且不产生 `99_e2e_failure.png`；若失败退出码非 0，保留 `docs/stage-reports/3-e2e-progress.json` 供排查。
 - **验收文档**：`docs/stage3-plan.md`（锁定的 A–K 标准）、`docs/stage-reports/3.md`（逐条三态验收报告）、`docs/stage-reports/screenshots-3/`（11 张实测截图）。
+
+## 阶段 4 开发、测试与验收复现
+
+- **迁移与数据库**：新建项目自动为 DB **v5**（业务 `schema_version=1`），导出 Schema 共 **195 份**。`0005_text_subtitles.sql` 带 `-- dvds:requires-foreign-keys-off` 标记重建 `scene_nodes`；修改迁移逻辑后务必验证 `test_db_v5_tail_failure_rolls_back_and_restores_fk_on`（事务内故障完整回滚且 `foreign_keys` 恢复 1）。
+- **统一五步门禁**：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_tests.ps1`。阶段 4 末次实测（最终提交代码态）：Schema 导出 195 份且一致性通过 → pytest **161 passed, 2 warnings**（提交前同代码全量实测 48.27s；最终提交 HEAD 上另跑门禁复核退出码 0 且 161 passed。两条 warning 为 Starlette `TestClient` 的 `httpx` 弃用提示与 Pillow 14 将弃用 `Image.Image.getdata` 提示，均非失败）→ `tsc --noEmit` 0 错误 → Node `test:core` **# tests 60 / # pass 60 / # fail 0**（1 suite）→ `vite build` 成功（约 11.3–11.4s；主 chunk `index-CW4ADQiA.js` 618.24 kB 触发 >500 kB 体积警告，记 `TD-010`）。脚本末尾「阶段 1A 与阶段 1B 全部统一回归验收通过」仍是历史固定打印文案，实际 pytest 含 1A/1B/2/3/4 全部 161 项测试（见 `TD-025`）。
+- **阶段 4 性能基准（纯 CPU）**：
+  ```powershell
+  .\backend\.venv\Scripts\python.exe backend\scripts\benchmark_stage4.py
+  ```
+  在临时 `%TEMP%\dvds_bench4_*` 根目录（自带独立 `DVDS_HOME`）与 fontTools 现场合成测试字体上测量 6 组指标（1000 字单条排版 50 次、200 文字节点 batch layout 30 次、1000 cue 同节点重叠校验/validate/evaluate_at、1000 条 SRT 解析与序列化各 100 次、FreeType 缓存命中 200 次并核对缓存条目计数不增长、120 字带描边阴影 PNG 光栅 30 次），落盘 `docs/stage-reports/4-benchmark-raw.json` 并清理临时根目录（`cleanup.temp_root_removed=true`、`pure_cpu=true`、`gpu_used=false`）。
+- **一键真实 Chrome CDP E2E（推荐）**：
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\admin\Documents\2dvds\scripts\run_stage4_e2e.ps1
+  ```
+  `run_stage4_e2e.ps1` 为**纯 ASCII**（中文与省略号在 Python 内用 `\uXXXX` 转义，避免 Windows PowerShell 5.1 将无 BOM UTF-8 按 GBK 解析吞引号），构建使用 `cmd.exe /d /c` 切到 `frontend` 目录。自动完成：`npm run build` 最新 dist → fontTools 在临时目录现场合成两套覆盖 ASCII 与 CJK U+4E00–U+9FFF 及常用全角标点的 TTF（`DVDS Synth Main`/`Alt`，**绝不复制系统字体**；合成字形轮廓本身为矩形块）+ PIL 道具图 + SRT 样本 → 临时 `DVDS_HOME` 启动 8000 单端口生产服务 → 启动独立 profile 的 Chrome（`--remote-debugging-port=9333`）执行 `scripts/stage4_e2e_cdp.mjs` **34 步**全链路（原 28 步 + 角色混排/占位返回/斜体/motion 播放控制/字幕本地撤销重做/三选放弃/关开清栈 6 步补充） → 落盘 `docs/stage-reports/4-e2e-raw.json` 与 `screenshots-4/`（31 张 PNG）→ 终止后端/Chrome 并删除临时根目录。
+  - 外层脚本记录 `%LOCALAPPDATA%\2dvds` 运行前后最大 `LastWriteTimeUtc.Ticks` 差并写入 `cleanup.localappdata_2dvds_untouched`（实测为 `true`，且该目录未被本次测试创建）。
+  - 子弹 9 会临时把项目内一个导入字体文件移到临时目录（`font_moved_from.txt` marker 记录原路径）验证缺字不静默替换，测后移回原位；CDP 脚本 `catch` 与 PS `finally` 均有崩溃兜底恢复逻辑。
+  - 调试要点：无 BOM 中文 `.ps1` 在本机 PS 5.1 必踩编码坑；AntD `Upload` 的隐藏 input 需直接 `document.querySelector` 后用 CDP `DOM.setFileInputFiles`；原生可见 `<input type="file" data-testid="srt-import-input">` 同理。全过时脚本自动清除 `4-e2e-progress.json` 与 `99_e2e_failure.png`。
+- **验收文档**：`docs/stage4-plan.md`（锁定 A–K 与白名单，提交 `dfdd52c`）、`docs/stage-reports/4.md`（60 核对点三态报告）、`docs/stage-reports/4-benchmark-raw.json`、`docs/stage-reports/4-e2e-raw.json`、`docs/stage-reports/screenshots-4/`。

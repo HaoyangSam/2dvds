@@ -1,4 +1,4 @@
-# 数据 Schema 说明（1A-1 ～ 1B）
+# 数据 Schema 说明（1A-1 ～ 阶段 4）
 
 ## 导出与同步保证
 
@@ -136,3 +136,27 @@ JSON 信封结构为 `{ "_snapshot": { object_type, object_id, schema_version, r
 - `scenes/<scene_id>.json`：`_snapshot`（`object_type='scene'`, `object_id=<scene_id>`, `schema_version=1`, `revision`, `content_sha256`, `updated_at` 等）+ `data: SceneDefinition`。
 - `scenes/<scene_id>.timeline.json`：`_snapshot`（`object_type='scene_timeline'`, `object_id=<scene_id>`, `schema_version=1`, `revision` 为**时间轴自身** `scene_timelines.revision`, `content_sha256`）+ `data`（`scene_id, duration_us, events`）。
 - `json_snapshots` 行按 `(object_type, object_id)` 分别登记两类快照；备份恢复、删除场景隔离、另存副本重导出与打开对账均以 SQLite 中各自 revision 与重算哈希为唯一准绳。所有持久化路径字段为项目相对正斜杠路径。
+
+## 8. 阶段 4 数据库结构与文字/字幕契约（迁移版本 v5，业务 `schema_version=1`）
+
+- 迁移文件：`backend/app/db/project_migrations/0005_text_subtitles.sql`；`LATEST_PROJECT_DB_VERSION = 5`；`0001`–`0004` 迁移文件内容与 SHA-256 保持不变。导出 JSON Schema 总数为 **195 份**（新增 `TextNodeContent`、`TextLayoutSegment/Line/Result`、`TextLayoutBatchRequest`、`TextNodeLayoutItem/BatchResponse`、`TextRenderPreviewRequest`、`TextPreflightRequest/Report` 及子模型、`SubtitleCue`、`SubtitleTrackView`、`SaveSubtitleTrackRequest/Result`、字幕快照信封与状态、`SubtitleShiftRequest/Result`、`AudioAnchorOffsetItem`、`SrtParseRequest/Response`、`SrtParsedCue`、`SrtExportRequest`、`TextTimelineEvent` 参数等，并对被扩展模型重导出）。
+
+### 自引用表 12 步重建与 `asset_references` 扩展
+- 首行标记 `-- dvds:requires-foreign-keys-off`：由 `migrator.py` 在事务外（autocommit）关闭 `PRAGMA foreign_keys` 后开启 `BEGIN IMMEDIATE`，执行 `PRAGMA legacy_alter_table=OFF` → `ALTER TABLE scene_nodes RENAME TO scene_nodes_old` → 建新 `scene_nodes` → **显式 24 列清单** `INSERT ... SELECT`（旧行 `text_json` 填 `NULL`）→ `DROP TABLE scene_nodes_old` → 重建 3 个索引。提交前在事务内执行 `PRAGMA foreign_key_check`（非空则抛错回滚），提交后 `finally` 恢复 `PRAGMA foreign_keys=ON` 并核验。
+- `scene_nodes` 新列与 CHECK：
+  - `text_json TEXT`（存 `TextNodeContent` JSON：`{ text_kind: 'title'|'subtitle'|'label'|'dialogue', content, box_mode: 'fixed'|'auto', style: TextStyle }`）；
+  - `node_kind` CHECK 扩为 `('background_image','prop_image','character_instance','text')`；
+  - 跨字段 CHECK：`text` 必须 `text_json IS NOT NULL AND character_id IS NULL AND asset_id IS NULL AND asset_revision IS NULL AND base_expression='normal'`；非 text 三类节点必须 `text_json IS NULL` 并沿用原角色/图片互斥规则。自引用外键 `(scene_id, parent_node_id) REFERENCES scene_nodes(scene_id, node_id) ON DELETE RESTRICT` 原样保留。
+- `asset_references` 用建新表 `asset_references_v5` → 全行复制 → `DROP` → `RENAME` 方式扩展 `source_type` CHECK 到 7 项（新增 `'scene_text'`），`ref_role` 仍用 `'font_file'`。文字节点对**导入字体**写一行 `('scene_text', <node_id>, <font_asset_id>, <font_asset_revision>, 'font_file')`；系统字体只进 `project_fonts` 与 `font_service` 依赖扫描，不产生指向 `asset_revisions` 的虚构行。保存场景差量更新时同步清理已删/换字体节点的旧 `scene_text` 引用行。
+
+### 字幕两张新表（DDL 要点与 `0005` 一致）
+1. `scene_subtitle_tracks`：`scene_id TEXT PRIMARY KEY REFERENCES scenes(scene_id) ON DELETE RESTRICT`、`revision INTEGER NOT NULL CHECK (revision >= 1)`、`updated_at TEXT NOT NULL`。**独立 revision**，与 `scenes.revision`、`scene_timelines.revision` 互不影响。
+2. `subtitle_cues`：`cue_id TEXT PRIMARY KEY`、`scene_id`、`text_node_id`、`content TEXT CHECK (length BETWEEN 1 AND 100000)`、`span_mode ∈ {'microsecond','frame'}`、`start_us/duration_us`（微秒可空分支，`start_us>=0, duration_us>0`）与 `start_frame/duration_frames`（帧可空分支）二选一互斥 CHECK、`anchor_mode ∈ {'absolute','audio_relative'} DEFAULT 'absolute'`、`audio_clip_instance_id`（`absolute` 必为 NULL，`audio_relative` 必非空串）、`offset_us INTEGER DEFAULT 0`、`priority INTEGER DEFAULT 0`、`allow_overlap`、`enabled`、`note`、`created_at/updated_at`，复合外键 `(scene_id, text_node_id) REFERENCES scene_nodes(scene_id, node_id) ON DELETE RESTRICT`，索引 `idx_subtitle_cues_scene_node(scene_id, text_node_id, start_us)`。
+   - `audio_anchor_starts_us`（`AudioAnchorOffsetItem { clip_id, start_us }` 列表）属于**请求级预览/映射参数**，只存于运行时内存或调用参数，**不入 SQLite 事实表**；项目内跨机/重开后的音频锚点映射当前需由用户在字幕轨页右栏重新输入（见报告与 `tech-debt.md` 边界说明）。
+
+### 字幕 JSON 快照与预检/时间轴 Schema 契约
+- `scenes/<scene_id>.subtitles.json`：`_snapshot`（`object_type='scene_subtitle'`, `object_id=<scene_id>`, `schema_version=1`, `revision` 为字幕轨自身 `revision`, `content_sha256` 按规范化 `data` 重算）+ `data: { scene_id, cues: [...] }`（与 `SubtitleTrackSnapshotData` 一致）。`json_snapshots` 按 `(object_type='scene_subtitle', object_id=<scene_id>)` 记 `status`（`synced`/`export_failed`）。
+- 文字动画事件 `TextTimelineEvent`：`event_kind='text'`、`target_instance_id` 必须为场景内 `node_kind='text'` 的节点，`params.kind` 为 `typewriter`（`channel='typewriter'`，`start_chars`/`end_chars` 整数，`end_chars=None` 取全文 grapheme 数）或 `subtitle_highlight`（`channel='highlight'`，`from_char`/`to_char`/`color`）。时间轴事件 `anchor.anchor_mode='audio_relative'` 与 `lip_sync` 在时间轴保存接口仍返回 422（音频链路未接入）；字幕句自身的 `anchor_mode='audio_relative'` 是字幕轨特性，独立开放。
+- 预检 `TextPreflightReport` 字段固定为：`ready`、`scene_id`、`checked_text_node_count`、`checked_subtitle_cue_count`、`missing_fonts`、`version_mismatch_fonts`（非阻断）、`overflow_items`（仅 `warn`）、`ellipsis_truncated_items`（非阻断）、`unsupported_char_items`（含 `characters` 与 `codepoints` 如 `U+XXXX`）、`unsupported_feature_items`、`unresolved_audio_anchor_cues`（存 cue_id 字符串列表）、`warnings`。
+- 新增 Pydantic 模型均继承 `BaseSchema`（`extra='forbid'`、拒绝 NaN/Infinity）；字体许可信息仍只有客观事实与用户核对记录，**无任何授权结论布尔字段**。
+

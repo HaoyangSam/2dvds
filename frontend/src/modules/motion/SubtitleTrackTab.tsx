@@ -318,10 +318,10 @@ export default function SubtitleTrackTab(props: Props) {
         textKind: 'subtitle',
         content: '底部字幕（字幕轨未激活时默认文本）',
         font: { font_id: pf.font_id, source_type: pf.source_type },
-        baseWidth: Math.round(fresh.width * 0.86),
+        baseWidth: Math.round(fresh.width * 0.7),
         baseHeight: 120,
-        x: fresh.width / 2,
-        y: Math.round(fresh.height * 0.86),
+        x: fresh.camera?.x ?? 0,
+        y: (fresh.camera?.y ?? 0) + Math.round(fresh.height * 0.32),
         layerOrder: Math.max(0, ...fresh.nodes.map((n) => n.layer.layer_order)) + 1,
         fontSizePx: 40,
       });

@@ -184,3 +184,32 @@
 
 ### 9.7 GPU 与硬件加速边界（阶段 3 复核）
 - 阶段 3 的 Pillow 图片处理、SQLite 事务、精确 `Fraction` 时间轴求值、场景 IR 矩阵编译与 Konva 2D 绘制均为 CPU 与常规浏览器 2D 渲染负载；本机 GT 730（2GB）不满足现代 NVENC 条件，**未接入也不虚报任何独显/NVENC 加速**。`AdapterSwitchConfig.enabled` 保持默认 `False`，外部文本/多模态/图像生成模型与 TTS 适配器未调用外部服务。NVENC/QSV/AMF 实测回退留待第 7 阶段（`TD-005`）。
+
+## 10. 阶段 4 架构增量（文字排版渲染、文字动画与字幕轨）
+
+### 10.1 DB v5 与自引用表安全迁移
+- `0005_text_subtitles.sql` 将项目库 DDL 版本升至 **v5**，业务 `schema_version` 保持 **1**；`0001`–`0004` SQL 校验和与字节零改动。
+- `scene_nodes` 需新增 `text_json` 列并把 `node_kind` CHECK 扩到 `'text'`；SQLite 官方 12 步表重建若直接在 `foreign_keys=ON` 事务内 `DROP TABLE` 会因自引用外键报错。为此 `migrator.py` 支持首行标记 `-- dvds:requires-foreign-keys-off`：事务外执行 `PRAGMA foreign_keys=OFF`，`BEGIN IMMEDIATE` 内用显式列名 `INSERT INTO scene_nodes_new (...) SELECT ... FROM scene_nodes` 迁移并保留 `scene_id`/`node_id` 与全部行，提交前执行 `PRAGMA foreign_key_check`（非空则抛错回滚），`finally` 恢复 `PRAGMA foreign_keys=ON` 并核验为 1。不带标记迁移仍维持 `foreign_keys=ON`、`atomic_batch` 语义不变。
+- 新建 `scene_subtitle_tracks`（`scene_id` PK/FK、`revision`、`updated_at`）与 `subtitle_cues`（`cue_id` PK、`scene_id`、`text_node_id`、复合 FK `(scene_id, text_node_id)` 引用 `scene_nodes(scene_id, node_id) ON DELETE RESTRICT`）。因此场景普通保存必须走**差量节点 upsert**（保留既有节点行不 DELETE），拓扑父先子后插入、逆拓扑只删被移除节点，避免误触 FK RESTRICT。
+
+### 10.2 纯文字/字幕内核与双端同源向量
+- 纯函数层：`core/text_graphemes.py`（不拆 grapheme 簇）、`core/text_layout.py`（纯排版布局规则，接受抽象测量回调）、`core/subtitle_srt.py`（SRT 解析与序列化纯函数）、`core/subtitle_eval.py`（音频锚点精确分数换算、半开重叠、优先级 `(priority desc, start desc, id asc)` 裁决）、`core/timeline_eval.py`（`text` 事件求值与校验）。所有函数不修改传入的 `SceneNode`/`TextEntity`/cue/event 列表。
+- `contracts/vectors/grapheme_vectors.json`（14 条）与 `text_layout_vectors.json`（12 条，固定伪测量表）由 Python pytest 与 Node `test:core` 双端跑同一 JSON 逐字段比对，前端实现位于 `modules/text/textModel.ts`。
+
+### 10.3 Text Renderer 分层与缓存/诚实性设计
+- `services/text_render_service.py` 负责真实字体 IO 与 FreeType：字体解析按 `FontRef.source_type` 分流——导入字体查 `project_fonts`/`assets` 项目相对路径并核对文件 SHA-256；系统字体只引用系统路径与 `face_index`（绝不复制到 `assets/fonts/`）。
+- 字体缺失时**绝不回退 `project_settings.default_font_id`**：单条失败隔离（`ok=false, font_status='missing', layout=None`），整批其他节点继续排版；PNG 样张 `render_preview_png` 缺字直接抛 `409 TEXT_FONT_MISSING`。`expected_sha256` 不一致返回 `font_status='version_mismatch'` 并按当前真实文件排版（附 `FONT_VERSION_MISMATCH` 警告、预检归入 `version_mismatch_fonts` 非阻断）；静态字面字重不符附 `FONT_FACE_STYLE_DIFFERS` 警告且不伪造合成粗体。
+- 性能：有界 LRU 缓存 `font_meta`/`sha`/`measure` 以 `(path, file_sha256, face_index)` 绑定（文件内容变则 key 变，不会读到旧缓存）；同 batch 按 `font_id` 分组共享路径解析与测量缓存。测试与生产加载 `.woff2`、`.ttc(face_index)`、可变字体 `wght` 均实测通过。光栅 PNG 用 Pillow `ImageFont` + RGBA 画布按 scale 外扩描边/阴影边距绘制，同请求两次输出字节完全一致。
+
+### 10.4 字幕轨权威、快照、联动与跨聚合保护
+- 字幕轨 `revision` 独立于 `scenes.revision` 与 `scene_timelines.revision`（均存于 `scene_subtitle_tracks`）；`SaveSubtitleTrackRequest` 的 `audio_anchor_starts_us` 仅用于保存/重叠检查与预检，**不写入事实表**（事实表只持久化 `cues`）。`anchor_mode='audio_relative'` 的 `offset_us` 存在 cue 内；无映射时 `evaluate_subtitles_at` 将其列入 `unresolved_cue_ids`，预检列入 `unresolved_audio_anchor_cues` 阻断 `ready=false`；若映射计算起点为负按 `AUDIO_ANCHOR_UNRESOLVED` 报错，绝不夹 0 激活。
+- 字幕快照 `scenes/<scene_id>.subtitles.json` 信封 `_snapshot.object_type='scene_subtitle'`、`object_id=<scene_id>`、`revision` 为字幕轨自身 `revision`；`json_snapshots` 增对应行。写盘失败返回 200 `snapshot_synced=false` 且 `json_snapshots.status='export_failed'`，`snapshot-retry` 重导不增 revision。对账 `reconcile_scene_snapshots` 仅接管带匹配 `_snapshot.object_type` 的文件，篡改/过期自动从 SQLite 重建，幽灵行/文件清理并复制到 `backups/orphan_quarantine/`；无 `_snapshot` 或 `object_type='user_custom'` 的普通 JSON 字节不动。
+- `shift` 联动在单事务内同时更新字幕轨与（`sync_timeline_events=True` 时）受影响字幕节点上的 `motion`/`text` 事件：遇 `start+delta<0` 抛 422 整体回滚；遇 `span.mode='frame'` 抛 422 `SUBTITLE_SHIFT_FRAME_EVENT_UNSUPPORTED` 整体回滚（不擅自做帧舍入）。成功时字幕 `revision` +1，有事件变动时时间轴 `revision` 也 +1 并同步两份 JSON；`base_revision`（及可选 `timeline_base_revision`）过期返回 409 零写。
+- 引用保护整合：文字节点对导入字体的引用写入 `asset_references(source_type='scene_text', source_id=<node_id>, ref_role='font_file')`，`asset_index_service`、`font_service.check_font_dependencies` 的 `used_by` 与 `asset_service.collect_asset_references` 均合并 `scene_text` 来源；底层字体资产被引用时素材库移除返回 `409 ASSET_IN_USE`，移除项目字体登记返回 `409 FONT_IN_USE`。删除文字节点若被 `subtitle_cues` 引用返回 `409 SCENE_NODE_REFERENCED_BY_SUBTITLE`，确认 `remove_orphan_subtitle_cues=True` 后单事务删 cue（字幕 `revision` +1）并清理节点（场景 `revision` +1）；删除整个场景清理字幕表/引用/`json_snapshots` 并把 `.subtitles.json` 移入隔离区。手动备份/恢复与另存为复用既有聚合机制，v4 备份恢复自动升 v5，恢复后前端清空含字幕栈在内的全部撤销作用域。
+- 导出前预检 `run_text_preflight` 支持传入未保存草稿 `scene`/`timeline_events`/`subtitle_cues`（省略则取已保存版本）且绝不写库；溢出检查始终检查完整终态文本，不因 typewriter 当前只显示部分字而漏报。
+
+### 10.5 前端文字/字幕集成与撤销作用域
+- `ScenePreviewKonva.tsx` 内部对文字签名 key 做 **120ms 防抖**调 `batchTextLayout`（竞态保护只采纳最新响应），导入字体用受控 `@font-face` 指向受 SHA 校验的内容接口、系统字体用 CSS family 引用；按后端 layout 的行/段（`seg.x_offset`）绘制多个 `Konva.Text`（高亮段单独着色）。缺字体时仅添加 `name='text-missing-box'` 红虚线 `Konva.Rect` 与固定提示文字 `⚠ 字体缺失（未静默替换）`，**不绘制节点原始正文**。容器暴露 `data-text-layout-count`、`data-text-missing-count`、`data-text-render-signature`、`data-text-visible-summary`、`data-text-diagnostics` 供自动化核对。文字节点选中框在 Group 局部坐标以 `x=0,y=0` 绘制（`name='selection-highlight-text'`），旧非文字选中框逻辑不动。
+- `SceneAssemblyPage.tsx` 新建文字节点默认 `base_width=round(W*0.6)`、位置取相机观察点 `(camera.x, camera.y + offset)`，修复了 4-T4 初版误用 `x=W/2` 导致默认相机下文字落到画布最右侧的问题；`SubtitleTrackTab` 一键默认字幕节点同理取 `base_width=round(W*0.7)`、位于相机观察点下方 `0.32H`（均为阶段 4 自身节点逻辑修正，不改阶段 3 普通节点落点）。
+- `editor/scopeHistory.ts` 仅追加导出 `subtitleTrackScope(sceneId)`（`subtitle_track:<sceneId>`），`HistoryScopeManager` 类体未改；`App.tsx` 提供 `subtitleHistoryRef` 并在 `clearAllWorkspaceHistories` 中一并 `clearAll()`。字幕草稿未保存切场景弹三选按钮（取消 / 放弃 / 保存并切换）。`TimelineTab` 本地事件重叠不在前端硬拦截（保存时由后端裁决）；`ev-text-channel-select` 用于修改当前选中事件的参数通道。
+

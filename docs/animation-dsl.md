@@ -1,4 +1,4 @@
-# Animation / Timeline DSL 契约（基础模型 + 阶段 3 场景时间轴求值引擎已实现）
+# Animation / Timeline DSL 契约（基础模型 + 场景时间轴与文字事件求值引擎已实现）
 
 ## 1A-1 已实现部分
 
@@ -44,7 +44,7 @@
   - `motion` 目标 `target_instance_id` 必须等于场景内存在的节点 `node_id`；`channel` ∈ `position/rotation/scale/opacity`，`params` 至少指定一个 `target_*` 字段。
   - `expression` 目标必须为场景中的 `character_instance` 节点（背景/道具返回 `TIMELINE_TARGET_TYPE_MISMATCH`），`params.expression` 限 8 种预设字面量。
   - `camera` 目标必须 `target_instance_id='scene_camera'`、`channel='camera'`；`params.kind` 支持 `camera_pan`（需 x/y）、`camera_zoom`（需 `target_zoom > 0`）、`camera_shake`（必须显式给整数 `seed`，输出确定性可复现）。
-  - `lip_sync` 事件与 `anchor_mode='audio_relative'` 锚点在阶段 3 时间轴保存与动作模板接口明确拒绝（返回 `TIMELINE_EVENT_KIND_UNSUPPORTED` 或 Schema 422），因为音频/口型链路尚未接入；Schema 模型本身保留这些 1A 定义类型以便后续阶段开放。
+  - `lip_sync` 事件与 `anchor_mode='audio_relative'` 的时间轴事件锚点在场景时间轴保存与动作模板接口仍明确拒绝（返回 `TIMELINE_EVENT_KIND_UNSUPPORTED` 或 Schema 422），因为时间轴音频/口型链路尚未接入（字幕轨自身的 `audio_relative` 句已在阶段 4 单独开放，见下文）。Schema 模型本身保留这些 1A 定义类型以便后续阶段开放。
 - **重叠冲突与软重叠**：以 `(target_instance_id, channel)` 分组判硬重叠——保存时若存在双方未同时开启 `allow_overlap=True` 的时间重叠，接口返回 `409 TIMELINE_OVERLAP_CONFLICT` 且 `details` 含冲突事件对完整 ID，数据库零写入；不同通道/不同目标重叠合法；双方 `allow_overlap=True` 可保存并返回 `TIMELINE_OVERLAP_WARNING` 软警告。事件列表内 `id` 必须唯一。
 - **求值与插值规则**：
   - 缓动支持 `linear`、`ease_in_out`、`ease_out`（区间端点 `u=0` 与 `u=1` 精确等于起终点；`u` 由精确 `Fraction` 计算后再转浮点输出）。
@@ -55,7 +55,28 @@
 - **确定性契约**：`evaluate_timeline_at`（`core/timeline_eval.py`）与 `compile_scene_ir`（`renderers/scene_ir.py`）为纯函数——相同输入两次输出规范化 JSON 的 SHA-256 完全一致，不修改传入的 `events/nodes/camera/scene/角色部件` 对象；前端 `modules/motion/sceneEvalModel.ts` 同构实现共享 `contracts/vectors/timeline_eval_vectors.json`（10 向量）与 `scene_eval_vectors.json`（3 向量），Python/Node 双端断言数值容差 `<1e-6`。
 - **动作模板事件（`ActionPresetEvent`）**：`kind ∈ {motion, expression, camera}`，内嵌相对 `span`（相对模板起点 `0`），不含固定 `id/target_instance_id`；铺入 `instantiate_action_preset` 时按目标节点与游标偏移生成全新唯一事件 `id`（`camera` 事件目标固定 `scene_camera`），只返回新事件列表不修改原草稿或模板。`preset_from_timeline_events` 把选中时间轴片段最早起点归零、各事件时长不变、模板 `duration_us` 取最晚事件终点（向上覆盖）。
 
+## 阶段 4 已实现的文字事件与字幕求值（已实测）
+
+### 1. `TextTimelineEvent`（`event_kind='text'`）
+
+| `params.kind` | 允许 `channel` | 参数模型要点 | 求值规则 |
+|---|---|---|---|
+| `typewriter` | `typewriter` | `start_chars`（整数 ≥0）、`end_chars`（整数或 `null`，`null` 取当前有效文本 grapheme 总数）；缓动沿用 `linear`/`ease_in_out`/`ease_out` | 区间前为 `start_chars`；区间内 `u`（精确 `Fraction` 经缓动）映射后用 `fraction_half_up_int` 取整并在 `[start_chars, end_chars]` 夹取，单调不减递增；区间后保持 `end_chars`。切分按 grapheme 簇索引（组合音符/ZWJ/肤色/VS16 绝不切半），混排 `microsecond`/`frame` span 用精确 `Fraction` 比较起止不串帧 |
+| `subtitle_highlight` | `highlight` | `from_char`、`to_char`、`color`（RGBA） | 活跃半开区间 `[start, end)` 内返回高亮段，索引按当前可见 grapheme 数夹取（空区间 `from>=to` 不输出）；区间结束后高亮消失（`highlight=null`）。`allow_overlap=True` 重叠时按 **`(priority 降序, start 降序, id 升序)`** 选唯一高亮 |
+
+- 目标约束：`text` 事件的 `target_instance_id` 必须是场景内已存在的 `node_kind='text'` 节点——目标不存在 422 `TIMELINE_TARGET_NOT_FOUND`；目标为背景/道具/角色实例 422 `TIMELINE_TARGET_TYPE_MISMATCH`。
+- 文字节点同时支持 `motion` 事件（`position`/`scale`/`opacity` 等）：用于淡入淡出、平移、缩放，重叠规则沿用 `(target_instance_id, channel)` 硬重叠 `409 TIMELINE_OVERLAP_CONFLICT`（DB 零写）与双方 `allow_overlap=True` 软警告 `TIMELINE_OVERLAP_WARNING`。文字 `motion` 改变 IR `opacity` 与 `world_matrix`。
+- 保存 `PUT .../scenes/{scene_id}/timeline` 含 `text` 事件后 `scene_timelines.revision` +1 并导出 `scenes/<sid>.timeline.json`（`object_type='scene_timeline'`），`scenes.revision` 不变。前端在「动作与表情 → 场景时间轴」新增事件类型 `text`（`track_id` 按 channel 归为 `trk_typewriter`/`trk_highlight`），移动游标（含 `+1帧`、微秒输入）实时更新画布 `data-text-visible-summary` 中的 `visibleCountFromAnim` 与 `highlight`；预览不污染场景草稿脏标记。
+- 纯函数 `evaluate_timeline_at`（Python）与 `sceneEvalModel.ts`（TS）共享文字事件求值测试；`scene_ir` 输出 `RenderNode.kind='text'`、`text` payload 含可见文字/高亮/字幕状态且 `asset_ref=None`，不改输入场景对象。
+
+### 2. 字幕轨求值（`SubtitleCue`，独立于时间轴 `TimelineEventEntity`）
+
+- 字幕句存于 `subtitle_cues` 表（不走 `scene_timelines.events_json`），字段含 `cue_id, content, span`（`microsecond` 或 `frame`）、`anchor`（`absolute` 或 `audio_relative` + `audio_clip_instance_id` + `offset_us` 允许负整数）、`priority, allow_overlap, enabled`。
+- `evaluate_subtitles_at` 以精确 `Fraction` 解析区间：微秒 `start_us`（如 `123456` µs 非整帧值）原值保存与读取，不向视频帧取整。`audio_relative` 解析起点 `anchorStart(clip_id) + offset_us`：未提供该 `clip_id` 映射时列入 `unresolved_cue_ids`，**绝不当作 0 激活**；若起点解析为负按 `AUDIO_ANCHOR_UNRESOLVED` 处理（不夹 0）。`sample_index_to_us_exact(800, 48000)` 给出精确 `Fraction(50000, 3)` µs。
+- 同字幕节点上重叠裁决：求值时多个激活 cue 按同一 `(priority 降序, start 降序, cue_id 升序)` 确定性选出当前字幕（或按 `evaluate_subtitles_at` 返回值列表，测试覆盖确定性）；保存时硬重叠返回 `409 SUBTITLE_OVERLAP_CONFLICT` 零写，双方 `allow_overlap=True` 返回 `SUBTITLE_OVERLAP_WARNING`。
+- `shift` 联动平移与 SRT 契约见 `docs/api.md` 阶段 4 增量；`shift` 遇 `frame` span 时间轴事件不支持平移并 422 整体回滚。
+
 ## 后续未实现部分（按原阶段计划）
 
-- 外部 DSL「秒」字符串到帧/微秒的剧本级编译器、可视化关键帧曲线编辑器、GSAP 驱动渲染与成片逐帧导出留待后续视频制作阶段（当前阶段 3 在浏览器内以请求动画帧/游标位置实时调用求值函数做预览）。
+- 外部 DSL「秒」字符串到帧/微秒的剧本级编译器、可视化关键帧曲线编辑器、GSAP 驱动渲染与成片逐帧导出留待后续视频制作阶段（当前在浏览器内以游标/计时器位置实时调用求值函数做预览）。
 - 重叠事件的自动裁剪/拆段 UI（当前由用户在时间轴编辑事件中调整起止或时长消除硬重叠，或显式勾选双方 `allow_overlap`）；`lip_sync` 口型状态机与 `audio_relative` 音频对齐随音频阶段开放。

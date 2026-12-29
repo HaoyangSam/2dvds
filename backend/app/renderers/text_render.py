@@ -93,8 +93,11 @@ def render_text_png(
     sh_dy = float(style.shadow.offset_y_px) * sc if style.shadow else 0.0
     margin = int(math.ceil(stroke_px + blur_px * 2.0 + abs(sh_dx) + abs(sh_dy) + 16.0 * sc))
 
-    width_px = max(1, int(math.ceil(layout.layout_width * sc)) + 2 * margin)
+    # 合成斜体（合成字体或缺少斜体字面时按 style.italic 施加确定性右倾斜切，不改变排版坐标与输入对象）
+    italic_shear = 0.26 if bool(style.italic) else 0.0
     height_px = max(1, int(math.ceil(layout.layout_height * sc)) + 2 * margin)
+    shear_extra_w = int(math.ceil(abs(italic_shear) * height_px)) + 2 if italic_shear else 0
+    width_px = max(1, int(math.ceil(layout.layout_width * sc)) + 2 * margin) + shear_extra_w
     canvas = Image.new("RGBA", (width_px, height_px), (0, 0, 0, 0))
 
     stroke_rgba = _rgba(style.stroke.color, style.opacity) if style.stroke else (0, 0, 0, 0)
@@ -168,6 +171,15 @@ def render_text_png(
                     anchor="la",
                     stroke_width=0,
                 )
+
+    if italic_shear:
+        # 输出坐标 (x_out, y_out) 反查输入：x_in = x_out + k*(y_out - height_px)，使顶部向右倾斜且底部不偏移
+        canvas = canvas.transform(
+            (width_px, height_px),
+            Image.Transform.AFFINE,
+            (1.0, italic_shear, -italic_shear * height_px, 0.0, 1.0, 0.0),
+            resample=Image.Resampling.BICUBIC,
+        )
 
     buf = io.BytesIO()
     canvas.save(buf, format="PNG", compress_level=6)

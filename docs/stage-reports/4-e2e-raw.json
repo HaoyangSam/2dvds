@@ -1,0 +1,641 @@
+{
+  "totalSteps": 34,
+  "passed": 34,
+  "failed": 0,
+  "uncaughtExceptionsCount": 0,
+  "uncaughtExceptions": [],
+  "consoleErrorsCount": 0,
+  "consoleErrors": [],
+  "results": [
+    {
+      "step": "J1-left-nav-exact-6-and-video-placeholder-stage5-preproject",
+      "ok": true,
+      "detail": {
+        "navLabels": [
+          "项目主页",
+          "角色资产",
+          "场景资产",
+          "动作与表情",
+          "视频制作",
+          "素材库"
+        ],
+        "videoTag": "未实现 · 计划阶段 5"
+      },
+      "at": "2026-12-29T13:08:12.513Z"
+    },
+    {
+      "step": "setup-create-project-db-v5-schema-v1",
+      "ok": true,
+      "detail": {
+        "projectId": "proj_8507f1595f8e44e4bfac341c15266115",
+        "db_schema_version": 5,
+        "schema_version": 1,
+        "W": 1920,
+        "H": 1080,
+        "fps": "30/1"
+      },
+      "at": "2026-12-29T13:08:14.794Z"
+    },
+    {
+      "step": "J1-five-real-pages-render-nonblank-and-subtitle-is-4th-subtab",
+      "ok": true,
+      "detail": {
+        "fivePagesInfo": [
+          {
+            "nav": "项目主页",
+            "textLen": 744,
+            "visibleW": 1160.800048828125,
+            "subTabs": [
+              "项目概览与设置",
+              "备份、恢复与自动保存",
+              "字体管理",
+              "路径健康与硬件配置"
+            ]
+          },
+          {
+            "nav": "角色资产",
+            "textLen": 129,
+            "visibleW": 1160.800048828125,
+            "subTabs": []
+          },
+          {
+            "nav": "场景资产",
+            "textLen": 120,
+            "visibleW": 1160.800048828125,
+            "subTabs": []
+          },
+          {
+            "nav": "动作与表情",
+            "textLen": 69,
+            "visibleW": 1160.800048828125,
+            "subTabs": [
+              "场景时间轴",
+              "动作模板库",
+              "角色表情映射",
+              "字幕轨"
+            ]
+          },
+          {
+            "nav": "素材库",
+            "textLen": 209,
+            "visibleW": 1160.800048828125,
+            "subTabs": []
+          }
+        ]
+      },
+      "at": "2026-12-29T13:08:22.586Z"
+    },
+    {
+      "step": "I1-no-registered-fonts-explicit-hint-and-blocking-modal-no-blind-font-binding",
+      "ok": true,
+      "detail": {
+        "noFontHintVisible": true,
+        "noFontModalTxt": "项目尚未登记任何字体，无法创建文字节点\n请前往「项目主页 → 字体管理」导入字体或登记系统字体后再创建文字，系统不会替你猜测或替换字体。\n知道了",
+        "nodeCountInScene": 0
+      },
+      "at": "2026-12-29T13:08:25.825Z"
+    },
+    {
+      "step": "setup-fonts-imported-via-ui-and-stored-in-assets-fonts",
+      "ok": true,
+      "detail": {
+        "mainFontId": "font_321c6ad8a2d9485481f9d5a28706ab7e",
+        "mainRelPath": "assets/fonts/asset_b3dea817e58e44fea5d58bba05131a52_v1.ttf",
+        "altFontId": "font_5a2bc2796e4c4337a6802f0c2f9acb10",
+        "sha256": "dc1123b8faab978e",
+        "isDefault": false
+      },
+      "at": "2026-12-29T13:08:31.343Z"
+    },
+    {
+      "step": "J2-b1-ui-create-title-save-rev-sqlite-json-text-json-consistent",
+      "ok": true,
+      "detail": {
+        "sceneRevCreated": 1,
+        "savedRev": 2,
+        "diskRev": 2,
+        "dbNodeKind": "text",
+        "chipAfterLabel": "📝 标题_1 · label",
+        "chipAfterTitle": "📝 标题_1 · title",
+        "fontId": "font_321c6ad8a2d9485481f9d5a28706ab7e"
+      },
+      "at": "2026-12-29T13:08:38.392Z"
+    },
+    {
+      "step": "J2-b1-close-browser-reload-reopen-text-and-revision-intact-no-silent-repair",
+      "ok": true,
+      "detail": {
+        "closedB1": true,
+        "contentAfterReopen": "你好 2D 视频\n第二行字幕标题 ABC",
+        "revAfterReopen": 2,
+        "snapshotRepairNotice": ""
+      },
+      "at": "2026-12-29T13:08:45.584Z"
+    },
+    {
+      "step": "J2-b2-real-mouse-drag-draft-only-ctrl-z-undo-display-width-scale-x-base-geometry-immutable",
+      "ok": true,
+      "detail": {
+        "x0": 0,
+        "xDrag": 124.085,
+        "xAfterUndo": 0,
+        "y0": -302,
+        "yDrag": -228.468,
+        "yAfterUndo": -302,
+        "scRevBeforeDrag": 2,
+        "sxBefore": 1,
+        "sxAfter": 1.5,
+        "syBefore": 1,
+        "syAfter": 1,
+        "baseWBefore": 1152,
+        "baseWAfter": 1152,
+        "savedScaleX": 1.5
+      },
+      "at": "2026-12-29T13:08:49.554Z"
+    },
+    {
+      "step": "J2-b3-style-edits-applied-and-backend-real-font-sample-png-decoded",
+      "ok": true,
+      "detail": {
+        "sampleInfo": {
+          "naturalWidth": 1224,
+          "naturalHeight": 192,
+          "fontStatus": "resolved",
+          "tagText": "font_status: resolved · 行数: 2"
+        },
+        "alignH": "right",
+        "alignV": "middle",
+        "strokeW": 2.5,
+        "shadowDx": 3,
+        "lh": 1.35,
+        "ls": 1.5
+      },
+      "at": "2026-12-29T13:08:57.463Z"
+    },
+    {
+      "step": "J2-b4-overflow-warn-then-ellipsis-nonblocking-preflight-overflow-count-zero",
+      "ok": true,
+      "detail": {
+        "warnTagText": "overflow=true overflow_px_y=1185",
+        "ellAlertText": "省略截断提示：已省略 20 个字符（非阻断，不计入预检溢出）\n保留可见 0 / 20 个字形，末尾以 … 标识。",
+        "preflight": {
+          "ready": "true",
+          "overflow": 0,
+          "ellipsis": 1,
+          "missing": 0,
+          "unsupChar": 0
+        }
+      },
+      "at": "2026-12-29T13:09:05.866Z"
+    },
+    {
+      "step": "J2-b5-typewriter-monotonic-grapheme-curve-highlight-range-nonblocking-scene-rev-unchanged",
+      "ok": true,
+      "detail": {
+        "v0Visible": 0,
+        "cursorAfterOneFrame": 33333,
+        "sum1FrameVisible": 0,
+        "totalG": 20,
+        "curve": [
+          {
+            "tUs": 250000,
+            "vis": 3,
+            "fromAnim": 3,
+            "hl": [
+              0,
+              3
+            ],
+            "total": 20
+          },
+          {
+            "tUs": 500000,
+            "vis": 5,
+            "fromAnim": 5,
+            "hl": [
+              0,
+              3
+            ],
+            "total": 20
+          },
+          {
+            "tUs": 1000000,
+            "vis": 10,
+            "fromAnim": 10,
+            "hl": [
+              0,
+              3
+            ],
+            "total": 20
+          },
+          {
+            "tUs": 1500000,
+            "vis": 15,
+            "fromAnim": 15,
+            "hl": [
+              0,
+              3
+            ],
+            "total": 20
+          },
+          {
+            "tUs": 2000000,
+            "vis": 20,
+            "fromAnim": 20,
+            "hl": null,
+            "total": 20
+          },
+          {
+            "tUs": 2500000,
+            "vis": 20,
+            "fromAnim": 20,
+            "hl": null,
+            "total": 20
+          }
+        ],
+        "hlAtMid": [
+          0,
+          3
+        ],
+        "hlAtEnd": null,
+        "scRevAfterB5": 5
+      },
+      "at": "2026-12-29T13:09:22.098Z"
+    },
+    {
+      "step": "J1-mixed-image-and-text-nodes-render-together-and-all-4-text-kinds-creatable",
+      "ok": true,
+      "detail": {
+        "irHasText": true,
+        "irHasImage": true,
+        "irKinds": [
+          "background",
+          "text",
+          "image"
+        ],
+        "kindsCreated": [
+          true,
+          true
+        ],
+        "draftCleanAfterUndoKinds": true,
+        "nodeCount": 2
+      },
+      "at": "2026-12-29T13:09:31.317Z"
+    },
+    {
+      "step": "J2-b6-create-default-subtitle-node-via-ui-bumps-scene-revision-by-one",
+      "ok": true,
+      "detail": {
+        "hasNoSubAlert": true,
+        "scRevBefore": 6,
+        "scRevAfter": 7,
+        "subNodeId": "sno_f62f107617f46b2318159381c0b3deed"
+      },
+      "at": "2026-12-29T13:09:33.432Z"
+    },
+    {
+      "step": "J2-b6-add-two-cues-save-independent-subtitle-revision-scene-and-timeline-rev-unchanged-snapshot-synced",
+      "ok": true,
+      "detail": {
+        "subView2Rev": 2,
+        "scRevAfterSubSave": 7,
+        "tlRevAfterSubSave": 1,
+        "diskRev": 2,
+        "tagBefore": "字幕 revision: r1"
+      },
+      "at": "2026-12-29T13:09:36.912Z"
+    },
+    {
+      "step": "J2-b6-hard-overlap-409-ui-modal-conflict-cue-ids-db-and-snapshot-untouched-then-fix-and-save",
+      "ok": true,
+      "detail": {
+        "overlapState": {
+          "ids": "scu_3308bf73411084e380c4ac88a16f0820,scu_b91261a0439988c2032c045b2ead3cc8",
+          "modalHead": "字幕轨保存被拒绝：硬重叠冲突（SUBTITLE_OVERLAP_CONFLICT）\nSUBTITLE_OVERLAP_CONFLICT（HTTP 409）\n字幕轨存在 1 组硬重叠冲突（涉及字幕 scu_3308bf73411084e380c4ac88a16f0820, scu_b91261a0439988c2032c045b2ead3cc8）\n冲突 cue"
+        },
+        "afterConflictRev": 2,
+        "afterFixRev": 3,
+        "overlapDraftCueId": "scu_3308bf73411084e380c4ac88a16f0820"
+      },
+      "at": "2026-12-29T13:09:39.988Z"
+    },
+    {
+      "step": "J2-b6-close-reload-reopen-subtitle-cues-order-and-revision-persisted",
+      "ok": true,
+      "detail": {
+        "uiSubTag": "字幕 revision: r3",
+        "uiCueContents": [
+          "重叠句不应入库",
+          "第二句 Second Line",
+          "第一句：欢迎使用字幕轨"
+        ],
+        "expectedContentsSortedByStart": [
+          "第一句：欢迎使用字幕轨",
+          "第二句 Second Line",
+          "重叠句不应入库"
+        ],
+        "repairText": ""
+      },
+      "at": "2026-12-29T13:09:47.771Z"
+    },
+    {
+      "step": "J2-b7-cursor-moves-preview-switches-subtitle-text-and-clears-in-gap",
+      "ok": true,
+      "detail": {
+        "atA": {
+          "visible": 11,
+          "total": 11,
+          "visibleCountFromAnim": null,
+          "highlight": null,
+          "text": "第一句：欢迎使用字幕轨",
+          "subtitleActive": true,
+          "activeCueId": "scu_b91261a0439988c2032c045b2ead3cc8"
+        },
+        "atB": {
+          "visible": 15,
+          "total": 15,
+          "visibleCountFromAnim": null,
+          "highlight": null,
+          "text": "第二句 Second Line",
+          "subtitleActive": true,
+          "activeCueId": "scu_591ef104bca67efa2057e5580b0cda9c"
+        },
+        "inGap": {
+          "visible": 17,
+          "total": 17,
+          "visibleCountFromAnim": null,
+          "highlight": null,
+          "text": "底部字幕（字幕轨未激活时默认文本）",
+          "subtitleActive": false,
+          "activeCueId": null
+        }
+      },
+      "at": "2026-12-29T13:09:51.127Z"
+    },
+    {
+      "step": "J2-b7-audio-relative-unresolved-preflight-blocks-preview-not-activated-then-ui-map-resolves",
+      "ok": true,
+      "detail": {
+        "unmappedText": "底部字幕（字幕轨未激活时默认文本）",
+        "activeCountUnmapped": "0",
+        "pfNoMap": {
+          "ready": "false",
+          "unresolved": 1
+        },
+        "mappedActive": {
+          "visible": 7,
+          "total": 7,
+          "visibleCountFromAnim": null,
+          "highlight": null,
+          "text": "音频锚点字幕句",
+          "subtitleActive": true,
+          "activeCueId": "scu_b2cdc712733dd797d496ae95d1317198"
+        },
+        "pfWithMap": {
+          "ready": "true",
+          "unresolved": 0
+        }
+      },
+      "at": "2026-12-29T13:10:03.525Z"
+    },
+    {
+      "step": "J2-b7-audio-relative-cue-persisted-with-map-then-cleaned-back-to-3-absolute-cues",
+      "ok": true,
+      "detail": {
+        "subSavedAudioRev": 4,
+        "cleanRev": 5,
+        "cueCount": 3
+      },
+      "at": "2026-12-29T13:10:04.474Z"
+    },
+    {
+      "step": "J2-b8-srt-file-import-draft-only-then-save-and-browser-download-srt-roundtrip",
+      "ok": true,
+      "detail": {
+        "subRevAfterImportUi": "字幕 revision: r5",
+        "dirtyAfterImport": true,
+        "dbSubRevDuringImport": 5,
+        "srtFile": "scn_5dc557520efa4c8b98453b4beb298874.srt",
+        "downloadEvents": [
+          {
+            "kind": "begin",
+            "filename": "scn_5dc557520efa4c8b98453b4beb298874.srt",
+            "guid": "9e4764e7-5ac0-4ddb-9f49-4a3d2f079da6"
+          },
+          {
+            "kind": "begin",
+            "filename": "scn_5dc557520efa4c8b98453b4beb298874.srt",
+            "guid": "9e4764e7-5ac0-4ddb-9f49-4a3d2f079da6"
+          },
+          {
+            "kind": "completed",
+            "guid": "9e4764e7-5ac0-4ddb-9f49-4a3d2f079da6"
+          },
+          {
+            "kind": "completed",
+            "guid": "9e4764e7-5ac0-4ddb-9f49-4a3d2f079da6"
+          }
+        ],
+        "srtPreview": "1\r\n00:00:00,000 --> 00:00:01,500\r\n第一句：欢迎使用字幕轨\r\n\r\n2\r\n00:00:02,000 --> 00:00:03,500\r\n第二句 Second Line\r\n\r\n3\r\n00:00:04,000 --> 00:00:05,000\r\n重叠句不应入库\r\n\r\n4\r\n00:00:12,000 --> 00:00:13,500\r\n导入第一句 你好世界\r\n\r\n5\r\n00:00:14,000 --> 00:00:15,500\r\n导入第二句 Second SRT Line\r\n"
+      },
+      "at": "2026-12-29T13:10:05.671Z"
+    },
+    {
+      "step": "E-subtitle-optimistic-lock-409-revision-conflict-modal-and-reload",
+      "ok": true,
+      "detail": {
+        "externalSaveStatus": 200,
+        "baseRev": 6,
+        "afterReloadRev": 7,
+        "modalSnippet": "保存字幕轨被拦截：版本冲突（409 REVISION_CONFLICT）\n服务端字幕 revision：7；本地 base_revision：6\n后端拒绝了过期写入，服务端字幕轨未被覆盖。\n取消（保留本地字幕草稿）\n加载服务端最新字幕轨（丢弃本地修改）"
+      },
+      "at": "2026-12-29T13:10:06.964Z"
+    },
+    {
+      "step": "J2-b9-font-file-moved-missing-alerts-canvas-no-fallback-sample-png-409-preflight-blocks-and-font-in-use-blocks-remove",
+      "ok": true,
+      "detail": {
+        "canvasMissingCount": "1",
+        "fileStillAbsentWhileMissing": true,
+        "sampleErrSnippet": "样张渲染失败（TEXT_FONT_MISSING）\n无法生成文字样张：导入字体文件 assets/fonts/asset_b3dea817e58e44fea5d58bba05131a52_v1.ttf 在项目中缺失（可能已被移动或删除），未做任何替代。软件禁止用默认字体静默替代缺失字体出图\n知道了",
+        "fontInUseSnippet": "无法移除：字体仍被项目引用\n字体「DVDS Synth Main」仍被 1 处项目配置引用，请先替换或解除引用后再移除\n后端已返回引用清单（可通过“引用”按钮查看完整列表）。请先在上方使用显式替换选择器更换默认字体或解除引用，再执行移除。磁盘文件不会被删除。\n知道了",
+        "preflight": {
+          "ready": "false",
+          "missing": 1
+        }
+      },
+      "at": "2026-12-29T13:10:19.746Z"
+    },
+    {
+      "step": "J2-b9-font-file-restored-to-original-path-layout-resolves-and-sha-unchanged",
+      "ok": true,
+      "detail": {
+        "restoredFontShaPrefix": "dc1123b8faab978e",
+        "originalShaPrefix": "dc1123b8faab978e"
+      },
+      "at": "2026-12-29T13:10:21.203Z"
+    },
+    {
+      "step": "J2-b10-shift-syncs-subtitle-cues-and-associated-text-events-start-us-both-revisions-plus-one-title-event-untouched",
+      "ok": true,
+      "detail": {
+        "shiftTagText": "平移成功：移动字幕 5 条、时间轴文字事件 1 个；字幕 revision → r8，时间轴 revision → r3",
+        "cueStartBefore": 0,
+        "cueStartAfter": 500000,
+        "subEvStartBefore": 3000000,
+        "subEvStartAfter": 3500000,
+        "titleEvStartBefore": 0,
+        "titleEvStartAfter": 0,
+        "subRev": 8,
+        "tlRev": 3
+      },
+      "at": "2026-12-29T13:10:33.929Z"
+    },
+    {
+      "step": "J2-b10-fix-overflow-box-then-preflight-ready-true-with-zero-blockers-and-zero-ellipsis",
+      "ok": true,
+      "detail": {
+        "ready": "true",
+        "missing": 0,
+        "overflow": 0,
+        "ellipsis": 0,
+        "unsupChar": 0,
+        "unsupFeat": 0,
+        "unresolvedAnchor": 0,
+        "text": "ready=true：预检通过，可进入导出\n缺字体（阻断）: 0\n溢出 warn（阻断）: 0\n不支持字符（阻断）: 0\n未解析音频锚点（阻断）: 0\n省略截断（非阻断）: 0\n字体哈希差异（非阻断）: 0\n检查文字节点 2 个 / 字幕句 5 条"
+      },
+      "at": "2026-12-29T13:10:40.743Z"
+    },
+    {
+      "step": "J2-b10-J3-backup-restore-exact-scene-timeline-subtitle-revisions-cues-json-synced-and-subtitle-undo-stack-cleared",
+      "ok": true,
+      "detail": {
+        "bkpSubRev": 8,
+        "postBkpEditRev": 9,
+        "restoredSubRev": 8,
+        "restoredScRev": 8,
+        "subRevUiAfterRestore": "字幕 revision: r8",
+        "undoDisabledAfterRestore": true,
+        "subDirtyAfterZ": false,
+        "subContentEq": true
+      },
+      "at": "2026-12-29T13:10:58.127Z"
+    },
+    {
+      "step": "J3-unsaved-subtitle-draft-scene-switch-three-choice-guard-save-and-switch-works",
+      "ok": true,
+      "detail": {
+        "subRevBeforeSwitchSave": 8,
+        "subRevMainAfterSwitchSave": 9,
+        "scene2Id": "scn_dc89e0a144fb44548cc66fcfe8a998f0"
+      },
+      "at": "2026-12-29T13:11:03.847Z"
+    },
+    {
+      "step": "J2-b10-J3-save-as-copy-new-project-id-origin-text-subtitles-timeline-font-binary-json-all-intact",
+      "ok": true,
+      "detail": {
+        "newProjectId": "proj_0815bdc326b44d6098aa353b4214a9f4",
+        "origin_project_id": "proj_8507f1595f8e44e4bfac341c15266115",
+        "sceneRev": 8,
+        "subRev": 9,
+        "tlRev": 3,
+        "copyFontShaSame": true,
+        "copySubContentEq": true
+      },
+      "at": "2026-12-29T13:11:15.044Z"
+    },
+    {
+      "step": "I1J1-character-instance-and-text-coexist-in-canvas-ir-and-layer-chips",
+      "ok": true,
+      "detail": {
+        "mixIrKinds": [
+          "background",
+          "character_part",
+          "text"
+        ],
+        "mixIrNonTextVisual": 1,
+        "mixChipOk": true,
+        "charCreateStatus": 200,
+        "sceneCreateStatus": 200
+      },
+      "at": "2026-12-29T13:11:21.282Z"
+    },
+    {
+      "step": "I1-video-placeholder-only-back-home-and-I2-italic-draft-only-then-save-keeps-base-width",
+      "ok": true,
+      "detail": {
+        "phOk": true,
+        "phBtns": [
+          "返回项目主页"
+        ],
+        "dirtyAfterItalic": true,
+        "revTagShown": true,
+        "dbRevStillSame": true,
+        "italicAfter": true,
+        "baseWBefore": 720,
+        "baseWAfter": 720
+      },
+      "at": "2026-12-29T13:11:26.392Z"
+    },
+    {
+      "step": "I5-text-motion-opacity-added-via-ui-saved-rev-plus-1-and-play-pause-stop-clean",
+      "ok": true,
+      "detail": {
+        "tlRevBefore": 3,
+        "tlRevAfter": 4,
+        "sceneRevAfterMotionSave": 9,
+        "playCursorUs": 814700,
+        "paused1": "884800",
+        "paused2": "884800",
+        "stoppedText": "t = 0 µs"
+      },
+      "at": "2026-12-29T13:11:38.644Z"
+    },
+    {
+      "step": "I6-subtitle-local-undo-redo-buttons-restore-content-without-saving-to-db",
+      "ok": true,
+      "detail": {
+        "undoDisabledBefore": true,
+        "undoEnabledAfterEdit": true,
+        "valAfterUndo": "触发场景切换三选守卫的未保存草稿",
+        "valAfterRedo": "触发场景切换三选守卫的未保存草稿改",
+        "valAfterUndo2": "触发场景切换三选守卫的未保存草稿",
+        "subDbRevAfterLocalUndo": 9
+      },
+      "at": "2026-12-29T13:11:44.751Z"
+    },
+    {
+      "step": "J3-subtitle-switch-discard-btn-switches-and-discards-local-draft",
+      "ok": true,
+      "detail": {
+        "switchedSelText": "字幕切换守卫副场景 (r1)",
+        "otherLabel": "字幕切换守卫副场景",
+        "backFirstVal": "触发场景切换三选守卫的未保存草稿"
+      },
+      "at": "2026-12-29T13:11:49.945Z"
+    },
+    {
+      "step": "J3-subtitle-undo-and-redo-stacks-cleared-after-project-close-and-reopen",
+      "ok": true,
+      "detail": {
+        "undoDisabledAfterReopen": true,
+        "redoDisabledAfterReopen": true,
+        "cleanTagAfterReopen": true
+      },
+      "at": "2026-12-29T13:11:58.734Z"
+    }
+  ],
+  "cleanup": {
+    "git_branch": "main",
+    "port_9333_listening_after": false,
+    "runner_error": "",
+    "runner_exit_code": 0,
+    "temp_root": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s4_e2e_7b39e2a6",
+    "dist_index_mtime_utc": "2026-12-29T13:08:00.5093075Z",
+    "localappdata_2dvds_untouched": true,
+    "git_head_before_run": "3f3d7ee6ebda7d870666682f5e2a6c2bab0feca1",
+    "port_8000_listening_after": false,
+    "localappdata_2dvds_exists_after": false,
+    "temp_root_removed": true
+  }
+}

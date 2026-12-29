@@ -117,3 +117,22 @@
 
 ### 验收脚本
 - `scripts/run_stage3_e2e.ps1` + `scripts/stage3_e2e_cdp.mjs`：一键创建临时 `DVDS_HOME` 与 PIL 测试图，在 8000 单端口起生产服务并启真实 Chrome（9333 CDP），执行 21 步全流程浏览器验收，落盘 `docs/stage-reports/3-e2e-raw.json` 与 `docs/stage-reports/screenshots-3/*.png`，结束后关闭服务与浏览器、删除临时目录（失败时保留 progress JSON 供诊断并删除失败截图残留）。
+
+## 阶段 4 新增模块索引
+
+### 后端
+- 迁移：`backend/app/db/project_migrations/0005_text_subtitles.sql`（首行 `-- dvds:requires-foreign-keys-off`）；`backend/app/db/migrator.py` 支持标记迁移的事务外 FK 开关、事务内 `foreign_key_check` 与 `finally` 恢复，`LATEST_PROJECT_DB_VERSION = 5`。
+- Schema：`schemas/text.py`（`TextNodeContent`、排版结果、`TextLayoutBatchRequest`/`TextNodeLayoutBatchResponse`、`TextRenderPreviewRequest` 等，`TextEntity`/`TextStyle` 原字段不变）；`schemas/text_api.py`（`TextPreflightRequest`/`TextPreflightReport` 等预检模型）；`schemas/subtitle.py`（`SubtitleCue`、`SubtitleTrackView`、`SaveSubtitleTrackRequest/Result`、`SubtitleTrackSnapshotData/File`、`SubtitleTrackSnapshotStatusResponse`、`SubtitleShiftRequest/Result`、`AudioAnchorOffsetItem`、`SrtExportRequest`、`SrtParseRequest`、`SrtParseResponse`、`SrtParsedCue`）；`schemas/scene.py`（`SceneNodeKind` 增 `'text'`、`SceneNode.text`、`SaveSceneRequest.remove_orphan_subtitle_cues`、`SaveSceneResult.removed_subtitle_cue_count`）；`schemas/timeline.py`（`typewriter`/`highlight` 文字事件参数与 `TextTimelineEvent`）；`schemas/motion.py` 放开 `'text'` 事件列表与预览透传字段。导出 Schema 共 **195 份**。
+- 纯内核与光栅：`core/text_graphemes.py`、`core/text_layout.py`、`renderers/text_render.py`、`core/subtitle_srt.py`、`core/subtitle_eval.py`、`core/timeline_eval.py`（扩 `text`）、`renderers/ir.py`（`TextRenderPayload`）与 `renderers/scene_ir.py`（文字节点 IR、字幕激活与文字动画求值）。共享向量 `contracts/vectors/grapheme_vectors.json`（14 条）与 `text_layout_vectors.json`（12 条）。
+- 仓储与服务：`repositories/scene_repo.py`（`text_json` 读写、差量节点 upsert/删除、`scene_text` 字体引用）；`services/subtitle_service.py`（字幕轨 CRUD/乐观锁/幂等/重叠/shift/SRT/快照/对账辅助）；`services/text_render_service.py`（字体解析与 SHA 核对、可变轴、LRU 缓存、batch layout、Pillow PNG 样张（含 `italic` 0.26 合成右倾斜切）、导出前预检）；`services/scene_service.py`、`services/scene_snapshot_service.py`、`services/font_service.py`、`services/asset_index_service.py`、`services/asset_service.py` 接入文字/字幕与引用保护。
+- API 路由：新增 `api/v1/text.py`（3 个端点）与 `api/v1/subtitles.py`（8 个端点），`api/v1/scenes.py` 预览支持字幕字段透传，均注册于 `app/main.py` 并补充 `_ERROR_STATUS_MAP`。
+- 测试与基准：`tests/test_stage4_t1_core.py`（11 项）、`tests/test_stage4_persistence.py`（8 项）、`tests/test_stage4_api.py`（11 项，含 E.5 文字 motion IR opacity/position 验证、迁移完整性与未标记非原子迁移、B/C/D/E/F 边界补测），3 个文件共新增 30 项后端测试（全量 pytest 161 项）；`backend/scripts/benchmark_stage4.py` 纯 CPU 基准。
+
+### 前端
+- 类型与客户端：`api/types.ts`、`api/client.ts` 补齐 Stage 4 类型与文字 layout/样张/预检/字幕 CRUD/shift/SRT API 方法。
+- 纯模型：`modules/text/textModel.ts`（`graphemeClusters`、`layoutTextLines`、文字草稿辅助、`scene_node_to_text_entity` 对应构造）；`modules/text/subtitleDraftModel.ts`（字幕草稿增删改、毫秒↔微秒精确换算、`audio_relative` 求值、重叠预判、SRT 草稿合并）；测试位于 `frontend/src/modules/text/__tests__/`。
+- 页面与画布：`modules/scene/ScenePreviewKonva.tsx`（文字节点绘制、@font-face、缺字红虚线警示、溢出/省略角标与 `data-text-*` 核对属性）；`modules/scene/SceneAssemblyPage.tsx`（文字创建、全字段文字属性编辑与 Alert、后端真实字体样张 Modal、默认文字落点修正）；`modules/motion/MotionExpressionPage.tsx`（`场景时间轴` 支持 `text` 事件与 `subtitle` 子标签挂载、撤销栈传递）；新建 `modules/motion/SubtitleTrackTab.tsx`（字幕轨完整编辑、游标预览、shift/SRT/预检/冲突与重叠弹窗、切场景三选守卫）；`App.tsx` 接入第 7 个撤销作用域 `subtitleHistoryRef` 与清理；`editor/scopeHistory.ts` 仅追加 `subtitleTrackScope`。
+
+### 验收脚本
+- `scripts/run_stage4_e2e.ps1`（纯 ASCII，兼容 Windows PowerShell 5.1）+ `scripts/stage4_e2e_cdp.mjs`：自动 `npm run build` 最新 dist，用 fontTools 在临时目录现场合成覆盖 CJK 常用区两套 TTF 与 PIL 测试道具图/SRT（绝不复制系统字体），8000 单端口生产服务 + 9333 CDP 真实 Chrome 执行 **34 步**全链路验收（原 28 步 + 6 步补充直接核对），落盘 `docs/stage-reports/4-e2e-raw.json` 与 `screenshots-4/`（31 张 PNG），自动恢复移走字体兜底、清理临时根目录并核对端口与 `%LOCALAPPDATA%\2dvds` 零残留。
+
