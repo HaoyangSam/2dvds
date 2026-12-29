@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HistoryScopeManager } from '../../../editor/scopeHistory.ts';
-import { audioTrackScope } from '../../../editor/scopeHistory.ts';
+import { audioTrackScope, sceneTimelineScope, subtitleTrackScope, characterAssemblyScope } from '../../../editor/scopeHistory.ts';
 import { AudioBufferLruCache, computePeakBuckets, sampleCountDurationUsExact } from '../audioModel.ts';
 import {
   addAudioClipToDraft,
@@ -123,4 +123,18 @@ test('computePeakBuckets 60s 48kHz 立体声性能 <50ms、非静音峰值 >0.5�
 
   const silent = computePeakBuckets([new Float32Array(96000), new Float32Array(96000)], 64);
   assert.ok(silent.every((v) => v === 0));
+});
+
+
+test('D.6 audio_track 独立作用域清理不影响时间轴/字幕/角色装配撤销栈', () => {
+  const mgr = new HistoryScopeManager<{ v: number }>();
+  mgr.record(audioTrackScope('s1'), { v: 1 }, { v: 2 }, { label: 'audio' });
+  mgr.record(sceneTimelineScope('s1'), { v: 10 }, { v: 11 }, { label: 'tl' });
+  mgr.record(subtitleTrackScope('s1'), { v: 20 }, { v: 21 }, { label: 'sub' });
+  mgr.record(characterAssemblyScope('c1'), { v: 30 }, { v: 31 }, { label: 'ch' });
+  mgr.clearScope(audioTrackScope('s1'));
+  assert.equal(mgr.canUndo(audioTrackScope('s1')), false);
+  assert.equal(mgr.undo(sceneTimelineScope('s1'), { v: 11 }).applied, true);
+  assert.equal(mgr.undo(subtitleTrackScope('s1'), { v: 21 }).applied, true);
+  assert.equal(mgr.undo(characterAssemblyScope('c1'), { v: 31 }).applied, true);
 });

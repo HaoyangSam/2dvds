@@ -50,7 +50,6 @@ import {
   type CharacterAssemblyDraft,
 } from './characterDraftModel.ts';
 import { useAssetPreviewBlob } from '../library/useAssetPreviewBlob.ts';
-import { VISEME_VALUES } from '../audio/audioModel.ts';
 
 export interface CharacterEditorHandle {
   characterId: string | null;
@@ -79,7 +78,7 @@ const PART_TYPE_PRESETS = [
   { value: 'eye', label: '眼睛', part_type: 'eye' },
   { value: 'hair', label: '头发', part_type: 'hair' },
   { value: 'part', label: '其他部件', part_type: 'part' },
-  { value: 'mouth', label: '嘴型', part_type: 'mouth' },
+  { value: 'mouth', label: '嘴巴', part_type: 'mouth' },
 ];
 
 function round4(n: number): number {
@@ -932,16 +931,18 @@ export default function CharacterAssemblyPage({
                 </Row>
 
                 <div style={{ fontSize: 12, marginTop: 4 }}>口型视素标签 viseme（仅标记嘴型部件，供 lip_sync 驱动显隐）</div>
-                <Select
-                  size="small"
-                  allowClear
-                  placeholder="未设置（普通部件）"
-                  style={{ width: '100%' }}
-                  value={selectedComp.viseme ?? undefined}
-                  onChange={(v) => commitDraftChange(patchComponentInDraft(draft, selectedComp.component_id, (c) => ({ ...c, viseme: v ? v : null })), '修改视素标签', `cmp:${selectedComp.component_id}:viseme`)}
-                  options={VISEME_VALUES.map((v) => ({ value: v, label: v }))}
-                  data-testid="comp-viseme-select"
-                />
+                <div data-testid="comp-viseme-select">
+                  <Select
+                    size="small"
+                    allowClear
+                    placeholder="无（未设置）"
+                    style={{ width: '100%' }}
+                    value={selectedComp.viseme ?? '__none__'}
+                    onChange={(v) => commitDraftChange(patchComponentInDraft(draft, selectedComp.component_id, (c) => ({ ...c, viseme: v === '__none__' ? null : v })), '修改视素标签', `cmp:${selectedComp.component_id}:viseme`)}
+                    options={[{ value: '__none__', label: '无' }, { value: 'REST', label: 'REST' }, ...['A', 'E', 'I', 'O', 'U', 'MBP', 'FV'].map((v) => ({ value: v, label: v }))]}
+                    data-testid="part-viseme-select"
+                  />
+                </div>
 
                 <div style={{ fontSize: 12 }}>父级部件（保持合法树结构）</div>
                 <Select

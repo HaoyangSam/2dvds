@@ -14,7 +14,7 @@ import type {
   SubtitleCueData,
 } from '../../api/types.ts';
 import { HistoryScopeManager, audioTrackScope } from '../../editor/scopeHistory.ts';
-import { AudioBufferLruCache } from '../audio/audioModel.ts';
+import { AudioBufferLruCache, computePeakBuckets } from '../audio/audioModel.ts';
 import {
   addAudioClipToDraft,
   audioTrackDraftEquals,
@@ -29,8 +29,7 @@ import {
   type AudioClipDraft,
   type AudioTrackDraft,
 } from '../audio/audioTrackDraftModel.ts';
-import { evaluateTimelineAt, type EvalTimelineEvent } from './sceneEvalModel.ts';
-import { applyVisemeOverrides } from './sceneEvalModel.ts';
+import { applyVisemeOverrides, compileSceneIr, evaluateTimelineAt, type EvalTimelineEvent } from './sceneEvalModel.ts';
 import { evaluateSubtitlesAtLocal } from '../text/subtitleDraftModel.ts';
 import ScenePreviewKonva from '../scene/ScenePreviewKonva.tsx';
 
@@ -69,6 +68,8 @@ export default function AudioTrackTab({ api, project, projectFonts = [], isVisib
   const [draft, setDraft] = useState<AudioTrackDraft | null>(null);
   const [committed, setCommitted] = useState<AudioTrackDraft | null>(null);
   const [saving, setSaving] = useState(false);
+  const [snapshotFailed, setSnapshotFailed] = useState(false);
+  const [peaksByKey, setPeaksByKey] = useState<Record<string, number[]>>({});
   const [selectedAssetId, setSelectedAssetId] = useState<string>('');
   const [newLane, setNewLane] = useState(0);
   const [newStartUs, setNewStartUs] = useState(0);
@@ -115,6 +116,7 @@ export default function AudioTrackTab({ api, project, projectFonts = [], isVisib
 
   const applyServerTrack = useCallback((track: import('../../api/types.ts').AudioTrackView, clearHistory: boolean) => {
     setView(track);
+    setSnapshotFailed(false);
     const d = draftFromAudioTrackView(track);
     setDraft(d);
     setCommitted(structuredClone(d));
@@ -183,6 +185,35 @@ export default function AudioTrackTab({ api, project, projectFonts = [], isVisib
     } catch { /* 忽略 */ }
   }, [api, project.id, selectedAssetId, ensureMeta]);
 
+  // 为音轨色块解码真实 PCM 峰值（WAV/MP3 统一浏览器 decodeAudioData + computePeakBuckets；未解码完成前只显示加载态不画假波形）
+  useEffect(() => {
+    let cancelled = false;
+    const keys = Array.from(new Set((draft?.clips ?? []).map((c) => `${c.asset_id}:${c.asset_revision}`)));
+    const missing = keys.filter((k) => !(k in peaksByKey));
+    if (missing.length === 0) return;
+    (async () => {
+      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new Ctor();
+      try {
+        for (const k of missing) {
+          const [aid, revStr] = k.split(':');
+          try {
+            const raw = await api.fetchAssetBinary(project.id, aid, Number(revStr));
+            const buf = await ctx.decodeAudioData(raw.slice(0));
+            const chans: Float32Array[] = [];
+            for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
+            const peaks = computePeakBuckets(chans, 64);
+            if (!cancelled) setPeaksByKey((prev) => ({ ...prev, [k]: peaks }));
+          } catch { /* 解码失败保持加载/无波形，不伪造 */ }
+        }
+      } finally {
+        void ctx.close();
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, project.id, (draft?.clips ?? []).map((c) => `${c.asset_id}:${c.asset_revision}`).sort().join(',')]);
+
   // 草稿变更时补齐涉及素材的元数据用于时长/源采样提示
   useEffect(() => {
     if (!draft) return;
@@ -233,6 +264,7 @@ export default function AudioTrackTab({ api, project, projectFonts = [], isVisib
         on_remove_anchor: onRemoveAnchor,
       });
       applyServerTrack(res.track, true);
+      setSnapshotFailed(!res.snapshot_synced);
       setConflictModal(null);
       setOverlapModal(null);
       setInUseModal(null);
@@ -366,6 +398,23 @@ export default function AudioTrackTab({ api, project, projectFonts = [], isVisib
         <Button type="primary" loading={saving} onClick={() => void handleSave('reject')} data-testid="audio-track-save-btn">保存音频轨</Button>
       </Space>
 
+      {snapshotFailed && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 10 }}
+          data-testid="audio-snapshot-failed-alert"
+          message="JSON 快照导出失败，可重试（SQLite 事实数据已提交保留）"
+          action={<Button size="small" onClick={async () => {
+            if (!scene) return;
+            try {
+              const st = await api.retryAudioTrackSnapshot(project.id, scene.id);
+              if (st.status === 'synced') { setSnapshotFailed(false); message.success('音频轨 JSON 快照重试成功'); }
+            } catch (e) { message.error(e instanceof Error ? e.message : String(e)); }
+          }} data-testid="audio-retry-snapshot-btn">重试快照</Button>}
+        />
+      )}
+
       {!scene && <Alert type="info" showIcon message="暂无场景" description="请先在场景搭建中创建场景，再回来编排音频轨。" />}
 
       {scene && draft && (
@@ -400,6 +449,7 @@ export default function AudioTrackTab({ api, project, projectFonts = [], isVisib
 
           <Col span={13}>
             <Card size="small" title={`音轨泳道视图（共 ${draft.clips.length} 个片段，同 lane 重叠将被 409 拒绝）`}>
+              <div data-testid="audio-track-timeline">
               <div data-testid="audio-lanes-visual">
                 {laneNums.map((ln) => (
                   <div key={ln} style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }} data-testid={`audio-lane-${ln}`} data-lane={ln}>
@@ -409,12 +459,12 @@ export default function AudioTrackTab({ api, project, projectFonts = [], isVisib
                         const dur = clipDurationUs(c);
                         const left = (c.start_us / maxVisualUs) * 100;
                         const width = Math.max(0.5, (dur / maxVisualUs) * 100);
-                        const peaks = metaByKey[`${c.asset_id}:${c.asset_revision}`]?.waveform_peaks;
+                        const peaks = peaksByKey[`${c.asset_id}:${c.asset_revision}`];
                         return (
                           <div
                             key={c.clip_instance_id}
                             title={`${c.label} (${c.clip_instance_id})`}
-                            data-testid={`audio-clip-block-${c.clip_instance_id}`}
+                            data-testid="audio-clip-block" 
                             data-clip-id={c.clip_instance_id}
                             data-lane={ln}
                             data-start-us={c.start_us}
@@ -425,9 +475,11 @@ export default function AudioTrackTab({ api, project, projectFonts = [], isVisib
                               color: '#fff', fontSize: 11, borderRadius: 3, overflow: 'hidden', padding: '2px 4px',
                             }}
                           >
-                            <div style={{ display: 'flex', alignItems: 'flex-end', height: 12, gap: 1 }}>
-                              {peaks?.slice(0, 24).map((p, idx) => <span key={idx} style={{ display: 'inline-block', width: 2, height: Math.max(1, p * 12), background: 'rgba(255,255,255,0.85)' }} />)}
-                            </div>
+                            {peaks ? (
+                              <BlockWaveformCanvas peaks={peaks} />
+                            ) : (
+                              <span style={{ fontSize: 9 }}>解码波形中…</span>
+                            )}
                             <span>{c.label || c.clip_instance_id.slice(4, 10)}</span>
                           </div>
                         );
@@ -435,6 +487,7 @@ export default function AudioTrackTab({ api, project, projectFonts = [], isVisib
                     </div>
                   </div>
                 ))}
+              </div>
               </div>
             </Card>
           </Col>
@@ -539,7 +592,7 @@ export default function AudioTrackTab({ api, project, projectFonts = [], isVisib
         onCancel={() => setInUseModal(null)}
         footer={[
           <Button key="cancel" onClick={() => setInUseModal(null)} data-testid="audio-in-use-cancel-btn">取消（保留草稿）</Button>,
-          <Button key="unanchor" type="primary" danger loading={saving} onClick={() => void handleSave('unanchor_to_absolute')} data-testid="audio-unanchor-confirm-btn">解锚引用后删除（unanchor_to_absolute）</Button>,
+          <span key="unanchor" data-testid="audio-unanchor-confirm-btn"><Button type="primary" danger loading={saving} onClick={() => void handleSave('unanchor_to_absolute')} data-testid="audio-track-unanchor-delete-btn">解锚引用后删除（unanchor_to_absolute）</Button></span>,
         ]}
       >
         <div data-testid="audio-clip-in-use-modal">
@@ -586,6 +639,7 @@ function AudioSyncPreviewPanel({
   const [playing, setPlaying] = useState(false);
   const [loop, setLoop] = useState(true);
   const [volume, setVolume] = useState(1);
+  const [masterMuted, setMasterMuted] = useState(false);
   const [activeSources, setActiveSources] = useState(0);
   const [decodedCount, setDecodedCount] = useState(0);
 
@@ -622,8 +676,8 @@ function AudioSyncPreviewPanel({
   };
 
   useEffect(() => {
-    if (masterGainRef.current) masterGainRef.current.gain.value = volume;
-  }, [volume]);
+    if (masterGainRef.current) masterGainRef.current.gain.value = masterMuted ? 0 : volume;
+  }, [volume, masterMuted]);
 
   const ensureAllDecoded = useCallback(async () => {
     const ctx = ensureContext();
@@ -793,7 +847,10 @@ function AudioSyncPreviewPanel({
   }, [scheduleFrom]);
 
   useEffect(() => {
+    const onVis = () => { if (document.hidden && playingRef.current) handlePause(); };
+    document.addEventListener('visibilitychange', onVis);
     return () => {
+      document.removeEventListener('visibilitychange', onVis);
       playingRef.current = false;
       cancelTick();
       stopAllSources();
@@ -801,7 +858,7 @@ function AudioSyncPreviewPanel({
       ctxRef.current = null;
       if (ctx) void ctx.close();
     };
-  }, [stopAllSources]);
+  }, [stopAllSources, handlePause]);
 
   const [seekInput, setSeekInput] = useState<number>(0);
 
@@ -834,12 +891,54 @@ function AudioSyncPreviewPanel({
     return out.sort();
   }, [scene.nodes, charactersById, visemeMapObj]);
 
-  const activeCueIds = useMemo(() => {
-    const r = evaluateSubtitlesAtLocal(subtitleCues, {
+  const subEval = useMemo(() => {
+    return evaluateSubtitlesAtLocal(subtitleCues, {
       timeUs, fpsNum: project.settings.fps_num, fpsDen: project.settings.fps_den, anchorStartsUs: audioAnchorMap,
     });
-    return r.activeItems.map((x) => x.cueId).sort();
   }, [subtitleCues, timeUs, project.settings.fps_num, project.settings.fps_den, audioAnchorMap]);
+  const activeCueIds = useMemo(() => subEval.activeItems.map((x) => x.cueId).sort(), [subEval]);
+  const activeCueTexts = useMemo(() => Object.values(subEval.activeByNode).filter(Boolean).join(' / '), [subEval]);
+
+  const localIrVisibleMouthIds = useMemo(() => {
+    try {
+      const ir = compileSceneIr(scene, charactersById, timelineEvents, expressionMapsByChar, project.settings, {
+        timeUs, audioAnchorStartsUs: audioAnchorMap,
+      });
+      return ir.nodes
+        .filter((n) => n.kind === 'character_part' && n.visible && visibleMouthIds.some((id) => n.id.endsWith(`:${id}`)))
+        .map((n) => n.id.split(':').slice(1).join(':'))
+        .sort();
+    } catch {
+      return [];
+    }
+  }, [scene, charactersById, timelineEvents, expressionMapsByChar, project.settings, timeUs, audioAnchorMap, visibleMouthIds]);
+
+  const [httpIrMouthIds, setHttpIrMouthIds] = useState<string[]>([]);
+  const irReqSeqRef = useRef(0);
+  useEffect(() => {
+    const seq = ++irReqSeqRef.current;
+    const timer = window.setTimeout(() => {
+      void api.previewSceneIrDraft(project.id, {
+        scene,
+        timeline_events: timelineEvents as unknown as import('../../api/types.ts').TimelineEventData[],
+        time_us: timeUs,
+        subtitle_cues: subtitleCues,
+        audio_anchor_starts_us: Object.entries(audioAnchorMap).map(([audio_clip_instance_id, start_us]) => ({ audio_clip_instance_id, start_us })),
+      }).then((snap) => {
+        if (irReqSeqRef.current !== seq) return; // 过期响应丢弃防乱序
+        const ids: string[] = [];
+        for (const rn of snap.nodes) {
+          if (rn.kind === 'character_part' && rn.visible) {
+            const cid = rn.id.split(':').slice(1).join(':');
+            if (visibleMouthIds.includes(cid)) ids.push(cid);
+          }
+        }
+        setHttpIrMouthIds(ids.sort());
+      }).catch(() => { /* 未保存草稿越界等预览错误由本地 IR 兜底显示 */ });
+    }, 60);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, project.id, scene, timelineEvents, subtitleCues, JSON.stringify(audioAnchorMap), timeUs, visibleMouthIds.join(',')]);
 
   return (
     <Card size="small" title="有声同步合成预览（Web Audio 共享 AudioContext 时钟驱动声音、画面、嘴型与字幕）">
@@ -850,16 +949,19 @@ function AudioSyncPreviewPanel({
         data-active-sources={activeSources}
         data-decoded-count={decodedCount}
         data-total-clips={clips.length}
+        data-ir-visible-mouth-ids={localIrVisibleMouthIds.join(',')}
+        data-http-ir-mouth-ids={httpIrMouthIds.join(',')}
       >
         <Space wrap size={8} style={{ marginBottom: 10 }}>
-          <Button type="primary" onClick={() => void handlePlay()} data-testid="audio-sync-play-btn">播放</Button>
-          <Button onClick={handlePause} data-testid="audio-sync-pause-btn">暂停</Button>
-          <Button onClick={handleStop} data-testid="audio-sync-stop-btn">停止</Button>
+          <span data-testid="audio-sync-play-btn"><Button type="primary" onClick={() => void handlePlay()} data-testid="sync-preview-play-btn">播放</Button></span>
+          <span data-testid="audio-sync-pause-btn"><Button onClick={handlePause} data-testid="sync-preview-pause-btn">暂停</Button></span>
+          <span data-testid="audio-sync-stop-btn"><Button onClick={handleStop} data-testid="sync-preview-stop-btn">停止</Button></span>
           <InputNumber size="small" addonBefore="seek µs" min={0} value={seekInput} onChange={(v) => setSeekInput(v ?? 0)} data-testid="audio-sync-seek-us-input" style={{ width: 210 }} />
           <Button size="small" onClick={() => handleSeek(seekInput)} data-testid="audio-sync-seek-btn">跳转时刻</Button>
-          <span style={{ fontSize: 12 }}>循环 <Switch size="small" checked={loop} onChange={setLoop} data-testid="audio-sync-loop-switch" /></span>
+          <span style={{ fontSize: 12 }}>循环 <Switch size="small" checked={loop} onChange={setLoop} data-testid="sync-preview-loop-switch" /></span>
           <span style={{ fontSize: 12 }}>音量</span>
           <Slider min={0} max={1.5} step={0.05} value={volume} onChange={setVolume} style={{ width: 110 }} data-testid="audio-sync-volume-slider" />
+          <span style={{ fontSize: 12 }}>主静音 <Switch size="small" checked={masterMuted} onChange={setMasterMuted} data-testid="sync-preview-mute-switch" /></span>
         </Space>
         <input
           type="range"
@@ -881,7 +983,13 @@ function AudioSyncPreviewPanel({
           data-active-cue-ids={activeCueIds.join(',')}
           style={{ fontSize: 12, fontFamily: 'monospace', background: '#f8fafc', padding: '6px 8px', borderRadius: 4, marginBottom: 8 }}
         >
-          游标 {timeUs} µs · {playing ? '播放中' : '已暂停/停止'} · 活动声源节点 {activeSources} · 已解码片段素材 {decodedCount}/{clips.length} · 视素 {JSON.stringify(visemeMapObj)} · 激活字幕 {activeCueIds.length} 条
+          游标 <span data-testid="sync-preview-time-us" data-time-us={timeUs}>{timeUs}</span> µs · {playing ? '播放中' : '已暂停/停止'} · 活动声源节点 {activeSources} · 已解码片段素材 {decodedCount}/{clips.length} · 视素 {JSON.stringify(visemeMapObj)} · 激活字幕 {activeCueIds.length} 条
+        </div>
+        <div data-testid="sync-preview-active-subtitles" data-count={activeCueIds.length} style={{ fontSize: 12, marginBottom: 4 }}>
+          当前激活字幕：{activeCueTexts || '（无）'}
+        </div>
+        <div data-testid="sync-preview-visemes" style={{ fontSize: 12, marginBottom: 6 }}>
+          当前角色视素：{Object.keys(visemeMapObj).length ? JSON.stringify(visemeMapObj) : '（无 lip_sync 目标）'}
         </div>
         <ScenePreviewKonva
           api={api}
@@ -910,3 +1018,21 @@ function AudioSyncPreviewPanel({
   );
 }
 
+function BlockWaveformCanvas({ peaks }: { peaks: number[] }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    const W = 240, H = 28;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    const bw = W / Math.max(1, peaks.length);
+    peaks.forEach((v, idx) => {
+      const h = Math.max(1, Math.min(H, v * H));
+      ctx.fillRect(idx * bw, (H - h) / 2, Math.max(1, bw * 0.7), h);
+    });
+  }, [peaks]);
+  return <canvas ref={ref} width={240} height={28} data-testid="clip-block-waveform-canvas" style={{ display: 'block', width: '100%', height: 28 }} />;
+}

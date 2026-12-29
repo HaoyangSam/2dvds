@@ -263,9 +263,22 @@ export default function AssetLibraryPage({ api, project }: Props) {
           <Upload accept=".png,.jpg,.jpeg,.webp" showUploadList={false} beforeUpload={(file) => { void handleUpload(file as unknown as File); return false; }}>
             <Button type="primary" icon={<UploadOutlined />} loading={busyId === 'upload'} data-testid="asset-upload-btn">上传图片素材</Button>
           </Upload>
-          <Upload accept=".wav,.mp3" showUploadList={false} beforeUpload={(file) => { void handleAudioUpload(file as unknown as File); return false; }}>
-            <Button icon={<UploadOutlined />} loading={busyId === 'audio-upload'} data-testid="audio-asset-upload-btn">上传音频素材</Button>
-          </Upload>
+          <span data-testid="audio-asset-upload-btn">
+            <Upload accept=".wav,.mp3" showUploadList={false} beforeUpload={(file) => { void handleAudioUpload(file as unknown as File); return false; }}>
+              <Button icon={<UploadOutlined />} loading={busyId === 'audio-upload'} data-testid="asset-import-audio-btn">上传音频素材</Button>
+            </Upload>
+          </span>
+          <input
+            type="file"
+            accept=".wav,.mp3"
+            data-testid="asset-import-audio-input"
+            style={{ fontSize: 12, maxWidth: 210 }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void handleAudioUpload(f);
+              e.target.value = '';
+            }}
+          />
           <Button icon={<SafetyCertificateOutlined />} onClick={() => void handleIntegrity()} data-testid="asset-integrity-btn">缺失/哈希完整性检查</Button>
           <Button icon={<ReloadOutlined />} onClick={() => void refresh(page, q)}>刷新</Button>
         </Space>

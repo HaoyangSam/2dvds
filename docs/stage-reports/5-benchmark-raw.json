@@ -1,0 +1,144 @@
+{
+  "stage": "5",
+  "benchmark": "stage5_audio_timeline",
+  "results": {
+    "wav_60s_48k_stereo_16bit_inspect": {
+      "iterations": 20,
+      "warmup_iterations": 3,
+      "mean_ms": 11.1332,
+      "p50_ms": 11.0977,
+      "p95_ms": 11.3801,
+      "max_ms": 11.6492,
+      "min_ms": 10.8997,
+      "ops_per_sec": 89.82,
+      "file_size_bytes": 11520044,
+      "file_size_mb": 10.986,
+      "total_samples_per_channel": 2880000,
+      "duration_us": 60000000,
+      "peaks_buckets": 128,
+      "target_mean_lt_500ms": true,
+      "pure_cpu": true
+    },
+    "mp3_60min_cbr_frame_scan": {
+      "iterations": 5,
+      "warmup_iterations": 1,
+      "mean_ms": 199.3517,
+      "p50_ms": 196.5677,
+      "p95_ms": 210.2447,
+      "max_ms": 210.2447,
+      "min_ms": 196.0779,
+      "ops_per_sec": 5.02,
+      "file_size_bytes": 57467604,
+      "file_size_mb": 54.805,
+      "generated_frames": 137812,
+      "parsed_total_samples": 158759424,
+      "sample_rate": 44100,
+      "duration_us": 3599986939,
+      "duration_seconds": 3599.9869,
+      "throughput_mb_per_s": 274.92,
+      "frame_headers_per_sec": 0.0,
+      "pure_cpu": true
+    },
+    "audio_clips_1000_crop_lane_validation": {
+      "iterations": 30,
+      "warmup_iterations": 3,
+      "mean_ms": 2.7981,
+      "p50_ms": 2.7801,
+      "p95_ms": 2.8843,
+      "max_ms": 3.04,
+      "min_ms": 2.7535,
+      "ops_per_sec": 357.38,
+      "clip_count": 1000,
+      "lane_count": 16,
+      "target_mean_lt_100ms": true,
+      "pure_cpu": true
+    },
+    "timeline_1000_mixed_events_evaluate": {
+      "iterations": 40,
+      "warmup_iterations": 5,
+      "mean_ms": 9.8679,
+      "p50_ms": 9.0102,
+      "p95_ms": 10.4216,
+      "max_ms": 36.572,
+      "min_ms": 8.7886,
+      "ops_per_sec": 101.34,
+      "event_count": 1000,
+      "viseme_results": 1,
+      "pure_cpu": true
+    },
+    "preview_ir_saved_get": {
+      "iterations": 40,
+      "warmup_iterations": 5,
+      "mean_ms": 27.1105,
+      "p50_ms": 26.9646,
+      "p95_ms": 27.9881,
+      "max_ms": 31.1816,
+      "min_ms": 25.6114,
+      "ops_per_sec": 36.89,
+      "pure_cpu": true,
+      "gpu_used": false,
+      "mouth_parts_visible_sample": 2,
+      "mode": "GET /scenes/{sid}/preview-ir (DB 持久化片段/时间轴/字幕锚点自动合并)"
+    },
+    "preview_ir_draft_post": {
+      "iterations": 40,
+      "warmup_iterations": 5,
+      "mean_ms": 24.8625,
+      "p50_ms": 24.8167,
+      "p95_ms": 25.4066,
+      "max_ms": 25.832,
+      "min_ms": 23.9744,
+      "ops_per_sec": 40.22,
+      "pure_cpu": true,
+      "gpu_used": false,
+      "mode": "POST /scenes/preview-ir (显式 subtitle_cues + timeline_events + audio_anchor_starts_us)"
+    },
+    "node_frontend_peaks_and_lru": {
+      "ok": true,
+      "stereo_60s_48k_2880000_frames": {
+        "frames_per_channel": 2880000,
+        "total_interleaved_samples": 5760000,
+        "bucket_count": 128,
+        "iterations": 50,
+        "warmup_iterations": 5,
+        "mean_ms": 11.7676,
+        "p95_ms": 11.8308,
+        "max_ms": 17.212,
+        "min_ms": 11.5847,
+        "target_mean_lt_50ms": true,
+        "algorithm": "O(N) 单次按桶连续扫描各声道一次（computePeakBuckets）"
+      },
+      "literal_5760000_frames_x2": {
+        "frames_per_channel": 5760000,
+        "total_interleaved_samples": 11520000,
+        "bucket_count": 128,
+        "iterations": 30,
+        "warmup_iterations": 3,
+        "mean_ms": 23.3861,
+        "p95_ms": 23.5432,
+        "max_ms": 24.1064,
+        "min_ms": 23.1962,
+        "target_mean_lt_50ms": true,
+        "algorithm": "O(N) 单次按桶连续扫描各声道一次（computePeakBuckets）"
+      },
+      "lru_capacity_check": {
+        "capacity": 8,
+        "finalSize": 8,
+        "hasOldest0": false,
+        "hasNewest39": true
+      }
+    },
+    "environment": {
+      "cpu": "Intel64 Family 6 Model 165 Stepping 3, GenuineIntel",
+      "python": "3.11.18",
+      "platform": "Windows-10-10.0.19044-SP0",
+      "note": "全部纯 CPU 实测；无 FFmpeg、librosa、pydub 或外部音频进程参与。"
+    }
+  },
+  "cleanup": {
+    "temp_root": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s5_bench_lrernhv6",
+    "temp_root_removed": true,
+    "dvds_home_env": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s5_bench_lrernhv6\\dvds_home",
+    "temp_under_system_temp": true
+  }
+}

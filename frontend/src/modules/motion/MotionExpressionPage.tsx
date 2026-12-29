@@ -672,7 +672,7 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
                     {selectedEv.event_kind === 'lip_sync' && (
                       <Space wrap size={6}>
                         <span style={{ fontSize: 12 }}>目标视素 viseme：</span>
-                        <Select size="small" style={{ width: 130 }} value={selectedEv.params.viseme ?? 'A'} onChange={(v) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({ ...ev, params: { kind: 'lip_sync', viseme: v } })), null, '改 lip_sync 视素')} options={VISEME_VALUES.map((v) => ({ value: v, label: v }))} data-testid="ev-param-viseme" />
+                        <Select size="small" style={{ width: 130 }} value={selectedEv.params.viseme ?? 'A'} onChange={(v) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({ ...ev, params: { kind: 'lip_sync', viseme: v } })), null, '改 lip_sync 视素')} options={VISEME_VALUES.map((v) => ({ value: v, label: v }))} data-testid="lip-sync-viseme-select" />
                       </Space>
                     )}
                     <Space wrap size={6}>
@@ -695,7 +695,7 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
                             options={sceneAudioClips.map((ac) => ({ value: ac.clip_instance_id, label: `${ac.label || ac.clip_instance_id.slice(0, 12)}（起点 ${(ac.start_us / 1e6).toFixed(3)}s）` }))}
                             data-testid="event-anchor-clip-select"
                           />
-                          <InputNumber size="small" addonBefore="锚点偏移µs" value={selectedEv.anchor.offset_us ?? 0} onChange={(v) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({ ...ev, anchor: { anchor_mode: 'audio_relative', audio_clip_instance_id: ev.anchor?.audio_clip_instance_id ?? sceneAudioClips[0]?.clip_instance_id ?? null, offset_us: Math.trunc(v ?? 0) } })), null, '改锚点偏移')} data-testid="ev-anchor-offset-us" style={{ width: 185 }} />
+                          <InputNumber size="small" addonBefore="锚点偏移µs" value={selectedEv.anchor.offset_us ?? 0} onChange={(v) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({ ...ev, anchor: { anchor_mode: 'audio_relative', audio_clip_instance_id: ev.anchor?.audio_clip_instance_id ?? sceneAudioClips[0]?.clip_instance_id ?? null, offset_us: Math.trunc(v ?? 0) } })), null, '改锚点偏移')} data-testid="event-anchor-offset-us-input" style={{ width: 185 }} />
                         </>
                       )}
                     </Space>
