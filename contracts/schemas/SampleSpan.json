@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "音频素材内部裁剪区间：整数 sample_index 为事实数据。",
+  "properties": {
+    "sample_count": {
+      "minimum": 0,
+      "title": "Sample Count",
+      "type": "integer"
+    },
+    "sample_rate": {
+      "exclusiveMinimum": 0,
+      "title": "Sample Rate",
+      "type": "integer"
+    },
+    "sample_start": {
+      "minimum": 0,
+      "title": "Sample Start",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "sample_start",
+    "sample_count",
+    "sample_rate"
+  ],
+  "title": "SampleSpan",
+  "type": "object"
+}

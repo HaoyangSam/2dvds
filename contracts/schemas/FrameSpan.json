@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "帧对齐事件：整数帧号存储，不预先转换为有损整数微秒。",
+  "properties": {
+    "duration_frames": {
+      "minimum": 0,
+      "title": "Duration Frames",
+      "type": "integer"
+    },
+    "mode": {
+      "const": "frame",
+      "default": "frame",
+      "title": "Mode",
+      "type": "string"
+    },
+    "start_frame": {
+      "minimum": 0,
+      "title": "Start Frame",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "start_frame",
+    "duration_frames"
+  ],
+  "title": "FrameSpan",
+  "type": "object"
+}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "browser_render_mode": {
+      "default": "auto",
+      "enum": [
+        "auto",
+        "gpu",
+        "cpu"
+      ],
+      "title": "Browser Render Mode",
+      "type": "string"
+    },
+    "frame_buffer_count": {
+      "default": 8,
+      "maximum": 64,
+      "minimum": 1,
+      "title": "Frame Buffer Count",
+      "type": "integer"
+    },
+    "max_parallel_frame_workers": {
+      "default": 4,
+      "maximum": 32,
+      "minimum": 1,
+      "title": "Max Parallel Frame Workers",
+      "type": "integer"
+    },
+    "preferred_encoder": {
+      "default": "auto",
+      "enum": [
+        "auto",
+        "libx264",
+        "h264_nvenc",
+        "h264_qsv",
+        "h264_amf"
+      ],
+      "title": "Preferred Encoder",
+      "type": "string"
+    },
+    "video_encoder_mode": {
+      "default": "auto",
+      "enum": [
+        "auto",
+        "cpu",
+        "hardware"
+      ],
+      "title": "Video Encoder Mode",
+      "type": "string"
+    }
+  },
+  "title": "HardwareAccelerationSettings",
+  "type": "object"
+}

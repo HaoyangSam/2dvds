@@ -1,0 +1,240 @@
+{
+  "$defs": {
+    "AudioAnchor": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_mode": {
+          "default": "absolute",
+          "enum": [
+            "absolute",
+            "audio_relative"
+          ],
+          "title": "Anchor Mode",
+          "type": "string"
+        },
+        "audio_clip_instance_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Clip Instance Id"
+        },
+        "offset_us": {
+          "default": 0,
+          "title": "Offset Us",
+          "type": "integer"
+        }
+      },
+      "title": "AudioAnchor",
+      "type": "object"
+    },
+    "FrameSpan": {
+      "additionalProperties": false,
+      "description": "帧对齐事件：整数帧号存储，不预先转换为有损整数微秒。",
+      "properties": {
+        "duration_frames": {
+          "minimum": 0,
+          "title": "Duration Frames",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "frame",
+          "default": "frame",
+          "title": "Mode",
+          "type": "string"
+        },
+        "start_frame": {
+          "minimum": 0,
+          "title": "Start Frame",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_frame",
+        "duration_frames"
+      ],
+      "title": "FrameSpan",
+      "type": "object"
+    },
+    "MicrosecondSpan": {
+      "additionalProperties": false,
+      "description": "普通任意时间事件：整数微秒存储。",
+      "properties": {
+        "duration_us": {
+          "minimum": 0,
+          "title": "Duration Us",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "microsecond",
+          "default": "microsecond",
+          "title": "Mode",
+          "type": "string"
+        },
+        "start_us": {
+          "minimum": 0,
+          "title": "Start Us",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_us",
+        "duration_us"
+      ],
+      "title": "MicrosecondSpan",
+      "type": "object"
+    },
+    "TransformMotionParams": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "transform",
+          "default": "transform",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target_rotation": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Rotation"
+        },
+        "target_scale_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scale X"
+        },
+        "target_scale_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scale Y"
+        },
+        "target_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target X"
+        },
+        "target_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Y"
+        }
+      },
+      "title": "TransformMotionParams",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "allow_overlap": {
+      "default": false,
+      "title": "Allow Overlap",
+      "type": "boolean"
+    },
+    "anchor": {
+      "$ref": "#/$defs/AudioAnchor"
+    },
+    "channel": {
+      "minLength": 1,
+      "title": "Channel",
+      "type": "string"
+    },
+    "event_kind": {
+      "const": "motion",
+      "default": "motion",
+      "title": "Event Kind",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "params": {
+      "$ref": "#/$defs/TransformMotionParams"
+    },
+    "priority": {
+      "default": 0,
+      "title": "Priority",
+      "type": "integer"
+    },
+    "span": {
+      "discriminator": {
+        "mapping": {
+          "frame": "#/$defs/FrameSpan",
+          "microsecond": "#/$defs/MicrosecondSpan"
+        },
+        "propertyName": "mode"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/MicrosecondSpan"
+        },
+        {
+          "$ref": "#/$defs/FrameSpan"
+        }
+      ],
+      "title": "Span"
+    },
+    "target_instance_id": {
+      "minLength": 1,
+      "title": "Target Instance Id",
+      "type": "string"
+    },
+    "track_id": {
+      "minLength": 1,
+      "title": "Track Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "target_instance_id",
+    "track_id",
+    "channel",
+    "span",
+    "params"
+  ],
+  "title": "TransformMotionEvent",
+  "type": "object"
+}

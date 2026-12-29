@@ -1,0 +1,89 @@
+{
+  "$defs": {
+    "FontDependencyItem": {
+      "additionalProperties": false,
+      "properties": {
+        "font_id": {
+          "title": "Font Id",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "resolved",
+            "missing",
+            "version_mismatch"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "suggestion": {
+          "default": "",
+          "title": "Suggestion",
+          "type": "string"
+        },
+        "used_by": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Used By",
+          "type": "array"
+        }
+      },
+      "required": [
+        "font_id",
+        "status",
+        "message"
+      ],
+      "title": "FontDependencyItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "checked_at": {
+      "format": "date-time",
+      "title": "Checked At",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/FontDependencyItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "missing_count": {
+      "minimum": 0,
+      "title": "Missing Count",
+      "type": "integer"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "resolved_count": {
+      "minimum": 0,
+      "title": "Resolved Count",
+      "type": "integer"
+    },
+    "version_mismatch_count": {
+      "minimum": 0,
+      "title": "Version Mismatch Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "project_id",
+    "checked_at",
+    "resolved_count",
+    "missing_count",
+    "version_mismatch_count"
+  ],
+  "title": "FontDependencyReport",
+  "type": "object"
+}

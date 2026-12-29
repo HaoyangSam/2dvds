@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "a": {
+      "default": 1.0,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "A",
+      "type": "number"
+    },
+    "b": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "B",
+      "type": "number"
+    },
+    "g": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "G",
+      "type": "number"
+    },
+    "r": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "R",
+      "type": "number"
+    }
+  },
+  "required": [
+    "r",
+    "g",
+    "b"
+  ],
+  "title": "ColorValue",
+  "type": "object"
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "expression": {
+      "enum": [
+        "normal",
+        "happy",
+        "sad",
+        "angry",
+        "surprised",
+        "hesitant",
+        "afraid",
+        "embarrassed"
+      ],
+      "title": "Expression",
+      "type": "string"
+    },
+    "kind": {
+      "const": "expression",
+      "default": "expression",
+      "title": "Kind",
+      "type": "string"
+    }
+  },
+  "required": [
+    "expression"
+  ],
+  "title": "ExpressionEventParams",
+  "type": "object"
+}

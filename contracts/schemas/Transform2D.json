@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "与 Konva offset 语义对齐的二维变换参数。",
+  "properties": {
+    "anchor_x": {
+      "default": 0.5,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Anchor X",
+      "type": "number"
+    },
+    "anchor_y": {
+      "default": 0.5,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Anchor Y",
+      "type": "number"
+    },
+    "lock_aspect_ratio": {
+      "default": false,
+      "title": "Lock Aspect Ratio",
+      "type": "boolean"
+    },
+    "rotation": {
+      "default": 0.0,
+      "title": "Rotation",
+      "type": "number"
+    },
+    "scale_x": {
+      "default": 1.0,
+      "title": "Scale X",
+      "type": "number"
+    },
+    "scale_y": {
+      "default": 1.0,
+      "title": "Scale Y",
+      "type": "number"
+    },
+    "x": {
+      "default": 0.0,
+      "title": "X",
+      "type": "number"
+    },
+    "y": {
+      "default": 0.0,
+      "title": "Y",
+      "type": "number"
+    }
+  },
+  "title": "Transform2D",
+  "type": "object"
+}

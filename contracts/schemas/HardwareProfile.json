@@ -1,0 +1,105 @@
+{
+  "$defs": {
+    "GpuDeviceInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter_vendor": {
+          "default": "",
+          "title": "Adapter Vendor",
+          "type": "string"
+        },
+        "dedicated_memory_mb": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dedicated Memory Mb"
+        },
+        "driver_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Driver Version"
+        },
+        "is_virtual_adapter": {
+          "default": false,
+          "title": "Is Virtual Adapter",
+          "type": "boolean"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "GpuDeviceInfo",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "cpu_logical_cores": {
+      "minimum": 1,
+      "title": "Cpu Logical Cores",
+      "type": "integer"
+    },
+    "ffmpeg_path_configured": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ffmpeg Path Configured"
+    },
+    "gpus": {
+      "items": {
+        "$ref": "#/$defs/GpuDeviceInfo"
+      },
+      "title": "Gpus",
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "probed_at": {
+      "format": "date-time",
+      "title": "Probed At",
+      "type": "string"
+    },
+    "total_memory_mb": {
+      "minimum": 1,
+      "title": "Total Memory Mb",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "cpu_logical_cores",
+    "total_memory_mb",
+    "probed_at"
+  ],
+  "title": "HardwareProfile",
+  "type": "object"
+}

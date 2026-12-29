@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "普通任意时间事件：整数微秒存储。",
+  "properties": {
+    "duration_us": {
+      "minimum": 0,
+      "title": "Duration Us",
+      "type": "integer"
+    },
+    "mode": {
+      "const": "microsecond",
+      "default": "microsecond",
+      "title": "Mode",
+      "type": "string"
+    },
+    "start_us": {
+      "minimum": 0,
+      "title": "Start Us",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "start_us",
+    "duration_us"
+  ],
+  "title": "MicrosecondSpan",
+  "type": "object"
+}

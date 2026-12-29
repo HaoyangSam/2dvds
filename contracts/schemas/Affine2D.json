@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "标准 2D 仿射矩阵 matrix(a,b,c,d,e,f)：x'=a*x+c*y+e, y'=b*x+d*y+f。",
+  "properties": {
+    "a": {
+      "title": "A",
+      "type": "number"
+    },
+    "b": {
+      "title": "B",
+      "type": "number"
+    },
+    "c": {
+      "title": "C",
+      "type": "number"
+    },
+    "d": {
+      "title": "D",
+      "type": "number"
+    },
+    "e": {
+      "title": "E",
+      "type": "number"
+    },
+    "f": {
+      "title": "F",
+      "type": "number"
+    }
+  },
+  "required": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f"
+  ],
+  "title": "Affine2D",
+  "type": "object"
+}

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "只记录许可信息与用户自行核对状态，绝不输出商业/分发授权结论。",
+  "properties": {
+    "embedded_license_text": {
+      "anyOf": [
+        {
+          "maxLength": 4000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Embedded License Text"
+    },
+    "embedded_license_url": {
+      "anyOf": [
+        {
+          "maxLength": 2048,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Embedded License Url"
+    },
+    "fs_type": {
+      "anyOf": [
+        {
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Fs Type"
+    },
+    "fs_type_flags": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 16,
+      "title": "Fs Type Flags",
+      "type": "array"
+    },
+    "user_license_note": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "User License Note",
+      "type": "string"
+    },
+    "user_reviewed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "User Reviewed At"
+    }
+  },
+  "title": "FontLicenseInfo",
+  "type": "object"
+}

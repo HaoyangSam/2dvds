@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "可 JSON 序列化的最简分数（分母恒为正）。",
+  "properties": {
+    "denominator": {
+      "exclusiveMinimum": 0,
+      "title": "Denominator",
+      "type": "integer"
+    },
+    "numerator": {
+      "title": "Numerator",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "numerator",
+    "denominator"
+  ],
+  "title": "RationalValue",
+  "type": "object"
+}

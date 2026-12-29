@@ -1,0 +1,667 @@
+{
+  "local_cases": [
+    {
+      "name": "origin_anchor_top_left",
+      "transform": {
+        "x": 100.0,
+        "y": 50.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0,
+        "rotation": 0.0,
+        "anchor_x": 0.0,
+        "anchor_y": 0.0,
+        "lock_aspect_ratio": false
+      },
+      "geometry": {
+        "base_width": 200.0,
+        "base_height": 100.0
+      },
+      "expected_local": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        100.0,
+        50.0
+      ]
+    },
+    {
+      "name": "center_anchor_default",
+      "transform": {
+        "x": 0.0,
+        "y": 0.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0,
+        "rotation": 0.0,
+        "anchor_x": 0.5,
+        "anchor_y": 0.5,
+        "lock_aspect_ratio": false
+      },
+      "geometry": {
+        "base_width": 100.0,
+        "base_height": 50.0
+      },
+      "expected_local": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        -50.0,
+        -25.0
+      ]
+    },
+    {
+      "name": "rotate_90_about_origin",
+      "transform": {
+        "x": 10.0,
+        "y": 20.0,
+        "scale_x": 1.0,
+        "scale_y": 1.0,
+        "rotation": 90.0,
+        "anchor_x": 0.0,
+        "anchor_y": 0.0,
+        "lock_aspect_ratio": false
+      },
+      "geometry": {
+        "base_width": 100.0,
+        "base_height": 40.0
+      },
+      "expected_local": [
+        0.0,
+        1.0,
+        -1.0,
+        0.0,
+        10.0,
+        20.0
+      ]
+    },
+    {
+      "name": "scale_and_rotate_custom_anchor",
+      "transform": {
+        "x": -35.5,
+        "y": 80.25,
+        "scale_x": 2.0,
+        "scale_y": 0.5,
+        "rotation": 37.0,
+        "anchor_x": 0.25,
+        "anchor_y": 0.8,
+        "lock_aspect_ratio": false
+      },
+      "geometry": {
+        "base_width": 320.0,
+        "base_height": 180.0
+      },
+      "expected_local": [
+        1.597271020094586,
+        1.203630046304097,
+        -0.300907511576024,
+        0.399317755023646,
+        -119.95099994061937,
+        -73.54216042773282
+      ]
+    },
+    {
+      "name": "mirror_negative_scale_x",
+      "transform": {
+        "x": 500.0,
+        "y": 200.0,
+        "scale_x": -1.5,
+        "scale_y": 1.2,
+        "rotation": -45.0,
+        "anchor_x": 0.5,
+        "anchor_y": 0.5,
+        "lock_aspect_ratio": false
+      },
+      "geometry": {
+        "base_width": 80.0,
+        "base_height": 160.0
+      },
+      "expected_local": [
+        -1.060660171779821,
+        1.060660171779821,
+        0.848528137423857,
+        0.848528137423857,
+        474.5441558772843,
+        89.69134213489859
+      ]
+    },
+    {
+      "name": "zero_scale_x",
+      "transform": {
+        "x": 15.0,
+        "y": 25.0,
+        "scale_x": 0.0,
+        "scale_y": 2.0,
+        "rotation": 0.0,
+        "anchor_x": 0.5,
+        "anchor_y": 0.5,
+        "lock_aspect_ratio": false
+      },
+      "geometry": {
+        "base_width": 60.0,
+        "base_height": 30.0
+      },
+      "expected_local": [
+        0.0,
+        0.0,
+        0.0,
+        2.0,
+        15.0,
+        -5.0
+      ]
+    }
+  ],
+  "hierarchy_cases": [
+    {
+      "name": "character_with_nested_head_eyes_and_mirrored_arm",
+      "nodes": [
+        {
+          "id": "root",
+          "parent_id": null,
+          "transform": {
+            "x": 960.0,
+            "y": 540.0,
+            "scale_x": 1.2,
+            "scale_y": 1.2,
+            "rotation": 15.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 400.0,
+            "base_height": 300.0
+          },
+          "layer_order": 1
+        },
+        {
+          "id": "head",
+          "parent_id": "root",
+          "transform": {
+            "x": 0.0,
+            "y": -80.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 20.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.9,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 200.0,
+            "base_height": 220.0
+          },
+          "layer_order": 2
+        },
+        {
+          "id": "eye_left",
+          "parent_id": "head",
+          "transform": {
+            "x": -40.0,
+            "y": -20.0,
+            "scale_x": 0.8,
+            "scale_y": 0.8,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 30.0,
+            "base_height": 20.0
+          },
+          "layer_order": 1
+        },
+        {
+          "id": "eye_right",
+          "parent_id": "head",
+          "transform": {
+            "x": 40.0,
+            "y": -20.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 5.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 30.0,
+            "base_height": 20.0
+          },
+          "layer_order": 1
+        },
+        {
+          "id": "arm_mirror",
+          "parent_id": "root",
+          "transform": {
+            "x": 150.0,
+            "y": 30.0,
+            "scale_x": -1.0,
+            "scale_y": 1.0,
+            "rotation": -30.0,
+            "anchor_x": 0.1,
+            "anchor_y": 0.2,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 60.0,
+            "base_height": 200.0
+          },
+          "layer_order": 0
+        },
+        {
+          "id": "bg",
+          "parent_id": null,
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.0,
+            "anchor_y": 0.0,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 1920.0,
+            "base_height": 1080.0
+          },
+          "layer_order": 0
+        }
+      ],
+      "expected_world": {
+        "root": [
+          1.159110991546882,
+          0.310582854123025,
+          -0.310582854123025,
+          1.159110991546882,
+          774.7652298090773,
+          304.01678044336273
+        ],
+        "arm_mirror": [
+          -1.159110991546882,
+          0.310582854123025,
+          0.310582854123025,
+          1.159110991546882,
+          933.845744701779,
+          337.1496015216095
+        ],
+        "bg": [
+          1.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0,
+          0.0
+        ],
+        "head": [
+          0.98298245314679,
+          0.688291723621255,
+          -0.688291723621255,
+          0.98298245314679,
+          837.5953741012488,
+          -52.17179696557781
+        ],
+        "eye_left": [
+          0.786385962517432,
+          0.550633378897004,
+          -0.550633378897004,
+          0.786385962517432,
+          805.7524547990108,
+          -115.48647528199322
+        ],
+        "eye_right": [
+          0.919253331742774,
+          0.771345131623847,
+          -0.771345131623847,
+          0.919253331742774,
+          884.6051580396424,
+          -65.06248737544885
+        ]
+      },
+      "expected_layer_order": [
+        "bg",
+        "root",
+        "arm_mirror",
+        "head",
+        "eye_left",
+        "eye_right"
+      ]
+    }
+  ],
+  "reparent_cases": [
+    {
+      "name": "reparent_to_rotated_nonuniform_parent_keeps_exact_affine_world",
+      "old_world": [
+        0.655685929657644,
+        0.936416553489414,
+        -1.38562154956865,
+        -0.348213901748585,
+        334.80415480655444,
+        -13.371826351661838
+      ],
+      "old_local": [
+        0.55,
+        0.952627944162883,
+        -0.779422863405995,
+        0.45,
+        57.42691453623979,
+        -66.81569860407207
+      ],
+      "new_parent_world": [
+        0.171010071662834,
+        -0.469846310392954,
+        2.067323765728998,
+        0.752444315316471,
+        -553.6287946627541,
+        731.5612481220271
+      ],
+      "keep_world_transform": true,
+      "expected_local": [
+        -1.311371859315287,
+        0.425643887949734,
+        -0.293392894100781,
+        -0.645979324507108,
+        2007.7401555500494,
+        263.6689862635667
+      ]
+    },
+    {
+      "name": "reparent_to_root_keeps_world",
+      "old_world": [
+        0.655685929657644,
+        0.936416553489414,
+        -1.38562154956865,
+        -0.348213901748585,
+        334.80415480655444,
+        -13.371826351661838
+      ],
+      "old_local": [
+        0.55,
+        0.952627944162883,
+        -0.779422863405995,
+        0.45,
+        57.42691453623979,
+        -66.81569860407207
+      ],
+      "new_parent_world": null,
+      "keep_world_transform": true,
+      "expected_local": [
+        0.655685929657644,
+        0.936416553489414,
+        -1.38562154956865,
+        -0.348213901748585,
+        334.80415480655444,
+        -13.371826351661838
+      ]
+    },
+    {
+      "name": "reparent_keep_local_false_returns_old_local",
+      "old_world": [
+        0.655685929657644,
+        0.936416553489414,
+        -1.38562154956865,
+        -0.348213901748585,
+        334.80415480655444,
+        -13.371826351661838
+      ],
+      "old_local": [
+        0.55,
+        0.952627944162883,
+        -0.779422863405995,
+        0.45,
+        57.42691453623979,
+        -66.81569860407207
+      ],
+      "new_parent_world": [
+        0.171010071662834,
+        -0.469846310392954,
+        2.067323765728998,
+        0.752444315316471,
+        -553.6287946627541,
+        731.5612481220271
+      ],
+      "keep_world_transform": false,
+      "expected_local": [
+        0.55,
+        0.952627944162883,
+        -0.779422863405995,
+        0.45,
+        57.42691453623979,
+        -66.81569860407207
+      ]
+    }
+  ],
+  "invalid_cases": [
+    {
+      "name": "cycle_two_nodes",
+      "nodes": [
+        {
+          "id": "a",
+          "parent_id": "b",
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 10.0,
+            "base_height": 10.0
+          },
+          "layer_order": 0
+        },
+        {
+          "id": "b",
+          "parent_id": "a",
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 10.0,
+            "base_height": 10.0
+          },
+          "layer_order": 0
+        }
+      ],
+      "expected_error": "HIERARCHY_CYCLE"
+    },
+    {
+      "name": "self_parent",
+      "nodes": [
+        {
+          "id": "self",
+          "parent_id": "self",
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 10.0,
+            "base_height": 10.0
+          },
+          "layer_order": 0
+        }
+      ],
+      "expected_error": "HIERARCHY_CYCLE"
+    },
+    {
+      "name": "missing_parent",
+      "nodes": [
+        {
+          "id": "orphan",
+          "parent_id": "ghost",
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 10.0,
+            "base_height": 10.0
+          },
+          "layer_order": 0
+        }
+      ],
+      "expected_error": "HIERARCHY_PARENT_NOT_FOUND"
+    },
+    {
+      "name": "duplicate_id",
+      "nodes": [
+        {
+          "id": "dup",
+          "parent_id": null,
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 10.0,
+            "base_height": 10.0
+          },
+          "layer_order": 0
+        },
+        {
+          "id": "dup",
+          "parent_id": null,
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "geometry": {
+            "base_width": 10.0,
+            "base_height": 10.0
+          },
+          "layer_order": 0
+        }
+      ],
+      "expected_error": "HIERARCHY_DUPLICATE_ID"
+    }
+  ],
+  "display_cases": [
+    {
+      "name": "normal_scale_x",
+      "geometry": {
+        "base_width": 200,
+        "base_height": 100
+      },
+      "transform": {
+        "x": 0.0,
+        "y": 0.0,
+        "scale_x": 2.0,
+        "scale_y": 1.0,
+        "rotation": 0.0,
+        "anchor_x": 0.5,
+        "anchor_y": 0.5,
+        "lock_aspect_ratio": false
+      },
+      "new_display_width": 1000,
+      "expected_scales": [
+        5,
+        1
+      ]
+    },
+    {
+      "name": "mirror_negative_preserved",
+      "geometry": {
+        "base_width": 200,
+        "base_height": 100
+      },
+      "transform": {
+        "x": 0.0,
+        "y": 0.0,
+        "scale_x": -2.0,
+        "scale_y": 1.0,
+        "rotation": 0.0,
+        "anchor_x": 0.5,
+        "anchor_y": 0.5,
+        "lock_aspect_ratio": false
+      },
+      "new_display_width": 300,
+      "expected_scales": [
+        -1.5,
+        1
+      ]
+    },
+    {
+      "name": "aspect_locked_explicit",
+      "geometry": {
+        "base_width": 200,
+        "base_height": 100
+      },
+      "transform": {
+        "x": 0.0,
+        "y": 0.0,
+        "scale_x": -2.0,
+        "scale_y": 3.0,
+        "rotation": 0.0,
+        "anchor_x": 0.5,
+        "anchor_y": 0.5,
+        "lock_aspect_ratio": true
+      },
+      "new_display_width": 600,
+      "expected_scales": [
+        -3,
+        3
+      ]
+    },
+    {
+      "name": "unlocked_not_implicitly_locked",
+      "geometry": {
+        "base_width": 200,
+        "base_height": 100
+      },
+      "transform": {
+        "x": 0.0,
+        "y": 0.0,
+        "scale_x": 2.0,
+        "scale_y": 4.0,
+        "rotation": 0.0,
+        "anchor_x": 0.5,
+        "anchor_y": 0.5,
+        "lock_aspect_ratio": false
+      },
+      "new_display_width": 400,
+      "new_display_height": 100,
+      "expected_scales": [
+        2,
+        1
+      ]
+    }
+  ]
+}

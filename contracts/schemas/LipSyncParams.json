@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "kind": {
+      "const": "lip_sync",
+      "default": "lip_sync",
+      "title": "Kind",
+      "type": "string"
+    },
+    "viseme": {
+      "enum": [
+        "A",
+        "E",
+        "I",
+        "O",
+        "U",
+        "MBP",
+        "FV",
+        "REST"
+      ],
+      "title": "Viseme",
+      "type": "string"
+    }
+  },
+  "required": [
+    "viseme"
+  ],
+  "title": "LipSyncParams",
+  "type": "object"
+}

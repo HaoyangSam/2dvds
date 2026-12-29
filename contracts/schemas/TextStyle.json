@@ -1,0 +1,221 @@
+{
+  "$defs": {
+    "ColorValue": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "A",
+          "type": "number"
+        },
+        "b": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "B",
+          "type": "number"
+        },
+        "g": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "G",
+          "type": "number"
+        },
+        "r": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "R",
+          "type": "number"
+        }
+      },
+      "required": [
+        "r",
+        "g",
+        "b"
+      ],
+      "title": "ColorValue",
+      "type": "object"
+    },
+    "FontRef": {
+      "additionalProperties": false,
+      "properties": {
+        "font_id": {
+          "minLength": 1,
+          "title": "Font Id",
+          "type": "string"
+        },
+        "source_type": {
+          "enum": [
+            "system",
+            "project_imported"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "font_id",
+        "source_type"
+      ],
+      "title": "FontRef",
+      "type": "object"
+    },
+    "ShadowStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "blur_px": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Blur Px",
+          "type": "number"
+        },
+        "color": {
+          "$ref": "#/$defs/ColorValue"
+        },
+        "offset_x_px": {
+          "default": 0.0,
+          "title": "Offset X Px",
+          "type": "number"
+        },
+        "offset_y_px": {
+          "default": 0.0,
+          "title": "Offset Y Px",
+          "type": "number"
+        }
+      },
+      "required": [
+        "color"
+      ],
+      "title": "ShadowStyle",
+      "type": "object"
+    },
+    "StrokeStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/ColorValue"
+        },
+        "width_px": {
+          "exclusiveMinimum": 0,
+          "title": "Width Px",
+          "type": "number"
+        }
+      },
+      "required": [
+        "color",
+        "width_px"
+      ],
+      "title": "StrokeStyle",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "排版样式参数。文本框基础尺寸统一放在 TextEntity.geometry，避免重复字段。",
+  "properties": {
+    "align_horizontal": {
+      "default": "left",
+      "enum": [
+        "left",
+        "center",
+        "right"
+      ],
+      "title": "Align Horizontal",
+      "type": "string"
+    },
+    "align_vertical": {
+      "default": "top",
+      "enum": [
+        "top",
+        "middle",
+        "bottom"
+      ],
+      "title": "Align Vertical",
+      "type": "string"
+    },
+    "fill_color": {
+      "$ref": "#/$defs/ColorValue"
+    },
+    "font": {
+      "$ref": "#/$defs/FontRef"
+    },
+    "font_size_px": {
+      "exclusiveMinimum": 0,
+      "title": "Font Size Px",
+      "type": "number"
+    },
+    "font_weight": {
+      "default": 400,
+      "maximum": 900,
+      "minimum": 100,
+      "title": "Font Weight",
+      "type": "integer"
+    },
+    "italic": {
+      "default": false,
+      "title": "Italic",
+      "type": "boolean"
+    },
+    "letter_spacing_px": {
+      "default": 0.0,
+      "title": "Letter Spacing Px",
+      "type": "number"
+    },
+    "line_height_ratio": {
+      "default": 1.2,
+      "exclusiveMinimum": 0.0,
+      "title": "Line Height Ratio",
+      "type": "number"
+    },
+    "opacity": {
+      "default": 1.0,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Opacity",
+      "type": "number"
+    },
+    "overflow_policy": {
+      "default": "warn",
+      "enum": [
+        "warn",
+        "ellipsis"
+      ],
+      "title": "Overflow Policy",
+      "type": "string"
+    },
+    "shadow": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ShadowStyle"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "stroke": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StrokeStyle"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "wrap": {
+      "default": true,
+      "title": "Wrap",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "font",
+    "font_size_px"
+  ],
+  "title": "TextStyle",
+  "type": "object"
+}

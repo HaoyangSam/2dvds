@@ -1,0 +1,66 @@
+{
+  "$defs": {
+    "RationalValue": {
+      "additionalProperties": false,
+      "description": "可 JSON 序列化的最简分数（分母恒为正）。",
+      "properties": {
+        "denominator": {
+          "exclusiveMinimum": 0,
+          "title": "Denominator",
+          "type": "integer"
+        },
+        "numerator": {
+          "title": "Numerator",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "title": "RationalValue",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "channel": {
+      "title": "Channel",
+      "type": "string"
+    },
+    "event_a_id": {
+      "title": "Event A Id",
+      "type": "string"
+    },
+    "event_b_id": {
+      "title": "Event B Id",
+      "type": "string"
+    },
+    "overlap_end_us": {
+      "$ref": "#/$defs/RationalValue"
+    },
+    "overlap_start_us": {
+      "$ref": "#/$defs/RationalValue"
+    },
+    "target_instance_id": {
+      "title": "Target Instance Id",
+      "type": "string"
+    },
+    "warning_only": {
+      "title": "Warning Only",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "target_instance_id",
+    "channel",
+    "event_a_id",
+    "event_b_id",
+    "overlap_start_us",
+    "overlap_end_us",
+    "warning_only"
+  ],
+  "title": "OverlapConflict",
+  "type": "object"
+}

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "ref_role": {
+      "enum": [
+        "font_file",
+        "component_image",
+        "background_image",
+        "audio_clip",
+        "effect_file"
+      ],
+      "title": "Ref Role",
+      "type": "string"
+    },
+    "source_id": {
+      "minLength": 1,
+      "title": "Source Id",
+      "type": "string"
+    },
+    "source_type": {
+      "enum": [
+        "project_font",
+        "character_component",
+        "expression_part",
+        "scene_background",
+        "timeline_audio"
+      ],
+      "title": "Source Type",
+      "type": "string"
+    },
+    "target_asset_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Target Asset Id",
+      "type": "string"
+    },
+    "target_asset_revision": {
+      "minimum": 1,
+      "title": "Target Asset Revision",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "source_type",
+    "source_id",
+    "target_asset_id",
+    "target_asset_revision",
+    "ref_role"
+  ],
+  "title": "AssetReference",
+  "type": "object"
+}

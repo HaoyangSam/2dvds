@@ -1,0 +1,949 @@
+{
+  "seconds_to_us_cases": [
+    {
+      "name": "zero",
+      "seconds": "0",
+      "allow_round": false,
+      "expected": 0
+    },
+    {
+      "name": "one_tenth",
+      "seconds": "0.1",
+      "allow_round": false,
+      "expected": 100000
+    },
+    {
+      "name": "one_third_6dp_rejected",
+      "seconds": "0.333333",
+      "allow_round": false,
+      "expected": 333333
+    },
+    {
+      "name": "six_dp_plus_zero_ok",
+      "seconds": "1.000000",
+      "allow_round": false,
+      "expected": 1000000
+    },
+    {
+      "name": "seven_dp_nonzero_rejected",
+      "seconds": "0.0000001",
+      "allow_round": false,
+      "expect_error": "TIME_PRECISION_OVERFLOW"
+    },
+    {
+      "name": "frame_exact_us_30fps",
+      "seconds": "0.033333333333333333",
+      "allow_round": false,
+      "expect_error": "TIME_PRECISION_OVERFLOW"
+    },
+    {
+      "name": "explicit_round_half_even_up_tie",
+      "seconds": "0.0000005",
+      "allow_round": true,
+      "rounding_mode": "half_even",
+      "expected": 0
+    },
+    {
+      "name": "explicit_round_half_even_odd_tie",
+      "seconds": "0.0000015",
+      "allow_round": true,
+      "rounding_mode": "half_even",
+      "expected": 2
+    },
+    {
+      "name": "explicit_round_ceil",
+      "seconds": "0.3333334",
+      "allow_round": true,
+      "rounding_mode": "ceil",
+      "expected": 333334
+    },
+    {
+      "name": "explicit_round_floor",
+      "seconds": "0.3333339",
+      "allow_round": true,
+      "rounding_mode": "floor",
+      "expected": 333333
+    },
+    {
+      "name": "negative_rejected",
+      "seconds": "-0.01",
+      "allow_round": false,
+      "expect_error": "TIME_NEGATIVE"
+    },
+    {
+      "name": "float_type_rejected_in_api",
+      "seconds": "1e-3",
+      "allow_round": false,
+      "expect_error": "TIME_INVALID_DECIMAL"
+    }
+  ],
+  "frame_time_cases": [
+    {
+      "frame_index": 0,
+      "fps_num": 30,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    {
+      "frame_index": 1,
+      "fps_num": 30,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 100000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 2,
+      "fps_num": 30,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 200000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 29,
+      "fps_num": 30,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 2900000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 30,
+      "fps_num": 30,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 1000000,
+        "denominator": 1
+      }
+    },
+    {
+      "frame_index": 1000,
+      "fps_num": 30,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 100000000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 100000,
+      "fps_num": 30,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 10000000000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 1000000,
+      "fps_num": 30,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 100000000000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 0,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected_us": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    {
+      "frame_index": 1,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected_us": {
+        "numerator": 100100,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 2,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected_us": {
+        "numerator": 200200,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 29,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected_us": {
+        "numerator": 2902900,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 30,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected_us": {
+        "numerator": 1001000,
+        "denominator": 1
+      }
+    },
+    {
+      "frame_index": 1000,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected_us": {
+        "numerator": 100100000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 100000,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected_us": {
+        "numerator": 10010000000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 1000000,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected_us": {
+        "numerator": 100100000000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 0,
+      "fps_num": 24,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    {
+      "frame_index": 1,
+      "fps_num": 24,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 125000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 2,
+      "fps_num": 24,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 250000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 29,
+      "fps_num": 24,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 3625000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 30,
+      "fps_num": 24,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 1250000,
+        "denominator": 1
+      }
+    },
+    {
+      "frame_index": 1000,
+      "fps_num": 24,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 125000000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 100000,
+      "fps_num": 24,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 12500000000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 1000000,
+      "fps_num": 24,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 125000000000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 0,
+      "fps_num": 60,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    {
+      "frame_index": 1,
+      "fps_num": 60,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 50000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 2,
+      "fps_num": 60,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 100000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 29,
+      "fps_num": 60,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 1450000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 30,
+      "fps_num": 60,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 500000,
+        "denominator": 1
+      }
+    },
+    {
+      "frame_index": 1000,
+      "fps_num": 60,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 50000000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 100000,
+      "fps_num": 60,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 5000000000,
+        "denominator": 3
+      }
+    },
+    {
+      "frame_index": 1000000,
+      "fps_num": 60,
+      "fps_den": 1,
+      "expected_us": {
+        "numerator": 50000000000,
+        "denominator": 3
+      }
+    }
+  ],
+  "sample_time_cases": [
+    {
+      "sample_index": 0,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    {
+      "sample_index": 1,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 10000,
+        "denominator": 441
+      }
+    },
+    {
+      "sample_index": 2,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 20000,
+        "denominator": 441
+      }
+    },
+    {
+      "sample_index": 3,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 10000,
+        "denominator": 147
+      }
+    },
+    {
+      "sample_index": 7,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 10000,
+        "denominator": 63
+      }
+    },
+    {
+      "sample_index": 441,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 10000,
+        "denominator": 1
+      }
+    },
+    {
+      "sample_index": 11025,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 250000,
+        "denominator": 1
+      }
+    },
+    {
+      "sample_index": 44100,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 1000000,
+        "denominator": 1
+      }
+    },
+    {
+      "sample_index": 47999,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 68570000,
+        "denominator": 63
+      }
+    },
+    {
+      "sample_index": 48000,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 160000000,
+        "denominator": 147
+      }
+    },
+    {
+      "sample_index": 100000,
+      "sample_rate": 44100,
+      "expected_us": {
+        "numerator": 1000000000,
+        "denominator": 441
+      }
+    },
+    {
+      "sample_index": 0,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 0,
+        "denominator": 1
+      }
+    },
+    {
+      "sample_index": 1,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 125,
+        "denominator": 6
+      }
+    },
+    {
+      "sample_index": 2,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 125,
+        "denominator": 3
+      }
+    },
+    {
+      "sample_index": 3,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 125,
+        "denominator": 2
+      }
+    },
+    {
+      "sample_index": 7,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 875,
+        "denominator": 6
+      }
+    },
+    {
+      "sample_index": 441,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 18375,
+        "denominator": 2
+      }
+    },
+    {
+      "sample_index": 11025,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 459375,
+        "denominator": 2
+      }
+    },
+    {
+      "sample_index": 44100,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 918750,
+        "denominator": 1
+      }
+    },
+    {
+      "sample_index": 47999,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 5999875,
+        "denominator": 6
+      }
+    },
+    {
+      "sample_index": 48000,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 1000000,
+        "denominator": 1
+      }
+    },
+    {
+      "sample_index": 100000,
+      "sample_rate": 48000,
+      "expected_us": {
+        "numerator": 6250000,
+        "denominator": 3
+      }
+    }
+  ],
+  "explicit_sample_round_cases": [
+    {
+      "t_us": 1,
+      "sample_rate": 48000,
+      "mode": "floor",
+      "expected": 0
+    },
+    {
+      "t_us": 1,
+      "sample_rate": 48000,
+      "mode": "ceil",
+      "expected": 1
+    },
+    {
+      "t_us": 11,
+      "sample_rate": 48000,
+      "mode": "half_even",
+      "expected": 1
+    },
+    {
+      "t_us": 5,
+      "sample_rate": 48000,
+      "mode": "half_even",
+      "expected": 0
+    },
+    {
+      "t_us": 11,
+      "sample_rate": 44100,
+      "mode": "ceil",
+      "expected": 1
+    },
+    {
+      "t_us": 1000,
+      "sample_rate": 48000,
+      "mode": "half_even",
+      "expected": 48
+    }
+  ],
+  "explicit_frame_round_cases": [
+    {
+      "t_us": 0,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "mode": "floor",
+      "expected": 0
+    },
+    {
+      "t_us": 33366,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "mode": "floor",
+      "expected": 0
+    },
+    {
+      "t_us": 33366,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "mode": "ceil",
+      "expected": 1
+    },
+    {
+      "t_us": 33367,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "mode": "floor",
+      "expected": 1
+    },
+    {
+      "t_us": 33367,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "mode": "ceil",
+      "expected": 2
+    },
+    {
+      "t_us": 33367,
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "mode": "half_even",
+      "expected": 1
+    },
+    {
+      "t_us": 1000000,
+      "fps_num": 30,
+      "fps_den": 1,
+      "mode": "floor",
+      "expected": 30
+    }
+  ],
+  "span_overlap_cases": [
+    {
+      "name": "ntsc_frame1_vs_us_40000_overlap",
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "span_a": {
+        "mode": "frame",
+        "start_frame": 1,
+        "duration_frames": 1
+      },
+      "span_b": {
+        "mode": "microsecond",
+        "start_us": 40000,
+        "duration_us": 1000
+      },
+      "expected_overlap": true,
+      "expected_interval": {
+        "start_us": {
+          "numerator": 40000,
+          "denominator": 1
+        },
+        "end_us": {
+          "numerator": 41000,
+          "denominator": 1
+        }
+      }
+    },
+    {
+      "name": "frame_adjacent_half_open_no_overlap",
+      "fps_num": 30,
+      "fps_den": 1,
+      "span_a": {
+        "mode": "frame",
+        "start_frame": 0,
+        "duration_frames": 1
+      },
+      "span_b": {
+        "mode": "frame",
+        "start_frame": 1,
+        "duration_frames": 1
+      },
+      "expected_overlap": false,
+      "expected_interval": null
+    },
+    {
+      "name": "zero_duration_span_no_interval_overlap",
+      "fps_num": 30,
+      "fps_den": 1,
+      "span_a": {
+        "mode": "microsecond",
+        "start_us": 100000,
+        "duration_us": 0
+      },
+      "span_b": {
+        "mode": "microsecond",
+        "start_us": 50000,
+        "duration_us": 100000
+      },
+      "expected_overlap": false,
+      "expected_interval": null
+    },
+    {
+      "name": "non_frame_aligned_us_event_not_snapped",
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "span_a": {
+        "mode": "microsecond",
+        "start_us": 123457,
+        "duration_us": 10
+      },
+      "span_b": {
+        "mode": "frame",
+        "start_frame": 3,
+        "duration_frames": 1
+      },
+      "expected_overlap": true,
+      "expected_interval": {
+        "start_us": {
+          "numerator": 123457,
+          "denominator": 1
+        },
+        "end_us": {
+          "numerator": 123467,
+          "denominator": 1
+        }
+      }
+    }
+  ],
+  "overlap_group_cases": [
+    {
+      "name": "same_channel_conflict_and_other_channel_parallel",
+      "fps_num": 30,
+      "fps_den": 1,
+      "items": [
+        {
+          "event_id": "e_pos_1",
+          "target_instance_id": "inst_a",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 1000000
+          },
+          "allow_overlap": false,
+          "priority": 0
+        },
+        {
+          "event_id": "e_pos_2",
+          "target_instance_id": "inst_a",
+          "channel": "position",
+          "span": {
+            "mode": "frame",
+            "start_frame": 15,
+            "duration_frames": 30
+          },
+          "allow_overlap": false,
+          "priority": 0
+        },
+        {
+          "event_id": "e_rot_1",
+          "target_instance_id": "inst_a",
+          "channel": "rotation",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 2000000
+          },
+          "allow_overlap": false,
+          "priority": 0
+        }
+      ],
+      "expected_conflicts": [
+        {
+          "target_instance_id": "inst_a",
+          "channel": "position",
+          "event_a_id": "e_pos_1",
+          "event_b_id": "e_pos_2",
+          "overlap_start_us": {
+            "numerator": 500000,
+            "denominator": 1
+          },
+          "overlap_end_us": {
+            "numerator": 1000000,
+            "denominator": 1
+          },
+          "warning_only": false
+        }
+      ]
+    },
+    {
+      "name": "mutual_allow_overlap_becomes_warning",
+      "fps_num": 30,
+      "fps_den": 1,
+      "items": [
+        {
+          "event_id": "m1",
+          "target_instance_id": "inst_a",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 1000000
+          },
+          "allow_overlap": true,
+          "priority": 1
+        },
+        {
+          "event_id": "m2",
+          "target_instance_id": "inst_a",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 200000,
+            "duration_us": 1000000
+          },
+          "allow_overlap": true,
+          "priority": 2
+        }
+      ],
+      "expected_conflicts": [
+        {
+          "target_instance_id": "inst_a",
+          "channel": "position",
+          "event_a_id": "m1",
+          "event_b_id": "m2",
+          "overlap_start_us": {
+            "numerator": 200000,
+            "denominator": 1
+          },
+          "overlap_end_us": {
+            "numerator": 1000000,
+            "denominator": 1
+          },
+          "warning_only": true
+        }
+      ]
+    },
+    {
+      "name": "different_targets_parallel_no_conflict",
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "items": [
+        {
+          "event_id": "a1",
+          "target_instance_id": "inst_a",
+          "channel": "position",
+          "span": {
+            "mode": "frame",
+            "start_frame": 0,
+            "duration_frames": 10
+          },
+          "allow_overlap": false,
+          "priority": 0
+        },
+        {
+          "event_id": "b1",
+          "target_instance_id": "inst_b",
+          "channel": "position",
+          "span": {
+            "mode": "frame",
+            "start_frame": 0,
+            "duration_frames": 10
+          },
+          "allow_overlap": false,
+          "priority": 0
+        }
+      ],
+      "expected_conflicts": []
+    }
+  ],
+  "sample_roundtrip_cases": [
+    {
+      "sample_index": 0,
+      "sample_rate": 44100
+    },
+    {
+      "sample_index": 1,
+      "sample_rate": 44100
+    },
+    {
+      "sample_index": 2,
+      "sample_rate": 44100
+    },
+    {
+      "sample_index": 5,
+      "sample_rate": 44100
+    },
+    {
+      "sample_index": 13,
+      "sample_rate": 44100
+    },
+    {
+      "sample_index": 127,
+      "sample_rate": 44100
+    },
+    {
+      "sample_index": 1024,
+      "sample_rate": 44100
+    },
+    {
+      "sample_index": 44100,
+      "sample_rate": 44100
+    },
+    {
+      "sample_index": 47999,
+      "sample_rate": 44100
+    },
+    {
+      "sample_index": 1234567,
+      "sample_rate": 44100
+    },
+    {
+      "sample_index": 0,
+      "sample_rate": 48000
+    },
+    {
+      "sample_index": 1,
+      "sample_rate": 48000
+    },
+    {
+      "sample_index": 2,
+      "sample_rate": 48000
+    },
+    {
+      "sample_index": 5,
+      "sample_rate": 48000
+    },
+    {
+      "sample_index": 13,
+      "sample_rate": 48000
+    },
+    {
+      "sample_index": 127,
+      "sample_rate": 48000
+    },
+    {
+      "sample_index": 1024,
+      "sample_rate": 48000
+    },
+    {
+      "sample_index": 44100,
+      "sample_rate": 48000
+    },
+    {
+      "sample_index": 47999,
+      "sample_rate": 48000
+    },
+    {
+      "sample_index": 1234567,
+      "sample_rate": 48000
+    }
+  ]
+}

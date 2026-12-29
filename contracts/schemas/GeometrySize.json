@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "基础几何尺寸（属于对象自身数据，不因显示尺寸修改而改变）。",
+  "properties": {
+    "base_height": {
+      "exclusiveMinimum": 0,
+      "title": "Base Height",
+      "type": "number"
+    },
+    "base_width": {
+      "exclusiveMinimum": 0,
+      "title": "Base Width",
+      "type": "number"
+    }
+  },
+  "required": [
+    "base_width",
+    "base_height"
+  ],
+  "title": "GeometrySize",
+  "type": "object"
+}
