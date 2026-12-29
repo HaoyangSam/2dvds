@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "actual_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actual Sha256"
+    },
+    "expected_sha256": {
+      "title": "Expected Sha256",
+      "type": "string"
+    },
+    "operation_id": {
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "recommended_actions": {
+      "items": {
+        "enum": [
+          "recover_import",
+          "quarantine",
+          "abort_ledger"
+        ],
+        "type": "string"
+      },
+      "title": "Recommended Actions",
+      "type": "array"
+    },
+    "size_bytes": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Size Bytes"
+    },
+    "state": {
+      "enum": [
+        "ready_to_recover",
+        "target_missing_or_mismatch"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "target_relative_path": {
+      "title": "Target Relative Path",
+      "type": "string"
+    }
+  },
+  "required": [
+    "operation_id",
+    "target_relative_path",
+    "expected_sha256",
+    "state"
+  ],
+  "title": "OrphanFileCandidate",
+  "type": "object"
+}

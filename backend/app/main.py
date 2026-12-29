@@ -24,10 +24,44 @@ from app.schemas.persistence import (
     SaveProjectRequest,
     SaveProjectResult,
 )
+from app.schemas.reliability import (
+    AutosaveDraftRequest,
+    BackupListResponse,
+    BackupResult,
+    ExportDraftCopyResult,
+    HeartbeatRequest,
+    OrphanResolveRequest,
+    OrphanResolveResult,
+    OrphanScanResponse,
+    RecoveryDraftInfo,
+    RecoveryDraftListResponse,
+    RecoveryMergePreviewRequest,
+    RecoveryMergePreviewResult,
+    RestoreBackupRequest,
+    RestoreBackupResult,
+    SaveAsRequest,
+    SaveAsResult,
+    SessionStatusResponse,
+    SessionTakeoverRequest,
+)
+from app.services.backup_service import create_backup, list_backups, restore_backup, save_as_project
+from app.services.file_journal_service import resolve_orphan_file, scan_orphan_files
 from app.services.project_service import ProjectService
+from app.services.recovery_service import (
+    export_recovery_draft_copy,
+    list_recovery_candidates,
+    preview_recovery_merge,
+    session_heartbeat,
+    takeover_session,
+    write_autosave_draft,
+)
 
 _ERROR_STATUS_MAP: dict[str, int] = {
     "DB_NOT_FOUND": 404,
+    "BACKUP_NOT_FOUND": 404,
+    "RECOVERY_DRAFT_NOT_FOUND": 404,
+    "SESSION_NOT_FOUND": 404,
+    "FILE_OPERATION_NOT_FOUND": 404,
     "PROJECT_NOT_OPEN": 409,
     "PROJECT_ALREADY_OPEN": 409,
     "PROJECT_DIR_NOT_EMPTY": 409,
@@ -35,6 +69,17 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "COMMAND_CONFLICT": 409,
     "UNSUPPORTED_PROJECT_VERSION": 409,
     "UNSUPPORTED_PROJECT_SCHEMA": 409,
+    "RESTORE_CONFIRMATION_REQUIRED": 409,
+    "BACKUP_INTEGRITY_MISMATCH": 409,
+    "BACKUP_INTEGRITY_FAILED": 409,
+    "BACKUP_PROJECT_MISMATCH": 409,
+    "RECOVERY_DRAFT_NOT_ACTIVE": 409,
+    "SESSION_NOT_ACTIVE": 409,
+    "FILE_OPERATION_INVALID_STATE": 409,
+    "FILE_OPERATION_HASH_MISMATCH": 409,
+    "ORPHAN_LEDGER_ENTRY_NOT_FOUND": 409,
+    "ORPHAN_TARGET_NOT_RECOVERABLE": 409,
+    "SAVE_AS_PATH_OVERLAP": 409,
     "PATH_ESCAPE_FORBIDDEN": 403,
     "PATH_TRAVERSAL_FORBIDDEN": 403,
 }
@@ -161,6 +206,54 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     @app.post("/api/v1/projects/close", response_model=CloseProjectResponse)
     def close_project() -> CloseProjectResponse:
         return service.close_project()
+
+    @app.post("/api/v1/projects/backup", response_model=BackupResult)
+    def api_create_backup() -> BackupResult:
+        return create_backup(service)
+
+    @app.get("/api/v1/projects/backups", response_model=BackupListResponse)
+    def api_list_backups() -> BackupListResponse:
+        return list_backups(service)
+
+    @app.post("/api/v1/projects/restore", response_model=RestoreBackupResult)
+    def api_restore_backup(req: RestoreBackupRequest) -> RestoreBackupResult:
+        return restore_backup(service, req)
+
+    @app.post("/api/v1/projects/save-as", response_model=SaveAsResult)
+    def api_save_as(req: SaveAsRequest) -> SaveAsResult:
+        return save_as_project(service, req)
+
+    @app.post("/api/v1/projects/autosave", response_model=RecoveryDraftInfo)
+    def api_autosave(req: AutosaveDraftRequest) -> RecoveryDraftInfo:
+        return write_autosave_draft(service, req)
+
+    @app.get("/api/v1/projects/recovery/drafts", response_model=RecoveryDraftListResponse)
+    def api_recovery_drafts(include_superseded: bool = False) -> RecoveryDraftListResponse:
+        return list_recovery_candidates(service, include_superseded=include_superseded)
+
+    @app.post("/api/v1/projects/recovery/drafts/{snapshot_id}/preview", response_model=RecoveryMergePreviewResult)
+    def api_recovery_preview(snapshot_id: str, req: RecoveryMergePreviewRequest) -> RecoveryMergePreviewResult:
+        return preview_recovery_merge(service, snapshot_id, req)
+
+    @app.post("/api/v1/projects/recovery/drafts/{snapshot_id}/export", response_model=ExportDraftCopyResult)
+    def api_recovery_export(snapshot_id: str) -> ExportDraftCopyResult:
+        return export_recovery_draft_copy(service, snapshot_id)
+
+    @app.post("/api/v1/sessions/heartbeat", response_model=SessionStatusResponse)
+    def api_heartbeat(req: HeartbeatRequest) -> SessionStatusResponse:
+        return session_heartbeat(service, req)
+
+    @app.post("/api/v1/sessions/takeover", response_model=SessionStatusResponse)
+    def api_takeover(req: SessionTakeoverRequest) -> SessionStatusResponse:
+        return takeover_session(service, req)
+
+    @app.post("/api/v1/files/scan-orphans", response_model=OrphanScanResponse)
+    def api_scan_orphans() -> OrphanScanResponse:
+        return scan_orphan_files(service)
+
+    @app.post("/api/v1/files/resolve-orphan", response_model=OrphanResolveResult)
+    def api_resolve_orphan(req: OrphanResolveRequest) -> OrphanResolveResult:
+        return resolve_orphan_file(service, req)
 
     return app
 

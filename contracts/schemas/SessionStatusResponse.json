@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "heartbeat_interval_sec": {
+      "exclusiveMinimum": 0,
+      "title": "Heartbeat Interval Sec",
+      "type": "number"
+    },
+    "last_heartbeat_at": {
+      "title": "Last Heartbeat At",
+      "type": "string"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "active",
+        "closed",
+        "superseded",
+        "expired"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "timeout_sec": {
+      "exclusiveMinimum": 0,
+      "title": "Timeout Sec",
+      "type": "number"
+    }
+  },
+  "required": [
+    "session_id",
+    "status",
+    "last_heartbeat_at",
+    "heartbeat_interval_sec",
+    "timeout_sec"
+  ],
+  "title": "SessionStatusResponse",
+  "type": "object"
+}

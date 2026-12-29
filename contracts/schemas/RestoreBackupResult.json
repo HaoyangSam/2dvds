@@ -1,0 +1,123 @@
+{
+  "$defs": {
+    "ApiWarning": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "suggestion": {
+          "default": "",
+          "title": "Suggestion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ApiWarning",
+      "type": "object"
+    },
+    "BackupResult": {
+      "additionalProperties": false,
+      "properties": {
+        "backup_id": {
+          "title": "Backup Id",
+          "type": "string"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "integrity_check_ok": {
+          "title": "Integrity Check Ok",
+          "type": "boolean"
+        },
+        "kind": {
+          "default": "manual",
+          "enum": [
+            "manual",
+            "pre_restore"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "relative_path": {
+          "title": "Relative Path",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "backup_id",
+        "relative_path",
+        "project_id",
+        "revision",
+        "created_at",
+        "size_bytes",
+        "sha256",
+        "integrity_check_ok"
+      ],
+      "title": "BackupResult",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "pre_restore_backup": {
+      "$ref": "#/$defs/BackupResult"
+    },
+    "restored": {
+      "title": "Restored",
+      "type": "boolean"
+    },
+    "restored_backup_id": {
+      "title": "Restored Backup Id",
+      "type": "string"
+    },
+    "restored_revision": {
+      "minimum": 1,
+      "title": "Restored Revision",
+      "type": "integer"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/ApiWarning"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "restored",
+    "restored_revision",
+    "restored_backup_id",
+    "pre_restore_backup"
+  ],
+  "title": "RestoreBackupResult",
+  "type": "object"
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "selected_fields": {
+      "items": {
+        "enum": [
+          "name",
+          "description",
+          "settings",
+          "default_font_id"
+        ],
+        "type": "string"
+      },
+      "maxItems": 4,
+      "title": "Selected Fields",
+      "type": "array"
+    }
+  },
+  "title": "RecoveryMergePreviewRequest",
+  "type": "object"
+}

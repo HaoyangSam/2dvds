@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "recover_import",
+        "quarantine",
+        "abort_ledger"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "moved_to_relative_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Moved To Relative Path"
+    },
+    "operation_id": {
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "resolved": {
+      "title": "Resolved",
+      "type": "boolean"
+    },
+    "target_relative_path": {
+      "title": "Target Relative Path",
+      "type": "string"
+    }
+  },
+  "required": [
+    "operation_id",
+    "action",
+    "resolved",
+    "target_relative_path"
+  ],
+  "title": "OrphanResolveResult",
+  "type": "object"
+}

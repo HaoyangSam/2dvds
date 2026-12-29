@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "copied_asset_files": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Copied Asset Files",
+      "type": "integer"
+    },
+    "copied_scene_files": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Copied Scene Files",
+      "type": "integer"
+    },
+    "new_directory": {
+      "title": "New Directory",
+      "type": "string"
+    },
+    "new_project_id": {
+      "title": "New Project Id",
+      "type": "string"
+    },
+    "new_revision": {
+      "default": 1,
+      "minimum": 1,
+      "title": "New Revision",
+      "type": "integer"
+    },
+    "origin_project_id": {
+      "title": "Origin Project Id",
+      "type": "string"
+    },
+    "origin_revision": {
+      "minimum": 1,
+      "title": "Origin Revision",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "new_directory",
+    "new_project_id",
+    "origin_project_id",
+    "origin_revision"
+  ],
+  "title": "SaveAsResult",
+  "type": "object"
+}

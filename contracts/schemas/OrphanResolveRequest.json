@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "recover_import",
+        "quarantine",
+        "abort_ledger"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "operation_id": {
+      "minLength": 1,
+      "title": "Operation Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "operation_id",
+    "action"
+  ],
+  "title": "OrphanResolveRequest",
+  "type": "object"
+}

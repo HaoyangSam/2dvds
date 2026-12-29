@@ -12,3 +12,4 @@
 | TD-006 | 低 | 重设父级保持世界变换返回矩阵级 `M_local`（含必要切变分量），若未来前端属性面板只暴露 TRS 滑块，直接把该矩阵写回 TRS 输入框会丢失切变。 | 在后续画布属性面板设计中将“重设父级后的变换矩阵”与可编辑 TRS 解耦（允许保留矩阵值或以提示告知存在非均匀缩放切变），1A 纯内核已提供精确矩阵接口。 |
 | TD-007 | 低 | Starlette `1.11.2`（随 `fastapi==0.170.1`）的 `TestClient` 会发出 `StarletteDeprecationWarning`：提示未来用 `httpx2` 替代 `httpx` 驱动 TestClient。当前 49 项测试（含 TestClient 与真实 Uvicorn 进程 HTTP 测试）全部通过。 | 严格遵守既定技术栈不中途换依赖，继续保留 `httpx==0.29.0` 并通过真实 Uvicorn 子进程测试交叉验证真实 HTTP 链路；后续升级 FastAPI/Starlette 时统一评估。 |
 | TD-008 | 已修复归档 | 1A-2 测试曾发现 import `app.main`（模块级 `create_app()`）会初始化默认文件日志并创建真实 `%LOCALAPPDATA%\2dvds\logs` 空日志文件。 | 已改为仅在运行目录已由 lifespan 创建后才挂文件句柄；误建的 0 字节空目录已非递归安全清理，并新增子进程回归测试 `test_import_and_create_app_have_zero_filesystem_side_effects` 永久防止复发。 |
+| TD-009 | 低 | 1A-3 草稿合并预览按项目顶层字段（`name`/`description`/`settings`/`default_font_id`）粒度进行，尚不能对嵌套字段内部做细粒度三路合并；`file_operation_journal` 与业务资产表的绑定（`asset_id` 入库后关联）待 1B 字体表落地后接通。 | 1B 接入字体与角色数据时扩展 typed 字段块并保持 `extra='forbid'`；非关键体验项不阻塞 1A-3 验收。 |

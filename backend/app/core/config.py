@@ -19,6 +19,8 @@ class AppConfig(BaseSchema):
     enable_file_logging: bool = True
     sqlite_busy_timeout_ms: int = Field(default=5000, gt=0)
     max_recovery_snapshots: int = Field(default=10, ge=1, le=100)
+    session_heartbeat_interval_sec: float = Field(default=15.0, gt=0)
+    session_timeout_sec: float = Field(default=30.0, gt=0)
 
     @property
     def home_path(self) -> Path:

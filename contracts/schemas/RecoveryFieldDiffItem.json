@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "current_value": {
+      "title": "Current Value",
+      "type": "string"
+    },
+    "different": {
+      "title": "Different",
+      "type": "boolean"
+    },
+    "draft_value": {
+      "title": "Draft Value",
+      "type": "string"
+    },
+    "field": {
+      "enum": [
+        "name",
+        "description",
+        "settings",
+        "default_font_id"
+      ],
+      "title": "Field",
+      "type": "string"
+    },
+    "selected": {
+      "title": "Selected",
+      "type": "boolean"
+    },
+    "will_apply": {
+      "title": "Will Apply",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "field",
+    "selected",
+    "current_value",
+    "draft_value",
+    "will_apply",
+    "different"
+  ],
+  "title": "RecoveryFieldDiffItem",
+  "type": "object"
+}

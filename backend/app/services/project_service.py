@@ -4,7 +4,7 @@ from __future__ import annotations
 import sqlite3
 import threading
 from contextlib import closing
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -114,6 +114,21 @@ class ProjectService:
         self._root: Path | None = None
         self._session_id: str | None = None
 
+    def require_open_paths(self) -> tuple[Path, Path]:
+        with self._lock:
+            return self._require_open()
+
+    @property
+    def operation_lock(self) -> threading.RLock:
+        return self._lock
+
+    def current_session_id(self) -> str | None:
+        return self._session_id
+
+    def _rebind_session_after_restore(self, session_id: str) -> None:
+        with self._lock:
+            self._session_id = session_id
+
     @property
     def is_open(self) -> bool:
         return self._root is not None
@@ -220,10 +235,18 @@ class ProjectService:
                 if version < 1:
                     raise DomainError("DB_NOT_INITIALIZED", "项目数据库尚未初始化核心结构", source="project_service")
                 with immediate_transaction(conn) as tx:
-                    tx.execute("UPDATE project_meta SET last_opened_at=?, closed_cleanly=0 WHERE id=1", (_iso(utc_now()),))
+                    now_dt = utc_now()
+                    cutoff_iso = _iso(now_dt - timedelta(seconds=self._config.session_timeout_sec))
+                    # 心跳超时的旧会话标记 expired；活跃未超时会话保留原状，可由显式 takeover 接口接管
+                    tx.execute(
+                        "UPDATE project_sessions SET status='expired', closed_at=? "
+                        "WHERE status='active' AND last_heartbeat_at < ?",
+                        (_iso(now_dt), cutoff_iso),
+                    )
+                    tx.execute("UPDATE project_meta SET last_opened_at=?, closed_cleanly=0 WHERE id=1", (_iso(now_dt),))
                     entity, _ = self._read_entity_locked(tx)
                     session_id = new_id("sess")
-                    now_str = _iso(utc_now())
+                    now_str = _iso(now_dt)
                     tx.execute(
                         "INSERT INTO project_sessions (session_id, client_kind, status, started_at, last_heartbeat_at) "
                         "VALUES (?, 'api', 'active', ?, ?)",
@@ -250,6 +273,7 @@ class ProjectService:
                     and snap_row["revision"] == entity.revision
                     and snap_row["content_sha256"] == expected_sha
                 )
+                pending_file_count = int(conn.execute("SELECT COUNT(*) FROM file_operation_journal WHERE status='pending'").fetchone()[0])
 
             if not (consistent and row_state_ok):
                 repair_warns = self._sync_snapshot(entity)
@@ -263,6 +287,14 @@ class ProjectService:
                             suggestion="JSON 快照仅为导出副本，请勿手工编辑 project.json 代替软件保存",
                         )
                     )
+            if pending_file_count > 0:
+                warnings.append(
+                    ApiWarning(
+                        code="PENDING_FILE_OPERATIONS_FOUND",
+                        message=f"发现 {pending_file_count} 笔状态为 pending 的文件账本记录，请在文件对账接口查看并处理",
+                        suggestion="软件不会自动删除或改名孤儿文件；可确认入库、移入隔离区或结束账本",
+                    )
+                )
             self._logger.info("项目已打开", extra={"project_id": entity.id, "revision": entity.revision})
             return OpenProjectResult(project=entity, session_id=session_id, snapshots_repaired=repaired, warnings=warnings)
 
@@ -416,6 +448,13 @@ class ProjectService:
             with closing(open_connection(db_path, busy_timeout_ms=self._config.sqlite_busy_timeout_ms)) as conn:
                 _, font_id = self._read_entity_locked(conn)
                 return font_id
+
+    def sync_snapshot_now(self) -> list[ApiWarning]:
+        with self._lock:
+            _, db_path = self._require_open()
+            with closing(open_connection(db_path, busy_timeout_ms=self._config.sqlite_busy_timeout_ms)) as conn:
+                entity, _ = self._read_entity_locked(conn)
+            return self._sync_snapshot(entity)
 
     def _sync_snapshot(self, entity: ProjectEntity) -> list[ApiWarning]:
         root, db_path = self._require_open()

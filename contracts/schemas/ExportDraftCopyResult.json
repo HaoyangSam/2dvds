@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "exported_relative_path": {
+      "title": "Exported Relative Path",
+      "type": "string"
+    },
+    "exported_revision_basis": {
+      "minimum": 1,
+      "title": "Exported Revision Basis",
+      "type": "integer"
+    },
+    "snapshot_id": {
+      "title": "Snapshot Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "snapshot_id",
+    "exported_relative_path",
+    "exported_revision_basis"
+  ],
+  "title": "ExportDraftCopyResult",
+  "type": "object"
+}
