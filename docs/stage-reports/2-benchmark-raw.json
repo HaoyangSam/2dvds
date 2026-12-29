@@ -1,0 +1,57 @@
+{
+  "schema": "stage2-benchmark/v1",
+  "started_at_utc": "2026-12-29T06:18:36.002546+00:00",
+  "environment": {
+    "os": "Windows-10-10.0.19044-SP0",
+    "processor": "Intel64 Family 6 Model 165 Stepping 3, GenuineIntel",
+    "python_version": "3.11.18",
+    "cpu_count_logical": 12,
+    "gpu_note": "本基准为纯 CPU/SQLite 测试；本机 GT 730 不满足 NVENC 条件，不做任何独显加速虚报"
+  },
+  "cleanup": {
+    "temp_root": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_bench2_1fbwyjpl",
+    "temp_root_removed": true
+  },
+  "metrics": {
+    "asset_sql_1000": {
+      "note": "pure_sql_query_ms 为同一 SQLite 连接纯 SELECT 语句耗时；service_call_ms 为生产 list_library_assets 完整调用（含 COUNT、引用计数聚合并每次新开连接），更贴近真实接口耗时",
+      "seeded_rows_total_in_db": 1000,
+      "seed_duration_ms": 38.255,
+      "iterations": 300,
+      "pagination": {
+        "limit": 50,
+        "pure_sql_query_mean_ms": 1.1421,
+        "pure_sql_query_p95_ms": 1.4694,
+        "service_call_mean_ms": 79.3055,
+        "service_call_p50_ms": 78.9922,
+        "service_call_p95_ms": 82.8213,
+        "service_call_max_ms": 88.5334
+      },
+      "search_like": {
+        "limit": 50,
+        "pure_sql_query_mean_ms": 0.7643,
+        "pure_sql_query_p95_ms": 0.9104,
+        "service_call_mean_ms": 64.0345,
+        "service_call_p50_ms": 77.5615,
+        "service_call_p95_ms": 80.4585,
+        "service_call_max_ms": 86.748
+      }
+    },
+    "character_ir_200_components": {
+      "iterations": 200,
+      "compiled_nodes": 200,
+      "mean_ms": 10.0716,
+      "p50_ms": 9.0388,
+      "p95_ms": 15.4577,
+      "max_ms": 29.442
+    },
+    "display_size_conversion": {
+      "iterations": 50000,
+      "total_seconds": 0.0313,
+      "throughput_ops_per_sec": 1596694.2,
+      "mean_ns_per_call": 626.3,
+      "checksum": 45937.5
+    }
+  },
+  "finished_at_utc": "2026-12-29T06:19:23.355486+00:00"
+}

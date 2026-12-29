@@ -78,3 +78,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\admin\Documents\2dv
 - 所有持久化核心 Schema 继承 `BaseSchema`（`extra='forbid'`、`allow_inf_nan=False`、`validate_assignment=True`），禁止 `dict[str, Any]` 字段与自由 `dict` 参数模型。
 - SQLite（1A-2 起）是结构化数据唯一事实源；JSON 为指定 revision 的快照/交换格式。字体缺失禁止静默替换，系统字体只引用不复制。
 - Git 仅本地提交，无远程仓库、不 push。
+
+---
+
+## 阶段 2（已交付：素材库基础 + 角色资产与角色装配）
+
+- 左侧工作区导航开放 **项目主页 / 角色资产 / 素材库** 三个真实页面；**场景资产、动作与表情** 仍诚实标注「未实现 · 计划阶段 3」，**视频制作** 标注「未实现 · 计划阶段 5」。导航模型为 `WORKSPACE_NAV_ITEMS`（`frontend/src/workspace/navConfig.ts`）。
+- **素材库**：仅支持光栅图片 `.png / .jpg / .jpeg / .webp` 上传（Pillow 13.0.0 解码 + `verify()` 真实性校验），文件落盘于项目相对路径 `assets/images/<asset_id>_v<asset_revision>.<ext>`。SHA-256 去重、不可变历史版本替换、标签/`contains_text` 编辑、引用查询、被引用保护（409 `ASSET_IN_USE`）、缺失/篡改完整性检查、ETag/304 预览内容接口。被引用部件固定绑定指定 `(asset_id, asset_revision)`，只有用户显式点击「升级到最新素材版本」并保存角色才会改变绑定。
+- **角色资产与装配**：`0003_characters.sql` 将项目 SQLite 迁移版本升至 **v3**（业务 `schema_version` 仍为 **1**）。角色定义支持父子部件树、固定版本素材绑定、非中心锚点、旋转缩放、负 `scale_x` 镜像、`lock_aspect_ratio` 宽高比联动、层序/可见/锁定/不透明度；显示宽高修改只换算为 `scale_x/scale_y`，永不修改 `base_width/base_height`。
+- **LOD 共享身份**：`family_id` 标识同一角色家族，`UNIQUE(family_id, lod_label)` 约束不同精细度版本；支持派生 LOD 生成全新 `character_id` 与独立部件 ID、`revision=1`。
+- **SQLite 唯一事实源 + 角色 JSON 快照**：每次角色保存递增角色自身 `revision`（不动项目 `project_meta.revision`），提交后原子导出 `characters/<character_id>.json`（带 `_snapshot` 信封）。快照写失败不影响已提交 DB 事实，返回 `snapshot_synced=false` 与 `SNAPSHOT_EXPORT_FAILED` 警告，可手动重试或由打开项目时 `reconcile_character_snapshots` 自动对账修复（绝不用 JSON 反向覆盖 DB）。
+- **作用域撤销**：`HistoryScopeManager` 按 `character_assembly:<character_id>` 为每个角色维护独立 `HistoryStack`（100 步上限、500ms 合并窗口），与项目设置栈完全隔离；关闭/切换/另存/恢复备份/载入恢复草稿后清空全部历史栈。未保存角色内存草稿**不做跨进程崩溃恢复**（见 `docs/tech-debt.md` TD-013）。
+- **新增固定依赖**：后端 `pillow==13.0.0`，前端 `konva==10.14.0`（原生 Konva + React ref/effect 封装，未引入 `react-konva`）。
+- 阶段 2 验收报告与原始证据：`docs/stage-reports/2.md`、`2-benchmark-raw.json`、`2-e2e-raw.json` 与 `docs/stage-reports/screenshots-2/`。
+

@@ -69,3 +69,31 @@
 ## 未提前创建的后续阶段业务目录说明
 - 角色部件素材子目录 `characters/parts/`、字体目录 `assets/fonts/`、`scenes/` 与 `cache/.incoming/` 在**新建/迁移打开项目时**由 `ProjectService` 创建（不预建无意义深层目录）。
 - `assets/images`、`assets/svg`、`assets/audio`、`assets/effects` 等业务目录留待对应阶段按需创建，避免为每种素材提前生成深层空目录树。
+
+---
+
+## 阶段 2 新增模块索引
+
+### 后端
+- `backend/app/db/project_migrations/0003_characters.sql`：`characters`、`character_components` 表与外键/索引；`backend/app/db/migrator.py` 支持 `atomic_batch`。
+- `backend/app/schemas/character.py`：`CharacterComponent`、`CharacterDefinition`、`SaveCharacterRequest`、`SaveCharacterResult`、`CharacterSnapshotFile`、LOD 派生与快照状态 Schema。
+- `backend/app/schemas/asset_library.py`：素材分页项、版本项、引用项、完整性报告、替换/更新/移除响应 Schema。
+- `backend/app/renderers/character_ir.py`：部件树校验 `validate_component_tree`、层序 `component_draw_order`、纯函数 IR 编译 `compile_character_ir`（输出 1A `RenderSceneSnapshot`，`RenderNode.kind='character_part'`）。
+- `backend/app/repositories/asset_repo.py`、`character_repo.py`：SQL 访问层（SQL 参数绑定、引用计数与版本行读写）。
+- `backend/app/services/asset_service.py`：Pillow 解码校验、SHA-256 去重、不可变版本替换、引用保护、完整性检查、ETag 内容读取。
+- `backend/app/services/character_service.py`：角色 CRUD/保存（乐观锁、幂等、引用同步）、LOD 派生、删除与 `asset_references` 清理。
+- `backend/app/services/character_snapshot_service.py`：角色 JSON 快照原子导出、`snapshot-retry` 与打开对账 `reconcile_character_snapshots`。
+- `backend/app/api/v1/assets.py`、`characters.py`：REST 路由。
+- `backend/scripts/benchmark_stage2.py`：阶段 2 可复现性能基准脚本（自动清理临时 `DVDS_HOME` 与项目库）。
+
+### 前端
+- `frontend/src/workspace/navConfig.ts`：新增 `WORKSPACE_NAV_ITEMS`（保留 1B `LEFT_NAV_ITEMS` 不动以满足标准 A 零改动测试）。
+- `frontend/src/editor/scopeHistory.ts`：`HistoryScopeManager` 多作用域撤销栈容器。
+- `frontend/src/modules/character/characterDraftModel.ts`：角色草稿纯函数操作（添加/删除/移动部件、显示尺寸换算 `scale`、镜像、锁定比例、钉住版本升级），只改本地草稿不动 `base_width/base_height`。
+- `frontend/src/modules/library/previewCache.ts` + `useAssetPreviewBlob.ts`：以 `(asset_id, asset_revision)` 内容版本为键的模块级 LRU `Blob` 缓存（默认 `32MB / 256` 条，超预算或超条数自动淘汰；各 React 实例独立 `URL.createObjectURL` 并在卸载时 `revokeObjectURL`）。
+- `frontend/src/modules/library/AssetLibraryPage.tsx`：上传、搜索分页、替换新版本、历史版本、引用弹窗、移除登记、完整性检查。
+- `frontend/src/modules/character/CharacterAssemblyPage.tsx`（默认导出）：角色列表/新建/派生 LOD/删除、Konva `Stage/Layer/Group/Image/Transformer` 画布、部件树与属性面板、素材版本钉住与升级、快照状态与重试、未保存切换三选守卫、409 冲突弹窗，暴露 `CharacterEditorHandle` 供全局快捷键分发。
+
+### 目录落盘规则说明
+- 1B 遗留的根级空目录 `characters/parts/` 与 `assets/fonts/` 保持原样不删；阶段 2 **不**在 `characters/parts/` 或 `assets/characters/parts/` 存图片二进制，避免与角色 JSON 快照混放或创建多余空目录。所有光栅素材图片统一落 `assets/images/<asset_id>_v<rev>.<ext>`。
+

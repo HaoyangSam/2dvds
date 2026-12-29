@@ -156,3 +156,39 @@
 | 422 | `FONT_FILENAME_INVALID` | 清洗后文件名为空或非法（原始文件名仅作 basename 记录，绝不拼路径） |
 | 422 | `LICENSE_REVIEW_CONFIRMATION_REQUIRED` | 未显式勾选许可自行核对确认即请求上传字体（零落盘、零 DB 记录） |
 
+---
+
+## 阶段 2 API 增量
+
+### 素材库（`/api/v1/projects/{project_id}/assets`）
+| 方法 | 路径 | 说明与关键契约 |
+|---|---|---|
+| GET | `/`（query: `asset_type`, `q`（名称/标签搜索关键词）, `tag`, `offset`, `limit`） | 分页返回 `AssetLibraryPage`（`items, total, offset, limit`），`limit` 默认 50、上限 200；每项含 `asset_id, current_revision, width, height, mime_type, byte_size, sha256, relative_path, reference_count, tags, contains_text` 等 |
+| POST | `/import`（multipart：`file`, `tags`, `contains_text`） | 仅光栅图片 PNG/JPEG/WebP，上限默认 50MB；Pillow 解码 + `verify()` 校验；同 SHA-256 返回 `deduplicated=true` 不新增行/文件；落盘 `assets/images/<asset_id>_v1.<ext>` |
+| GET | `/{asset_id}` | 查询单个素材详情 `AssetLibraryItem` |
+| PATCH | `/{asset_id}` | 更新 `name/tags/contains_text`（`UpdateAssetMetaRequest`） |
+| POST | `/{asset_id}/replace`（multipart：`file`, `expected_asset_revision`） | 不可变版本替换：新增 `asset_revision+1` 行与 `<asset_id>_v<N>.<ext>` 文件；若 `expected_asset_revision` 与当前不符返回 `409 REVISION_CONFLICT` |
+| GET | `/{asset_id}/versions` | 返回 `AssetVersionListResponse`（`items` 为全部历史版本行，含各自 `relative_path/sha256/width/height`） |
+| GET | `/{asset_id}/references` | 返回引用清单（含角色与部件名称标签、`target_asset_revision`、`ref_role`） |
+| DELETE | `/{asset_id}` | 移除素材登记；被引用时返回 `409 ASSET_IN_USE` 及引用详情；无引用时只删 DB 记录，不物理删磁盘文件 |
+| GET | `/integrity` | 缺失与 SHA-256 不一致检查，返回 `AssetIntegrityReport`（逐项 `issue_type` 如 `missing` / `hash_mismatch`） |
+| GET | `/{asset_id}/content?asset_revision=N` | 读取指定版本图片二进制，返回 `ETag: "<sha256>"` 与缓存头；请求头 `If-None-Match` 匹配时返回 **304 Not Modified**；仅允许读已登记相对路径并做根目录沙箱校验 |
+
+### 角色资产（`/api/v1/projects/{project_id}/characters`）
+| 方法 | 路径 | 说明与关键契约 |
+|---|---|---|
+| GET | `/` | 返回 `CharacterPage`（`items` 含 `character_id, family_id, lod_label, name, revision, component_count` 等） |
+| POST | `/` | 新建角色（`CreateCharacterRequest`，可指定 `family_id`/`lod_label` 或新建家族），返回 `SaveCharacterResult`；同 `(family_id, lod_label)` 冲突返回 `CHARACTER_VARIANT_EXISTS` |
+| GET | `/snapshots/status` | 全部角色快照状态列表 `list[CharacterSnapshotStatusResponse]` |
+| POST | `/preview-ir` | 按传入 `CharacterPreviewRequest` 纯函数编译预览 IR，返回 1A `RenderSceneSnapshot`（不写库） |
+| GET | `/{character_id}` | 返回 **`CharacterDefinition` 本体**（`id, family_id, lod_label, name, revision, components[]` 等，非包装对象） |
+| POST | `/{character_id}/save` | 保存聚合（`SaveCharacterRequest`：`base_revision, command_id, ...`）。过期返回 `409 REVISION_CONFLICT`（`details.current_revision`）；重放相同 `command_id` 幂等返回；成功返回 `{character, revision, committed:true, snapshot_synced, warnings...}`，快照失败仍 200 且 `snapshot_synced=false` + `SNAPSHOT_EXPORT_FAILED` 警告 |
+| POST | `/{character_id}/derive-lod` | 从已有角色派生新 LOD（body 含 `name, lod_label, copy_components`），复制结构但生成全新部件 `component_id`、`revision=1` |
+| DELETE | `/{character_id}` | 删除角色并同事务清理引用与 `json_snapshots` 行，磁盘 JSON 移入隔离区 |
+| GET | `/{character_id}/preview-ir` | 编译该角色已提交版本的预览 IR（`RenderSceneSnapshot`） |
+| GET | `/{character_id}/snapshot-status` | 查询单个角色 `json_snapshots` 与磁盘快照状态 |
+| POST | `/{character_id}/snapshot-retry` | 从 SQLite 当前已提交 revision 重新导出 JSON，不递增角色 `revision` |
+
+### 阶段 2 新增主要业务错误码
+`ASSET_NOT_FOUND`、`ASSET_VERSION_NOT_FOUND`、`ASSET_TYPE_INVALID`、`ASSET_TYPE_NOT_IMAGE`、`IMAGE_EXTENSION_UNSUPPORTED`、`IMAGE_FILE_INVALID`、`IMAGE_DIMENSIONS_TOO_LARGE`、`ASSET_FILE_TOO_LARGE`、`IMAGE_FILENAME_INVALID`、`ASSET_FILE_MISSING`、`ASSET_IN_USE`、`CHARACTER_NOT_FOUND`、`CHARACTER_VARIANT_EXISTS`、`CHARACTER_SCHEMA_NOT_READY`、`SNAPSHOT_EXPORT_FAILED`，以及复用 1A 的 `REVISION_CONFLICT`、`COMMAND_CONFLICT`、`PROJECT_NOT_OPEN`。
+

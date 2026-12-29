@@ -83,3 +83,27 @@ JSON 信封结构为 `{ "_snapshot": { object_type, object_id, schema_version, r
 
 ### 5. 项目目录落盘与文件账本联动
 - 导入字体写入流程（`font_service.import_font_upload` 实测代码路径）：许可勾选前置拦截（`confirm_license_reviewed=False` 在创建临时目录前直接抛 `LICENSE_REVIEW_CONFIRMATION_REQUIRED`，零临时文件）→ 接口层 `Content-Length` 预检（预留 128KB multipart 开销）+ 流式分块写 `cache/.incoming/<uuid4>.tmp` 精确限额（超限 413 并删除临时文件）→ 清洗文件名取 basename（拒绝空名，仅支持 `.ttf/.otf/.woff/.woff2`，`.ttc` 返回 422 `FONT_COLLECTION_IMPORT_UNSUPPORTED`）→ magic 与 fontTools 解析校验（伪造/损坏/截断返回 422 `FONT_FILE_INVALID`）→ SHA-256 查重（命中已有 `assets` 资产直接复用 `asset_id` 关联或返回原 `font_id`，`FontImportResult.deduplicated=True`，不重复写盘）→ 新内容走 `file_operation_journal` 写 `pending` → 移动前二次校验临时文件哈希防 TOCTOU 篡改 → `os.replace` 同盘原子移动到 `assets/fonts/<font_asset_id>_v1.<ext>` → 同一事务写入 `assets`、`asset_revisions`、`project_fonts`、`asset_references`（`ref_role='font_file'`）并把账本置 `committed`（失败回滚 DB 并由 `finally` 清理自建 `.tmp` 临时文件）。
+
+---
+
+## 6. 阶段 2 数据库结构（迁移版本 v3，业务 schema_version=1）
+
+- `LATEST_PROJECT_DB_VERSION = 3`；新增迁移文件 `backend/app/db/project_migrations/0003_characters.sql`，只新增表与索引，不改动 0001/0002 表结构。`project.json` 业务 `schema_version` 保持 **1**。
+- 数据库文件名由 `backend/app/db/connection.py` 中常量 `DB_FILENAME` 定义（以代码常量为准）。
+
+### `characters` 表
+- `character_id` 主键（`chr_<hex>` 形式 ID 前缀按 Schema 约束）、`family_id`、`lod_label`（`UNIQUE(family_id, lod_label)`）、`name`、`description`、`view_key`、`schema_version`、`revision`（角色聚合独立版本号）、`created_at`、`updated_at`。
+
+### `character_components` 表
+- `component_id` 主键，`UNIQUE(character_id, component_id)`。
+- `character_id REFERENCES characters(character_id) ON DELETE RESTRICT`；复合外键 `(character_id, parent_component_id) REFERENCES character_components(character_id, component_id) ON DELETE RESTRICT`（保证父节点必须属于同一角色）。
+- 复合外键 `(asset_id, asset_revision) REFERENCES asset_revisions(asset_id, asset_revision) ON DELETE RESTRICT`：强制部件只能钉住数据库真实存在的不可变素材版本，且被引用版本不能被删。
+- 几何与变换字段：`base_width, base_height`（>0 基础几何尺寸）、`pos_x, pos_y`、`scale_x, scale_y`（负值表示镜像）、`rotation_deg`（顺时针角度正）、`anchor_x, anchor_y`（`CHECK` ∈ [0,1]）、`lock_aspect_ratio`（0/1）、`layer_order`、`visible`、`locked`、`opacity`（[0,1]）。
+
+### 角色 JSON 快照契约（`characters/<character_id>.json`）
+- 文件结构：`CharacterSnapshotFile`（`_snapshot` 信封字段 `object_type='character'`、`object_id`、`schema_version`、`revision`、`content_sha256` + `data: CharacterDefinition`）。
+- `content_sha256` 计算与 `updated_at` 必须同源（后端 `now_dt` 与 `now_dt.isoformat()` 同一时刻生成），保证重算哈希与信封一致。
+- `json_snapshots` 行键为角色快照身份，`status ∈ {pending_export, synced, export_failed}`；打开项目时以 SQLite `characters.revision` 与重算哈希为准对账磁盘文件。
+- 角色在 `asset_references` 中的引用行：`source_type='character_component'`、`source_id=<component_id>`、`ref_role='component_image'`、`target_asset_id`/`target_asset_revision` 精确指向部件绑定的版本（字段名以 `0001/0002` 建表 DDL 为准）。
+- 所有路径字段只存项目相对路径（正斜杠），不存项目绝对路径。
+

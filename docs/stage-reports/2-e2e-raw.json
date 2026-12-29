@@ -1,0 +1,274 @@
+{
+  "totalSteps": 23,
+  "passed": 23,
+  "failed": 0,
+  "uncaughtExceptionsCount": 0,
+  "uncaughtExceptions": [],
+  "consoleErrors": [],
+  "results": [
+    {
+      "step": "J-left-nav-6-items",
+      "ok": true,
+      "detail": [
+        "项目主页",
+        "角色资产",
+        "场景资产",
+        "动作与表情",
+        "视频制作",
+        "素材库"
+      ],
+      "at": "2026-12-29T06:37:55.943Z"
+    },
+    {
+      "step": "J-three-placeholders-honest",
+      "ok": true,
+      "detail": {
+        "场景资产": {
+          "hasExpectedTag": true,
+          "visibleBtns": [
+            "返回项目主页"
+          ]
+        },
+        "动作与表情": {
+          "hasExpectedTag": true,
+          "visibleBtns": [
+            "返回项目主页"
+          ]
+        },
+        "视频制作": {
+          "hasExpectedTag": true,
+          "visibleBtns": [
+            "返回项目主页"
+          ]
+        }
+      },
+      "at": "2026-12-29T06:37:57.625Z"
+    },
+    {
+      "step": "I-create-project-db-v3-schema-v1",
+      "ok": true,
+      "detail": {
+        "projectId": "proj_fea895e77bcc47b0acc0ddcacd3ce881",
+        "db_schema_version": 3,
+        "project_revision": 1
+      },
+      "at": "2026-12-29T06:38:00.481Z"
+    },
+    {
+      "step": "C-upload-two-colors-real-metadata-and-path",
+      "ok": true,
+      "detail": {
+        "red": {
+          "id": "asset_f93d078c2d6a4ae3a55d891c47cef72d",
+          "w": 80,
+          "h": 60,
+          "path": "assets/images/asset_f93d078c2d6a4ae3a55d891c47cef72d_v1.png"
+        },
+        "blue": {
+          "id": "asset_ea55335fed4c4386a7757de785934500",
+          "w": 120,
+          "h": 90,
+          "path": "assets/images/asset_ea55335fed4c4386a7757de785934500_v1.png"
+        }
+      },
+      "at": "2026-12-29T06:38:02.253Z"
+    },
+    {
+      "step": "C-dedup-same-sha-no-new-row",
+      "ok": true,
+      "detail": "count=2",
+      "at": "2026-12-29T06:38:04.003Z"
+    },
+    {
+      "step": "C-fake-png-rejected-in-browser",
+      "ok": true,
+      "detail": {
+        "closedModal": true,
+        "assetCount": 2
+      },
+      "at": "2026-12-29T06:38:06.373Z"
+    },
+    {
+      "step": "E-add-body-head-eye-parts",
+      "ok": true,
+      "detail": {
+        "treeNodes": 3
+      },
+      "at": "2026-12-29T06:38:13.295Z"
+    },
+    {
+      "step": "E-canvas-real-drag-changes-xy-local-only",
+      "ok": true,
+      "detail": {
+        "x0": 480,
+        "y0": 360,
+        "xAfterDrag": 571.4286,
+        "yAfterDrag": 410.2857,
+        "revTag": "角色 r1"
+      },
+      "at": "2026-12-29T06:38:14.728Z"
+    },
+    {
+      "step": "E-mirror-anchor-lock-display-width-preserves-base",
+      "ok": true,
+      "detail": {
+        "sxAfterMirror": -1,
+        "sxAfterDW": -2,
+        "syBeforeDisplayChange": 1,
+        "syAfterDW": 2,
+        "dwAfterInput": "240",
+        "baseAfterDW": "基础几何（不变）：base_width = 120，base_height = 90",
+        "anchorX": "0.20",
+        "rotation": "30"
+      },
+      "at": "2026-12-29T06:38:16.877Z"
+    },
+    {
+      "step": "J-character-ctrl-z-y-undo-redo",
+      "ok": true,
+      "detail": {
+        "dwAfterOneUndo": 120,
+        "dwAfterRedo": 240
+      },
+      "at": "2026-12-29T06:38:17.497Z"
+    },
+    {
+      "step": "J-cross-scope-undo-isolation",
+      "ok": true,
+      "detail": {
+        "origDesc": "",
+        "descAfterUndo": "",
+        "eyePosBeforeUndoOnReturn": 777,
+        "eyePosAfterCharUndo": 571.4286,
+        "expectedAfterUndo": 571.4286
+      },
+      "at": "2026-12-29T06:38:20.698Z"
+    },
+    {
+      "step": "F-manual-save-rev-plus1-json-and-project-rev-independent",
+      "ok": true,
+      "detail": {
+        "characterRev": 2,
+        "projectRevBefore": 1,
+        "projectRevAfter": 1,
+        "jsonExists": true
+      },
+      "at": "2026-12-29T06:38:21.151Z"
+    },
+    {
+      "step": "D-old-version-immutable-content-and-ETag-304",
+      "ok": true,
+      "detail": {
+        "status1": 200,
+        "etag": "\"870754472d7fb0311f1c5acdad16a4fd6c946790433e7a2a7ea12dffbd33ee7c\"",
+        "status2_304": 304,
+        "shaMatchesRedV1": true
+      },
+      "at": "2026-12-29T06:38:22.466Z"
+    },
+    {
+      "step": "D-pinned-old-version-and-newer-alert-in-ui",
+      "ok": true,
+      "detail": {
+        "boundBeforeUpgrade": "绑定版本 v1",
+        "alertVisible": true
+      },
+      "at": "2026-12-29T06:38:24.296Z"
+    },
+    {
+      "step": "D-upgrade-and-save-updates-binding-to-v2",
+      "ok": true,
+      "detail": {
+        "boundAfterUpgradeClick": "绑定版本 v2",
+        "headSavedAssetRev": 2
+      },
+      "at": "2026-12-29T06:38:25.039Z"
+    },
+    {
+      "step": "D-references-modal-shows-character-ref",
+      "ok": true,
+      "detail": "素材引用清单\n角色「主角小红」部件「头部」（绑定版本 asset_revision = v2）",
+      "at": "2026-12-29T06:38:26.155Z"
+    },
+    {
+      "step": "H-lod-share-family-independent-character-and-rev",
+      "ok": true,
+      "detail": {
+        "familySame": true,
+        "lod1Rev": 1,
+        "lod1Components": 3,
+        "distinctCmpIds": true
+      },
+      "at": "2026-12-29T06:38:28.978Z"
+    },
+    {
+      "step": "I-manual-backup-created-in-browser",
+      "ok": true,
+      "detail": {
+        "manualBkpId": "bkp_915bd94af4cf46d0"
+      },
+      "at": "2026-12-29T06:38:31.227Z"
+    },
+    {
+      "step": "I-backup-restore-roundtrip-and-all-histories-cleared",
+      "ok": true,
+      "detail": {
+        "preBackupEyeX": 571.4286,
+        "revBeforeRestoreCheck": 3,
+        "revAfterPostBackupEdit": 4,
+        "restoredRev": 3,
+        "restoredEyeX": 571.4286,
+        "uiPosAfterRestore": 571.4286,
+        "uiPosAfterCtrlZAfterRestore": 571.4286,
+        "dirtyAfterRestore": "已保存"
+      },
+      "at": "2026-12-29T06:38:43.729Z"
+    },
+    {
+      "step": "G-close-and-corrupt-character-json-on-disk",
+      "ok": true,
+      "detail": {
+        "closedStatus": 409,
+        "corruptedOnDisk": true
+      },
+      "at": "2026-12-29T06:38:45.571Z"
+    },
+    {
+      "step": "G-reopen-auto-repairs-corrupted-json-from-sqlite",
+      "ok": true,
+      "detail": {
+        "repairedRevision": 3,
+        "dbCharRevision": 3,
+        "componentCount": 3,
+        "snapshotsRepairedFlagInResult": null,
+        "hasWarningsUiText": true
+      },
+      "at": "2026-12-29T06:38:50.072Z"
+    },
+    {
+      "step": "I-save-as-browser-new-project-id-and-copied-assets",
+      "ok": true,
+      "detail": {
+        "newProjectId": "proj_5bde493d50c44b0bae3d8c0521050661",
+        "origProjectId": "proj_fea895e77bcc47b0acc0ddcacd3ce881",
+        "snippet": "另存为成功\n已另存为独立项目副本：C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_e2e2_143751\\proj_saveas（新 project_id=proj_5bde493d50c44b0bae3d8c0521050661，新 revision r1，复制导入资产文件 3 个，未复制 cache 临时目录）。\n知道了"
+      },
+      "at": "2026-12-29T06:38:54.640Z"
+    },
+    {
+      "step": "I-save-as-copy-opened-data-intact-assets-copied",
+      "ok": true,
+      "detail": {
+        "copyProjectId": "proj_5bde493d50c44b0bae3d8c0521050661",
+        "origin_project_id": "proj_fea895e77bcc47b0acc0ddcacd3ce881",
+        "copyCharCount": 2,
+        "copyMainComponents": 3,
+        "copyJsonExists": true,
+        "expectedVersionFiles": 3,
+        "missingVersionFiles": [],
+        "copyImagesCount": 3
+      },
+      "at": "2026-12-29T06:38:58.791Z"
+    }
+  ]
+}

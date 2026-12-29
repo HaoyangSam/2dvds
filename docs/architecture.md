@@ -110,3 +110,32 @@
 ### 7.5 显卡与硬件加速诚实边界（F 项）
 - 1B 的字体扫描、`hashlib` 流式哈希、SQLite 索引分页与轻量矩阵计算都属于 CPU/IO/SQLite 负载或亚毫秒级计算（局部矩阵单次约 8 µs），**使用独立显卡加速反而更慢或无意义**，因此未接 GPU。
 - 机器级硬件偏好（`HardwareAccelerationSettings`）与编码器回退策略（`encoder_policy`：NVENC→QSV→AMF→libx264 自检回退、`yuv420p`/`bt709`）在 1B 仅落配置与纯函数逻辑（Mock 单测覆盖各分支）；本机 GT 730（2GB）+ UHD 630 无现代 NVENC 条件，编码加速实际应用与真机实测放在第 7 阶段导出。
+
+---
+
+## 8. 阶段 2 架构增量（角色、素材版本与快照对账）
+
+### 8.1 数据权威与版本分层
+- **SQLite 仍是唯一结构化事实源**：角色主表 `characters`（`revision` 独立于 `project_meta.revision`）与部件表 `character_components` 在单个 `BEGIN IMMEDIATE` 事务内原子写入；`operation_journal` 记录 `operation_type='save_character'`，`request_hash` 包含 `character_id` 与规范化请求内容，保证 `command_id` 幂等重放不串角色。
+- **JSON 只是指定 revision 的导出快照**：`characters/<character_id>.json` 使用 `_snapshot` 信封（`object_type='character'`、`object_id`、`schema_version`、`revision`、`content_sha256`）+ `data`（`CharacterDefinition`）。`json_snapshots` 表跟踪 `(object_type='character', object_id, revision, content_sha256, status)`，状态机为 `pending_export` → `synced` 或 `export_failed`。
+- **写失败与重开对账**：JSON 原子替换失败时 DB 事务早已提交，不回滚事实数据，返回 HTTP 200 `committed=true, snapshot_synced=false` 并附 `SNAPSHOT_EXPORT_FAILED` 警告；`POST .../snapshot-retry` 不递增 `revision` 重新导出；`open_project` 调用 `reconcile_character_snapshots` 从 DB 重建缺失、过期、哈希不符或损坏的角色 JSON（跳过磁盘 revision 高于 DB 的未知异常文件并告警），绝不拿 JSON 覆盖 SQLite。
+- **删除角色**：同事务删除该角色部件对应的 `asset_references`（按 `character_components` 子查询）并逆拓扑删除部件行、清除 `characters` 行与对应 `json_snapshots` 行；提交后将磁盘 `characters/<character_id>.json` 移入 `backups/orphan_quarantine/`（不物理销毁）。
+
+### 8.2 不可变素材版本与引用一致性
+- 通用图片二进制存放在 `assets/images/<asset_id>_v<asset_revision>.<ext>`（按需创建目录，建项目时不预建 `assets/images`，以免与 1A 无 `exist_ok` 的目录断言冲突）。
+- 「替换为新版本」只向 `asset_revisions` 插入新行并更新 `assets.current_revision`，绝不覆盖旧文件；`character_components` 以复合外键 `(asset_id, asset_revision) REFERENCES asset_revisions(asset_id, asset_revision) ON DELETE RESTRICT` 钉住指定版本。
+- `asset_references` 按角色部件保存时的绑定精确写入（`source_type='character_component'`、`source_id=<component_id>`、`ref_role='component_image'`、`target_asset_revision=<绑定版本>`）。素材库移除登记前检查全部引用，非零返回 `409 ASSET_IN_USE` 并附引用清单；无引用移除只删元数据，不物理删磁盘文件。
+
+### 8.3 迁移批事务与备份/恢复/另存为集成
+- `apply_migrations(..., atomic_batch=True)` 在单一外层事务内执行本次启动所需全部迁移文件，提交前做 `foreign_key_check` 与 `integrity_check`；任一文件失败整批回滚，版本停留在原版本。关闭 TD-011。
+- 新建项目默认 DB v3；v1（0001）/v2（0002）旧项目未确认时提示迁移且不写库，确认后先做 `pre_migrate` 在线备份（DELETE journal、单文件、`integrity_check='ok'`）再原子升级至 v3。
+- 备份恢复：换库后执行 `apply_migrations(..., atomic_batch=True)` 升级到 v3 并重绑定项目连接会话、同步 `project.json` 与全部角色 JSON 对账。`OpenProjectResult` 新增 `character_snapshots_repaired`（默认 0），不改动 1B 断言的 `snapshots_repaired` 布尔语义。
+- 另存为：复制 `assets/`（含全部不可变图片历史版本）但不复制 `characters/` 目录，将副本库 `json_snapshots` 置 `pending_export`，打开副本时由 SQLite 全新导出角色 JSON，并生成全新 `project_id` 与 `provenance.origin_project_id`。
+
+### 8.4 前端装配内核与变换复用
+- 复用 1A 坐标/矩阵规则（左上角原点、+X 右、+Y 下、顺时针角度正、Konva `offset` 语义）：局部矩阵 `M = T(x,y) * R(deg) * S(sx,sy) * T(-ax*base_width, -ay*base_height)`，子节点世界矩阵 `M_world = M_parent_world * M_local`；后端 `character_ir.compile_character_ir` 与前端 Konva Group/Image 消费同一组变换参数，渲染 IR 输出顺序与 1A `layered_depth_first_order` 一致。
+- `HistoryScopeManager<T>`（`frontend/src/editor/scopeHistory.ts`）为每个 `character_assembly:<character_id>` 分配独立 `HistoryStack`；`App.tsx` 顶部菜单/快捷键「保存/撤销/重做」仅当角色页为激活页且 `activeCharHandle` 已注册时分发到角色草稿，否则走项目设置原逻辑；生命周期事件统一调用 `clearAllWorkspaceHistories()` 清空全部作用域栈并递增 `charLifecycleEpoch` 重挂载编辑器。
+
+### 8.5 GPU 与硬件加速边界（阶段 2 复核）
+- 阶段 2 的 Pillow 解码校验、SHA-256、SQLite 事务、角色 IR 矩阵编译与 Konva 2D 画布绘制均为 CPU/IO/GPU 合成常规负载；本机 GT 730（2GB）不满足现代 NVENC 编码条件，且 2D 画布未使用自定义 WebGL 计算管线，**阶段 2 未接入也不虚报任何独显加速**。NVENC/QSV/AMF 编码器自检回退留待第 7 阶段导出实测。
+

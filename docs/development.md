@@ -136,3 +136,33 @@ cd ..
 .\backend\.venv\Scripts\python.exe backend\scripts\benchmark_1b.py --output (Join-Path $env:TEMP 'dvds_bench.json')
 ```
 脚本使用自建临时 `DVDS_HOME` 与临时项目库，输出字体冷/热三次扫描耗时、1000 条素材/引用查询延迟与 `EXPLAIN QUERY PLAN`、扫描+流式 SHA-256 并发期间的 `/api/v1/health` 延迟分布及子进程/临时目录清理校验，运行结束后自动清理自建临时目录。
+
+---
+
+## 阶段 2 开发、测试与验收复现
+
+### 环境与固定依赖
+- Python 3.11 虚拟环境：`backend/.venv`。依赖安装优先使用锁文件：`pip install -r backend/requirements-lock.txt`（跨机器重建环境时同样执行该 lock；`requirements.txt` 保留直接依赖，其中新增 `pillow==13.0.0`）。
+- 前端依赖：`cd frontend; npm ci`（`package-lock.json` 已固定 `konva==10.14.0`）。
+
+### 统一五步门禁
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_tests.ps1
+```
+顺序为：Schema 导出与 `contracts/schemas/*.json` 一致性核对（当前共 **132** 份）→ pytest 全量 → `tsc --noEmit` → Node `test:core`（当前 **40** 个测试）→ `vite build`。末尾打印「阶段 1A 与阶段 1B 全部统一回归验收通过」为历史提示文案，实际同时执行了阶段 2 测试（`test_stage2_*.py`）。
+
+### 阶段 2 性能基准脚本
+```powershell
+.\backend\.venv\Scripts\python.exe backend\scripts\benchmark_stage2.py --output docs\stage-reports\2-benchmark-raw.json
+```
+脚本在系统临时目录创建独立 `DVDS_HOME` 与项目库，完成 1000 素材分页/搜索（纯 SQL 与完整服务两层各 300 次采样）、200 部件角色 IR 编译（200 次）与显示尺寸换算吞吐（50,000 次）测量，退出时自动删除临时目录并在 JSON 写入 `cleanup.temp_root_removed`。
+
+### 阶段 2 真实 Chrome CDP E2E（`scripts/stage2_e2e_cdp.mjs`）
+- 零第三方依赖（Node 22 原生 `fetch` + 原生 `WebSocket` + Chrome DevTools Protocol），驱动本机真实 Google Chrome 访问单端口 `8000`（`scripts/start_app.ps1 -Port 8000 -DvdsHome <临时home>` 同时托管 `frontend/dist` 与 API）。
+- 运行前置条件：已构建 `frontend/dist`；确认 8000 与 9333 端口无占用进程；准备全新空临时根 `<tmp>`（内含 `home/` 与 `assets_in/`，测试图 `red.png` 80×60、`blue.png` 120×90、`purple.png` 160×100 及伪 PNG `fake_corrupted.png` 由 Pillow 生成）；确保 `<tmp>\proj` 尚不存在（新建项目要求目录不存在或为空）。
+- 启动 Chrome（路径按本机 Chrome 安装位置调整）：
+  `chrome.exe --remote-debugging-port=9333 --user-data-dir=<tmp>\chrome_profile --no-first-run --no-default-browser-check --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling --window-size=1700,1050 http://127.0.0.1:8000/#home`
+- 设置环境变量后执行：
+  `APP_PORT=8000, CDP_PORT=9333, E2E_TMP=<tmp>, E2E_PROJ_DIR=<tmp>\proj, E2E_SAVEAS_DIR=<tmp>\proj_saveas, E2E_SHOT_DIR=<repo>\docs\stage-reports\screenshots-2, E2E_ASSETS_DIR=<tmp>\assets_in` → `node scripts/stage2_e2e_cdp.mjs`。
+- 脚本结束时关闭自身 CDP WebSocket 并显式 `process.exit`；若 `failed>0` 或未捕获异常 `uncaughtExceptionsCount>0` 返回非零退出码。验收完成后需关闭测试 Chrome 与 8000 服务并删除临时 `<tmp>`。
+
