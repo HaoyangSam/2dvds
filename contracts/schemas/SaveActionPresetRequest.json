@@ -1,0 +1,507 @@
+{
+  "$defs": {
+    "ActionPresetCameraEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "channel": {
+          "const": "camera",
+          "default": "camera",
+          "title": "Channel",
+          "type": "string"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "kind": {
+          "const": "camera",
+          "default": "camera",
+          "title": "Kind",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/CameraMotionParams"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "span": {
+          "discriminator": {
+            "mapping": {
+              "frame": "#/$defs/FrameSpan",
+              "microsecond": "#/$defs/MicrosecondSpan"
+            },
+            "propertyName": "mode"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MicrosecondSpan"
+            },
+            {
+              "$ref": "#/$defs/FrameSpan"
+            }
+          ],
+          "title": "Span"
+        }
+      },
+      "required": [
+        "span",
+        "params"
+      ],
+      "title": "ActionPresetCameraEvent",
+      "type": "object"
+    },
+    "ActionPresetExpressionEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "channel": {
+          "const": "expression",
+          "default": "expression",
+          "title": "Channel",
+          "type": "string"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "kind": {
+          "const": "expression",
+          "default": "expression",
+          "title": "Kind",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/ExpressionEventParams"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "span": {
+          "discriminator": {
+            "mapping": {
+              "frame": "#/$defs/FrameSpan",
+              "microsecond": "#/$defs/MicrosecondSpan"
+            },
+            "propertyName": "mode"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MicrosecondSpan"
+            },
+            {
+              "$ref": "#/$defs/FrameSpan"
+            }
+          ],
+          "title": "Span"
+        }
+      },
+      "required": [
+        "span",
+        "params"
+      ],
+      "title": "ActionPresetExpressionEvent",
+      "type": "object"
+    },
+    "ActionPresetMotionEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "channel": {
+          "enum": [
+            "position",
+            "rotation",
+            "scale",
+            "opacity"
+          ],
+          "title": "Channel",
+          "type": "string"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "kind": {
+          "const": "motion",
+          "default": "motion",
+          "title": "Kind",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/TransformMotionParams"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "span": {
+          "discriminator": {
+            "mapping": {
+              "frame": "#/$defs/FrameSpan",
+              "microsecond": "#/$defs/MicrosecondSpan"
+            },
+            "propertyName": "mode"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MicrosecondSpan"
+            },
+            {
+              "$ref": "#/$defs/FrameSpan"
+            }
+          ],
+          "title": "Span"
+        }
+      },
+      "required": [
+        "channel",
+        "span",
+        "params"
+      ],
+      "title": "ActionPresetMotionEvent",
+      "type": "object"
+    },
+    "CameraMotionParams": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "camera_pan",
+            "camera_zoom",
+            "camera_shake"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        },
+        "target_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target X"
+        },
+        "target_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Y"
+        },
+        "target_zoom": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Zoom"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CameraMotionParams",
+      "type": "object"
+    },
+    "ExpressionEventParams": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "enum": [
+            "normal",
+            "happy",
+            "sad",
+            "angry",
+            "surprised",
+            "hesitant",
+            "afraid",
+            "embarrassed"
+          ],
+          "title": "Expression",
+          "type": "string"
+        },
+        "kind": {
+          "const": "expression",
+          "default": "expression",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "title": "ExpressionEventParams",
+      "type": "object"
+    },
+    "FrameSpan": {
+      "additionalProperties": false,
+      "description": "帧对齐事件：整数帧号存储，不预先转换为有损整数微秒。",
+      "properties": {
+        "duration_frames": {
+          "minimum": 0,
+          "title": "Duration Frames",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "frame",
+          "default": "frame",
+          "title": "Mode",
+          "type": "string"
+        },
+        "start_frame": {
+          "minimum": 0,
+          "title": "Start Frame",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_frame",
+        "duration_frames"
+      ],
+      "title": "FrameSpan",
+      "type": "object"
+    },
+    "MicrosecondSpan": {
+      "additionalProperties": false,
+      "description": "普通任意时间事件：整数微秒存储。",
+      "properties": {
+        "duration_us": {
+          "minimum": 0,
+          "title": "Duration Us",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "microsecond",
+          "default": "microsecond",
+          "title": "Mode",
+          "type": "string"
+        },
+        "start_us": {
+          "minimum": 0,
+          "title": "Start Us",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_us",
+        "duration_us"
+      ],
+      "title": "MicrosecondSpan",
+      "type": "object"
+    },
+    "TransformMotionParams": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "transform",
+          "default": "transform",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target_opacity": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Opacity"
+        },
+        "target_rotation": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Rotation"
+        },
+        "target_scale_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scale X"
+        },
+        "target_scale_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scale Y"
+        },
+        "target_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target X"
+        },
+        "target_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Y"
+        }
+      },
+      "title": "TransformMotionParams",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "base_revision": {
+      "minimum": 1,
+      "title": "Base Revision",
+      "type": "integer"
+    },
+    "command_id": {
+      "pattern": "^[A-Za-z0-9_-]{8,128}$",
+      "title": "Command Id",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Description",
+      "type": "string"
+    },
+    "duration_us": {
+      "exclusiveMinimum": 0,
+      "title": "Duration Us",
+      "type": "integer"
+    },
+    "events": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "camera": "#/$defs/ActionPresetCameraEvent",
+            "expression": "#/$defs/ActionPresetExpressionEvent",
+            "motion": "#/$defs/ActionPresetMotionEvent"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/ActionPresetMotionEvent"
+          },
+          {
+            "$ref": "#/$defs/ActionPresetExpressionEvent"
+          },
+          {
+            "$ref": "#/$defs/ActionPresetCameraEvent"
+          }
+        ]
+      },
+      "maxItems": 500,
+      "title": "Events",
+      "type": "array"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "base_revision",
+    "command_id",
+    "name",
+    "duration_us"
+  ],
+  "title": "SaveActionPresetRequest",
+  "type": "object"
+}

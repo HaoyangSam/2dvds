@@ -1,0 +1,1053 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "name": "motion_linear_midpoint_and_hold",
+      "fps_num": 30,
+      "fps_den": 1,
+      "time_us": 500000,
+      "nodes": [
+        {
+          "node_id": "sno_11111111111111111111111111111111",
+          "node_kind": "prop_image",
+          "name": "sno_11111111111111111111111111111111",
+          "parent_node_id": null,
+          "asset_id": "ast_11111111111111111111111111111111",
+          "asset_revision": 1,
+          "character_id": null,
+          "base_expression": "normal",
+          "geometry": {
+            "base_width": 100.0,
+            "base_height": 50.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0
+        }
+      ],
+      "camera": {
+        "x": 0.0,
+        "y": 0.0,
+        "zoom": 1.0,
+        "rotation_deg": 0.0
+      },
+      "events": [
+        {
+          "id": "evt_11111111111111111111111111111111",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 1000000
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 100.0
+          }
+        }
+      ],
+      "expected": {
+        "time_us": 500000,
+        "t_numerator": 500000,
+        "t_denominator": 1,
+        "motions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "x": 50.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "opacity": 1.0
+          }
+        ],
+        "expressions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "expression": "normal"
+          }
+        ],
+        "camera": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0,
+          "rotation_deg": 0.0
+        }
+      }
+    },
+    {
+      "name": "motion_ease_in_out_midpoint_and_hold",
+      "fps_num": 30,
+      "fps_den": 1,
+      "time_us": 500000,
+      "nodes": [
+        {
+          "node_id": "sno_11111111111111111111111111111111",
+          "node_kind": "prop_image",
+          "name": "sno_11111111111111111111111111111111",
+          "parent_node_id": null,
+          "asset_id": "ast_11111111111111111111111111111111",
+          "asset_revision": 1,
+          "character_id": null,
+          "base_expression": "normal",
+          "geometry": {
+            "base_width": 100.0,
+            "base_height": 50.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0
+        }
+      ],
+      "camera": {
+        "x": 0.0,
+        "y": 0.0,
+        "zoom": 1.0,
+        "rotation_deg": 0.0
+      },
+      "events": [
+        {
+          "id": "evt_11111111111111111111111111111111",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 1000000
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "ease_in_out",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 100.0
+          }
+        }
+      ],
+      "expected": {
+        "time_us": 500000,
+        "t_numerator": 500000,
+        "t_denominator": 1,
+        "motions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "x": 50.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "opacity": 1.0
+          }
+        ],
+        "expressions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "expression": "normal"
+          }
+        ],
+        "camera": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0,
+          "rotation_deg": 0.0
+        }
+      }
+    },
+    {
+      "name": "motion_ease_out_midpoint_and_hold",
+      "fps_num": 30,
+      "fps_den": 1,
+      "time_us": 500000,
+      "nodes": [
+        {
+          "node_id": "sno_11111111111111111111111111111111",
+          "node_kind": "prop_image",
+          "name": "sno_11111111111111111111111111111111",
+          "parent_node_id": null,
+          "asset_id": "ast_11111111111111111111111111111111",
+          "asset_revision": 1,
+          "character_id": null,
+          "base_expression": "normal",
+          "geometry": {
+            "base_width": 100.0,
+            "base_height": 50.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0
+        }
+      ],
+      "camera": {
+        "x": 0.0,
+        "y": 0.0,
+        "zoom": 1.0,
+        "rotation_deg": 0.0
+      },
+      "events": [
+        {
+          "id": "evt_11111111111111111111111111111111",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 1000000
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "ease_out",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 100.0
+          }
+        }
+      ],
+      "expected": {
+        "time_us": 500000,
+        "t_numerator": 500000,
+        "t_denominator": 1,
+        "motions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "x": 75.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "opacity": 1.0
+          }
+        ],
+        "expressions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "expression": "normal"
+          }
+        ],
+        "camera": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0,
+          "rotation_deg": 0.0
+        }
+      }
+    },
+    {
+      "name": "motion_partial_field_and_prev_end_inheritance",
+      "fps_num": 30,
+      "fps_den": 1,
+      "time_us": 1500000,
+      "nodes": [
+        {
+          "node_id": "sno_11111111111111111111111111111111",
+          "node_kind": "prop_image",
+          "name": "sno_11111111111111111111111111111111",
+          "parent_node_id": null,
+          "asset_id": "ast_11111111111111111111111111111111",
+          "asset_revision": 1,
+          "character_id": null,
+          "base_expression": "normal",
+          "geometry": {
+            "base_width": 100.0,
+            "base_height": 50.0
+          },
+          "transform": {
+            "x": 10.0,
+            "y": 20.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0
+        }
+      ],
+      "camera": {
+        "x": 0.0,
+        "y": 0.0,
+        "zoom": 1.0,
+        "rotation_deg": 0.0
+      },
+      "events": [
+        {
+          "id": "evt_22222222222222222222222222222222",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 1000000
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 110.0
+          }
+        },
+        {
+          "id": "evt_33333333333333333333333333333333",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 1000000,
+            "duration_us": 1000000
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 210.0,
+            "target_y": 80.0
+          }
+        }
+      ],
+      "expected": {
+        "time_us": 1500000,
+        "t_numerator": 1500000,
+        "t_denominator": 1,
+        "motions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "x": 160.0,
+            "y": 50.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "opacity": 1.0
+          }
+        ],
+        "expressions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "expression": "normal"
+          }
+        ],
+        "camera": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0,
+          "rotation_deg": 0.0
+        }
+      }
+    },
+    {
+      "name": "ntsc_30000_1001_exact_boundary_microsecond_gap",
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "time_us": 0,
+      "frame_index": 1,
+      "nodes": [
+        {
+          "node_id": "sno_11111111111111111111111111111111",
+          "node_kind": "prop_image",
+          "name": "sno_11111111111111111111111111111111",
+          "parent_node_id": null,
+          "asset_id": "ast_11111111111111111111111111111111",
+          "asset_revision": 1,
+          "character_id": null,
+          "base_expression": "normal",
+          "geometry": {
+            "base_width": 100.0,
+            "base_height": 50.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0
+        }
+      ],
+      "camera": {
+        "x": 0.0,
+        "y": 0.0,
+        "zoom": 1.0,
+        "rotation_deg": 0.0
+      },
+      "events": [
+        {
+          "id": "evt_44444444444444444444444444444444",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "frame",
+            "start_frame": 0,
+            "duration_frames": 1
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 50.0
+          }
+        },
+        {
+          "id": "evt_55555555555555555555555555555555",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 33367,
+            "duration_us": 100000
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 200.0
+          }
+        }
+      ],
+      "expected": {
+        "time_us": 33367,
+        "t_numerator": 100100,
+        "t_denominator": 3,
+        "motions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "x": 50.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "opacity": 1.0
+          }
+        ],
+        "expressions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "expression": "normal"
+          }
+        ],
+        "camera": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0,
+          "rotation_deg": 0.0
+        }
+      }
+    },
+    {
+      "name": "motion_overlap_priority_and_later_start_wins",
+      "fps_num": 30,
+      "fps_den": 1,
+      "time_us": 600000,
+      "nodes": [
+        {
+          "node_id": "sno_11111111111111111111111111111111",
+          "node_kind": "prop_image",
+          "name": "sno_11111111111111111111111111111111",
+          "parent_node_id": null,
+          "asset_id": "ast_11111111111111111111111111111111",
+          "asset_revision": 1,
+          "character_id": null,
+          "base_expression": "normal",
+          "geometry": {
+            "base_width": 100.0,
+            "base_height": 50.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0
+        }
+      ],
+      "camera": {
+        "x": 0.0,
+        "y": 0.0,
+        "zoom": 1.0,
+        "rotation_deg": 0.0
+      },
+      "events": [
+        {
+          "id": "evt_66666666666666666666666666666666",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 1000000
+          },
+          "priority": 1,
+          "allow_overlap": true,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 100.0
+          }
+        },
+        {
+          "id": "evt_77777777777777777777777777777777",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 100000,
+            "duration_us": 1000000
+          },
+          "priority": 2,
+          "allow_overlap": true,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 500.0
+          }
+        },
+        {
+          "id": "evt_88888888888888888888888888888888",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 200000,
+            "duration_us": 1000000
+          },
+          "priority": 2,
+          "allow_overlap": true,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 900.0
+          }
+        }
+      ],
+      "expected": {
+        "time_us": 600000,
+        "t_numerator": 600000,
+        "t_denominator": 1,
+        "motions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "x": 360.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "opacity": 1.0
+          }
+        ],
+        "expressions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "expression": "normal"
+          }
+        ],
+        "camera": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0,
+          "rotation_deg": 0.0
+        }
+      }
+    },
+    {
+      "name": "expression_window_fallback_and_priority",
+      "fps_num": 30,
+      "fps_den": 1,
+      "time_us": 700000,
+      "nodes": [
+        {
+          "node_id": "sno_22222222222222222222222222222222",
+          "node_kind": "character_instance",
+          "name": "sno_22222222222222222222222222222222",
+          "parent_node_id": null,
+          "asset_id": null,
+          "asset_revision": null,
+          "character_id": "chr_11111111111111111111111111111111",
+          "base_expression": "sad",
+          "geometry": {
+            "base_width": 100.0,
+            "base_height": 50.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0
+        }
+      ],
+      "camera": {
+        "x": 0.0,
+        "y": 0.0,
+        "zoom": 1.0,
+        "rotation_deg": 0.0
+      },
+      "events": [
+        {
+          "id": "evt_99999999999999999999999999999999",
+          "target_instance_id": "sno_22222222222222222222222222222222",
+          "track_id": "track_1",
+          "channel": "expression",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 1000000
+          },
+          "priority": 1,
+          "allow_overlap": true,
+          "easing": "linear",
+          "event_kind": "expression",
+          "params": {
+            "kind": "expression",
+            "expression": "happy"
+          }
+        },
+        {
+          "id": "evt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "target_instance_id": "sno_22222222222222222222222222222222",
+          "track_id": "track_1",
+          "channel": "expression",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 500000,
+            "duration_us": 500000
+          },
+          "priority": 5,
+          "allow_overlap": true,
+          "easing": "linear",
+          "event_kind": "expression",
+          "params": {
+            "kind": "expression",
+            "expression": "angry"
+          }
+        }
+      ],
+      "expected": {
+        "time_us": 700000,
+        "t_numerator": 700000,
+        "t_denominator": 1,
+        "motions": [
+          {
+            "node_id": "sno_22222222222222222222222222222222",
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "opacity": 1.0
+          }
+        ],
+        "expressions": [
+          {
+            "node_id": "sno_22222222222222222222222222222222",
+            "expression": "angry"
+          }
+        ],
+        "camera": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0,
+          "rotation_deg": 0.0
+        }
+      }
+    },
+    {
+      "name": "camera_pan_and_zoom_interpolation",
+      "fps_num": 30,
+      "fps_den": 1,
+      "time_us": 1000000,
+      "nodes": [
+        {
+          "node_id": "sno_11111111111111111111111111111111",
+          "node_kind": "prop_image",
+          "name": "sno_11111111111111111111111111111111",
+          "parent_node_id": null,
+          "asset_id": "ast_11111111111111111111111111111111",
+          "asset_revision": 1,
+          "character_id": null,
+          "base_expression": "normal",
+          "geometry": {
+            "base_width": 100.0,
+            "base_height": 50.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0
+        }
+      ],
+      "camera": {
+        "x": 100.0,
+        "y": 50.0,
+        "zoom": 1.0,
+        "rotation_deg": 10.0
+      },
+      "events": [
+        {
+          "id": "evt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "target_instance_id": "scene_camera",
+          "track_id": "track_1",
+          "channel": "camera",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 2000000
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "ease_in_out",
+          "event_kind": "camera",
+          "params": {
+            "kind": "camera_pan",
+            "target_x": 300.0,
+            "target_y": 0.0
+          }
+        },
+        {
+          "id": "evt_cccccccccccccccccccccccccccccccc",
+          "target_instance_id": "scene_camera",
+          "track_id": "track_1",
+          "channel": "camera",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 2000000
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "camera",
+          "params": {
+            "kind": "camera_zoom",
+            "target_zoom": 2.0
+          }
+        }
+      ],
+      "expected": {
+        "time_us": 1000000,
+        "t_numerator": 1000000,
+        "t_denominator": 1,
+        "motions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "opacity": 1.0
+          }
+        ],
+        "expressions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "expression": "normal"
+          }
+        ],
+        "camera": {
+          "x": 200.0,
+          "y": 25.0,
+          "zoom": 1.5,
+          "rotation_deg": 10.0
+        }
+      }
+    },
+    {
+      "name": "camera_shake_deterministic_seed_offset",
+      "fps_num": 30,
+      "fps_den": 1,
+      "time_us": 250000,
+      "seed": 7,
+      "nodes": [
+        {
+          "node_id": "sno_11111111111111111111111111111111",
+          "node_kind": "prop_image",
+          "name": "sno_11111111111111111111111111111111",
+          "parent_node_id": null,
+          "asset_id": "ast_11111111111111111111111111111111",
+          "asset_revision": 1,
+          "character_id": null,
+          "base_expression": "normal",
+          "geometry": {
+            "base_width": 100.0,
+            "base_height": 50.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0
+        }
+      ],
+      "camera": {
+        "x": 0.0,
+        "y": 0.0,
+        "zoom": 1.0,
+        "rotation_deg": 0.0
+      },
+      "events": [
+        {
+          "id": "evt_dddddddddddddddddddddddddddddddd",
+          "target_instance_id": "scene_camera",
+          "track_id": "track_1",
+          "channel": "camera",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 1000000
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "camera",
+          "params": {
+            "kind": "camera_shake",
+            "seed": 12345
+          }
+        }
+      ],
+      "expected": {
+        "time_us": 250000,
+        "t_numerator": 250000,
+        "t_denominator": 1,
+        "motions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "opacity": 1.0
+          }
+        ],
+        "expressions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "expression": "normal"
+          }
+        ],
+        "camera": {
+          "x": 0.46305047487840056,
+          "y": 2.104938865173608,
+          "zoom": 1.0,
+          "rotation_deg": 0.0
+        }
+      }
+    },
+    {
+      "name": "motion_opacity_target_field_interpolation",
+      "fps_num": 30,
+      "fps_den": 1,
+      "time_us": 250000,
+      "nodes": [
+        {
+          "node_id": "sno_11111111111111111111111111111111",
+          "node_kind": "prop_image",
+          "name": "sno_11111111111111111111111111111111",
+          "parent_node_id": null,
+          "asset_id": "ast_11111111111111111111111111111111",
+          "asset_revision": 1,
+          "character_id": null,
+          "base_expression": "normal",
+          "geometry": {
+            "base_width": 100.0,
+            "base_height": 50.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0
+        }
+      ],
+      "camera": {
+        "x": 0.0,
+        "y": 0.0,
+        "zoom": 1.0,
+        "rotation_deg": 0.0
+      },
+      "events": [
+        {
+          "id": "evt_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "target_instance_id": "sno_11111111111111111111111111111111",
+          "track_id": "track_1",
+          "channel": "opacity",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 1000000
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "ease_out",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_opacity": 0.2
+          }
+        }
+      ],
+      "expected": {
+        "time_us": 250000,
+        "t_numerator": 250000,
+        "t_denominator": 1,
+        "motions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "opacity": 0.6499999999999999
+          }
+        ],
+        "expressions": [
+          {
+            "node_id": "sno_11111111111111111111111111111111",
+            "expression": "normal"
+          }
+        ],
+        "camera": {
+          "x": 0.0,
+          "y": 0.0,
+          "zoom": 1.0,
+          "rotation_deg": 0.0
+        }
+      }
+    }
+  ]
+}

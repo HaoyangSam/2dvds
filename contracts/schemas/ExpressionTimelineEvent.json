@@ -136,6 +136,16 @@
       "title": "Channel",
       "type": "string"
     },
+    "easing": {
+      "default": "linear",
+      "enum": [
+        "linear",
+        "ease_in_out",
+        "ease_out"
+      ],
+      "title": "Easing",
+      "type": "string"
+    },
     "event_kind": {
       "const": "expression",
       "default": "expression",

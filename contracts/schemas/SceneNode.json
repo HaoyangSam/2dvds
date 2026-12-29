@@ -1,0 +1,216 @@
+{
+  "$defs": {
+    "GeometrySize": {
+      "additionalProperties": false,
+      "description": "基础几何尺寸（属于对象自身数据，不因显示尺寸修改而改变）。",
+      "properties": {
+        "base_height": {
+          "exclusiveMinimum": 0,
+          "title": "Base Height",
+          "type": "number"
+        },
+        "base_width": {
+          "exclusiveMinimum": 0,
+          "title": "Base Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "base_width",
+        "base_height"
+      ],
+      "title": "GeometrySize",
+      "type": "object"
+    },
+    "LayerState": {
+      "additionalProperties": false,
+      "properties": {
+        "layer_order": {
+          "default": 0,
+          "title": "Layer Order",
+          "type": "integer"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "visible": {
+          "default": true,
+          "title": "Visible",
+          "type": "boolean"
+        }
+      },
+      "title": "LayerState",
+      "type": "object"
+    },
+    "Transform2D": {
+      "additionalProperties": false,
+      "description": "与 Konva offset 语义对齐的二维变换参数。",
+      "properties": {
+        "anchor_x": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Anchor X",
+          "type": "number"
+        },
+        "anchor_y": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Anchor Y",
+          "type": "number"
+        },
+        "lock_aspect_ratio": {
+          "default": false,
+          "title": "Lock Aspect Ratio",
+          "type": "boolean"
+        },
+        "rotation": {
+          "default": 0.0,
+          "title": "Rotation",
+          "type": "number"
+        },
+        "scale_x": {
+          "default": 1.0,
+          "title": "Scale X",
+          "type": "number"
+        },
+        "scale_y": {
+          "default": 1.0,
+          "title": "Scale Y",
+          "type": "number"
+        },
+        "x": {
+          "default": 0.0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0.0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "title": "Transform2D",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "场景节点：图片层（背景/道具）或角色实例引用；变换为相对父节点局部变换。",
+  "properties": {
+    "asset_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Asset Id"
+    },
+    "asset_revision": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Asset Revision"
+    },
+    "base_expression": {
+      "default": "normal",
+      "enum": [
+        "normal",
+        "happy",
+        "sad",
+        "angry",
+        "surprised",
+        "hesitant",
+        "afraid",
+        "embarrassed"
+      ],
+      "title": "Base Expression",
+      "type": "string"
+    },
+    "character_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Character Id"
+    },
+    "geometry": {
+      "$ref": "#/$defs/GeometrySize"
+    },
+    "layer": {
+      "$ref": "#/$defs/LayerState"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "node_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Node Id",
+      "type": "string"
+    },
+    "node_kind": {
+      "enum": [
+        "background_image",
+        "prop_image",
+        "character_instance"
+      ],
+      "title": "Node Kind",
+      "type": "string"
+    },
+    "opacity": {
+      "default": 1.0,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Opacity",
+      "type": "number"
+    },
+    "parent_node_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parent Node Id"
+    },
+    "transform": {
+      "$ref": "#/$defs/Transform2D"
+    }
+  },
+  "required": [
+    "node_id",
+    "node_kind",
+    "name",
+    "geometry"
+  ],
+  "title": "SceneNode",
+  "type": "object"
+}

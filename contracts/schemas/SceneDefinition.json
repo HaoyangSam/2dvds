@@ -1,0 +1,367 @@
+{
+  "$defs": {
+    "CameraState": {
+      "additionalProperties": false,
+      "description": "场景相机状态（世界坐标系下的观察点与缩放/旋转）。",
+      "properties": {
+        "rotation_deg": {
+          "default": 0.0,
+          "title": "Rotation Deg",
+          "type": "number"
+        },
+        "x": {
+          "default": 0.0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0.0,
+          "title": "Y",
+          "type": "number"
+        },
+        "zoom": {
+          "default": 1.0,
+          "exclusiveMinimum": 0.0,
+          "title": "Zoom",
+          "type": "number"
+        }
+      },
+      "title": "CameraState",
+      "type": "object"
+    },
+    "ColorValue": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "A",
+          "type": "number"
+        },
+        "b": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "B",
+          "type": "number"
+        },
+        "g": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "G",
+          "type": "number"
+        },
+        "r": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "R",
+          "type": "number"
+        }
+      },
+      "required": [
+        "r",
+        "g",
+        "b"
+      ],
+      "title": "ColorValue",
+      "type": "object"
+    },
+    "GeometrySize": {
+      "additionalProperties": false,
+      "description": "基础几何尺寸（属于对象自身数据，不因显示尺寸修改而改变）。",
+      "properties": {
+        "base_height": {
+          "exclusiveMinimum": 0,
+          "title": "Base Height",
+          "type": "number"
+        },
+        "base_width": {
+          "exclusiveMinimum": 0,
+          "title": "Base Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "base_width",
+        "base_height"
+      ],
+      "title": "GeometrySize",
+      "type": "object"
+    },
+    "LayerState": {
+      "additionalProperties": false,
+      "properties": {
+        "layer_order": {
+          "default": 0,
+          "title": "Layer Order",
+          "type": "integer"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "visible": {
+          "default": true,
+          "title": "Visible",
+          "type": "boolean"
+        }
+      },
+      "title": "LayerState",
+      "type": "object"
+    },
+    "SceneNode": {
+      "additionalProperties": false,
+      "description": "场景节点：图片层（背景/道具）或角色实例引用；变换为相对父节点局部变换。",
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "asset_revision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Revision"
+        },
+        "base_expression": {
+          "default": "normal",
+          "enum": [
+            "normal",
+            "happy",
+            "sad",
+            "angry",
+            "surprised",
+            "hesitant",
+            "afraid",
+            "embarrassed"
+          ],
+          "title": "Base Expression",
+          "type": "string"
+        },
+        "character_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Character Id"
+        },
+        "geometry": {
+          "$ref": "#/$defs/GeometrySize"
+        },
+        "layer": {
+          "$ref": "#/$defs/LayerState"
+        },
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "node_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "node_kind": {
+          "enum": [
+            "background_image",
+            "prop_image",
+            "character_instance"
+          ],
+          "title": "Node Kind",
+          "type": "string"
+        },
+        "opacity": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Opacity",
+          "type": "number"
+        },
+        "parent_node_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Node Id"
+        },
+        "transform": {
+          "$ref": "#/$defs/Transform2D"
+        }
+      },
+      "required": [
+        "node_id",
+        "node_kind",
+        "name",
+        "geometry"
+      ],
+      "title": "SceneNode",
+      "type": "object"
+    },
+    "Transform2D": {
+      "additionalProperties": false,
+      "description": "与 Konva offset 语义对齐的二维变换参数。",
+      "properties": {
+        "anchor_x": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Anchor X",
+          "type": "number"
+        },
+        "anchor_y": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Anchor Y",
+          "type": "number"
+        },
+        "lock_aspect_ratio": {
+          "default": false,
+          "title": "Lock Aspect Ratio",
+          "type": "boolean"
+        },
+        "rotation": {
+          "default": 0.0,
+          "title": "Rotation",
+          "type": "number"
+        },
+        "scale_x": {
+          "default": 1.0,
+          "title": "Scale X",
+          "type": "number"
+        },
+        "scale_y": {
+          "default": 1.0,
+          "title": "Scale Y",
+          "type": "number"
+        },
+        "x": {
+          "default": 0.0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0.0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "title": "Transform2D",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "场景聚合根；id 即 scene_id，不同场景 revision 与角色/时间轴相互独立。",
+  "properties": {
+    "background_color": {
+      "$ref": "#/$defs/ColorValue"
+    },
+    "camera": {
+      "$ref": "#/$defs/CameraState"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Description",
+      "type": "string"
+    },
+    "height": {
+      "exclusiveMinimum": 0,
+      "title": "Height",
+      "type": "integer"
+    },
+    "id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/SceneNode"
+      },
+      "maxItems": 1000,
+      "title": "Nodes",
+      "type": "array"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "schema_version": {
+      "minimum": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "type": {
+      "const": "scene",
+      "default": "scene",
+      "title": "Type",
+      "type": "string"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    },
+    "width": {
+      "exclusiveMinimum": 0,
+      "title": "Width",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "schema_version",
+    "revision",
+    "created_at",
+    "updated_at",
+    "width",
+    "height"
+  ],
+  "title": "SceneDefinition",
+  "type": "object"
+}

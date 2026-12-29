@@ -83,8 +83,10 @@ class ResourceRef(BaseSchema):
 
 
 class AssetReference(BaseSchema):
-    source_type: Literal["project_font", "character_component", "expression_part", "scene_background", "timeline_audio"]
+    source_type: Literal[
+        "project_font", "character_component", "expression_part", "scene_background", "scene_prop", "timeline_audio"
+    ]
     source_id: str = Field(min_length=1)
     target_asset_id: str = Field(pattern=ID_PATTERN)
     target_asset_revision: int = Field(ge=1)
-    ref_role: Literal["font_file", "component_image", "background_image", "audio_clip", "effect_file"]
+    ref_role: Literal["font_file", "component_image", "prop_image", "background_image", "audio_clip", "effect_file"]

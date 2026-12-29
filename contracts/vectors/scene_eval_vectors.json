@@ -1,0 +1,1263 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "name": "static_scene_camera_hierarchy_pinned_asset",
+      "scene": {
+        "id": "scn_11111111111111111111111111111111",
+        "name": "向量场景",
+        "schema_version": 1,
+        "revision": 3,
+        "created_at": "2026-12-29T08:12:10.832055Z",
+        "updated_at": "2026-12-29T08:12:10.832055Z",
+        "type": "scene",
+        "description": "",
+        "width": 1280,
+        "height": 720,
+        "background_color": {
+          "r": 0.2,
+          "g": 0.3,
+          "b": 0.4,
+          "a": 1.0
+        },
+        "camera": {
+          "x": 50.0,
+          "y": -20.0,
+          "zoom": 1.5,
+          "rotation_deg": 0.0
+        },
+        "nodes": [
+          {
+            "node_id": "sno_dddddddddddddddddddddddddddddddd",
+            "node_kind": "background_image",
+            "name": "背景",
+            "parent_node_id": null,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1,
+            "character_id": null,
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 1280.0,
+              "base_height": 720.0
+            },
+            "transform": {
+              "x": 640.0,
+              "y": 360.0,
+              "scale_x": 1.0,
+              "scale_y": 1.0,
+              "rotation": 0.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 0,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 1.0
+          },
+          {
+            "node_id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "node_kind": "prop_image",
+            "name": "父道具",
+            "parent_node_id": null,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1,
+            "character_id": null,
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 100.0,
+              "base_height": 50.0
+            },
+            "transform": {
+              "x": 200.0,
+              "y": 100.0,
+              "scale_x": 1.0,
+              "scale_y": 1.0,
+              "rotation": 30.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 1,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 0.9
+          },
+          {
+            "node_id": "sno_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "node_kind": "prop_image",
+            "name": "子道具",
+            "parent_node_id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 2,
+            "character_id": null,
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 40.0,
+              "base_height": 40.0
+            },
+            "transform": {
+              "x": 60.0,
+              "y": 0.0,
+              "scale_x": -1.0,
+              "scale_y": 1.0,
+              "rotation": 0.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 0,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 0.5
+          },
+          {
+            "node_id": "sno_cccccccccccccccccccccccccccccccc",
+            "node_kind": "character_instance",
+            "name": "角色实例",
+            "parent_node_id": null,
+            "asset_id": null,
+            "asset_revision": null,
+            "character_id": "chr_11111111111111111111111111111111",
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 80.0,
+              "base_height": 100.0
+            },
+            "transform": {
+              "x": 500.0,
+              "y": 300.0,
+              "scale_x": 2.0,
+              "scale_y": 1.5,
+              "rotation": 0.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 2,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 1.0
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "chr_11111111111111111111111111111111",
+          "name": "测试角色",
+          "schema_version": 1,
+          "revision": 1,
+          "created_at": "2026-12-29T08:12:10.832055Z",
+          "updated_at": "2026-12-29T08:12:10.832055Z",
+          "type": "character",
+          "family_id": "fam_11111111111111111111111111111111",
+          "lod_label": "default",
+          "description": "",
+          "view_key": "front",
+          "components": [
+            {
+              "component_id": "cmp_11111111111111111111111111111111",
+              "part_type": "body",
+              "name": "身体",
+              "parent_component_id": null,
+              "asset_id": "ast_22222222222222222222222222222222",
+              "asset_revision": 1,
+              "geometry": {
+                "base_width": 80.0,
+                "base_height": 100.0
+              },
+              "transform": {
+                "x": -40.0,
+                "y": 0.0,
+                "scale_x": 1.0,
+                "scale_y": 1.0,
+                "rotation": 0.0,
+                "anchor_x": 0.5,
+                "anchor_y": 0.5,
+                "lock_aspect_ratio": false
+              },
+              "layer": {
+                "layer_order": 0,
+                "visible": true,
+                "locked": false
+              },
+              "opacity": 1.0
+            },
+            {
+              "component_id": "cmp_22222222222222222222222222222222",
+              "part_type": "face",
+              "name": "表情部件",
+              "parent_component_id": "cmp_11111111111111111111111111111111",
+              "asset_id": "ast_22222222222222222222222222222222",
+              "asset_revision": 1,
+              "geometry": {
+                "base_width": 40.0,
+                "base_height": 40.0
+              },
+              "transform": {
+                "x": 20.0,
+                "y": -10.0,
+                "scale_x": 1.0,
+                "scale_y": 1.0,
+                "rotation": 0.0,
+                "anchor_x": 0.5,
+                "anchor_y": 0.5,
+                "lock_aspect_ratio": false
+              },
+              "layer": {
+                "layer_order": 1,
+                "visible": true,
+                "locked": false
+              },
+              "opacity": 0.8
+            }
+          ]
+        }
+      ],
+      "expression_maps": [
+        {
+          "character_id": "chr_11111111111111111111111111111111",
+          "mappings": [
+            {
+              "expression": "happy",
+              "overrides": [
+                {
+                  "component_id": "cmp_22222222222222222222222222222222",
+                  "asset_id": "ast_22222222222222222222222222222222",
+                  "asset_revision": 2,
+                  "override_x": null,
+                  "override_y": null,
+                  "override_scale_x": null,
+                  "override_scale_y": null,
+                  "override_rotation": 30.0,
+                  "override_opacity": 0.5,
+                  "override_visible": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "timeline_events": [],
+      "media": {
+        "width": 1280,
+        "height": 720,
+        "fps_num": 30,
+        "fps_den": 1,
+        "par_num": 1,
+        "par_den": 1,
+        "color": {
+          "working_color_space": "srgb",
+          "output_primaries": "bt709",
+          "output_transfer": "iec61966-2-1",
+          "output_matrix": "bt709",
+          "pixel_format": "yuv420p"
+        },
+        "container": "mp4",
+        "video_codec": "h264",
+        "audio_sample_rate": 48000,
+        "audio_channels": 2,
+        "audio_codec": "aac"
+      },
+      "time_us": 0,
+      "frame_index": null,
+      "seed": 0,
+      "expected": {
+        "time_us": 0,
+        "nodes": [
+          {
+            "id": "scn_11111111111111111111111111111111:bg_color",
+            "kind": "background",
+            "world_matrix": [
+              1.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            "opacity": 1.0,
+            "layer_path": [],
+            "visible": true,
+            "asset_id": null,
+            "asset_revision": null
+          },
+          {
+            "id": "sno_dddddddddddddddddddddddddddddddd",
+            "kind": "background",
+            "world_matrix": [
+              1.5,
+              0.0,
+              0.0,
+              1.5,
+              565.0,
+              390.0
+            ],
+            "opacity": 1.0,
+            "layer_path": [
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          },
+          {
+            "id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "kind": "image",
+            "world_matrix": [
+              1.299038105676658,
+              0.7499999999999999,
+              -0.7499999999999999,
+              1.299038105676658,
+              818.798094716167,
+              470.0240473580835
+            ],
+            "opacity": 0.9,
+            "layer_path": [
+              1
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          },
+          {
+            "id": "sno_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "kind": "image",
+            "world_matrix": [
+              -1.299038105676658,
+              -0.7499999999999999,
+              -0.7499999999999999,
+              1.299038105676658,
+              937.7211431702997,
+              504.04328524455036
+            ],
+            "opacity": 0.45,
+            "layer_path": [
+              1,
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 2
+          },
+          {
+            "id": "sno_cccccccccccccccccccccccccccccccc:cmp_11111111111111111111111111111111",
+            "kind": "character_part",
+            "world_matrix": [
+              3.0,
+              0.0,
+              0.0,
+              2.25,
+              985.0,
+              626.25
+            ],
+            "opacity": 1.0,
+            "layer_path": [
+              2,
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          },
+          {
+            "id": "sno_cccccccccccccccccccccccccccccccc:cmp_22222222222222222222222222222222",
+            "kind": "character_part",
+            "world_matrix": [
+              3.0,
+              0.0,
+              0.0,
+              2.25,
+              985.0,
+              558.75
+            ],
+            "opacity": 0.8,
+            "layer_path": [
+              2,
+              0,
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "timeline_motion_and_expression_override_ir",
+      "scene": {
+        "id": "scn_11111111111111111111111111111111",
+        "name": "向量场景",
+        "schema_version": 1,
+        "revision": 3,
+        "created_at": "2026-12-29T08:12:10.832055Z",
+        "updated_at": "2026-12-29T08:12:10.832055Z",
+        "type": "scene",
+        "description": "",
+        "width": 1280,
+        "height": 720,
+        "background_color": {
+          "r": 0.2,
+          "g": 0.3,
+          "b": 0.4,
+          "a": 1.0
+        },
+        "camera": {
+          "x": 50.0,
+          "y": -20.0,
+          "zoom": 1.5,
+          "rotation_deg": 0.0
+        },
+        "nodes": [
+          {
+            "node_id": "sno_dddddddddddddddddddddddddddddddd",
+            "node_kind": "background_image",
+            "name": "背景",
+            "parent_node_id": null,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1,
+            "character_id": null,
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 1280.0,
+              "base_height": 720.0
+            },
+            "transform": {
+              "x": 640.0,
+              "y": 360.0,
+              "scale_x": 1.0,
+              "scale_y": 1.0,
+              "rotation": 0.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 0,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 1.0
+          },
+          {
+            "node_id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "node_kind": "prop_image",
+            "name": "父道具",
+            "parent_node_id": null,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1,
+            "character_id": null,
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 100.0,
+              "base_height": 50.0
+            },
+            "transform": {
+              "x": 200.0,
+              "y": 100.0,
+              "scale_x": 1.0,
+              "scale_y": 1.0,
+              "rotation": 30.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 1,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 0.9
+          },
+          {
+            "node_id": "sno_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "node_kind": "prop_image",
+            "name": "子道具",
+            "parent_node_id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 2,
+            "character_id": null,
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 40.0,
+              "base_height": 40.0
+            },
+            "transform": {
+              "x": 60.0,
+              "y": 0.0,
+              "scale_x": -1.0,
+              "scale_y": 1.0,
+              "rotation": 0.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 0,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 0.5
+          },
+          {
+            "node_id": "sno_cccccccccccccccccccccccccccccccc",
+            "node_kind": "character_instance",
+            "name": "角色实例",
+            "parent_node_id": null,
+            "asset_id": null,
+            "asset_revision": null,
+            "character_id": "chr_11111111111111111111111111111111",
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 80.0,
+              "base_height": 100.0
+            },
+            "transform": {
+              "x": 500.0,
+              "y": 300.0,
+              "scale_x": 2.0,
+              "scale_y": 1.5,
+              "rotation": 0.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 2,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 1.0
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "chr_11111111111111111111111111111111",
+          "name": "测试角色",
+          "schema_version": 1,
+          "revision": 1,
+          "created_at": "2026-12-29T08:12:10.832055Z",
+          "updated_at": "2026-12-29T08:12:10.832055Z",
+          "type": "character",
+          "family_id": "fam_11111111111111111111111111111111",
+          "lod_label": "default",
+          "description": "",
+          "view_key": "front",
+          "components": [
+            {
+              "component_id": "cmp_11111111111111111111111111111111",
+              "part_type": "body",
+              "name": "身体",
+              "parent_component_id": null,
+              "asset_id": "ast_22222222222222222222222222222222",
+              "asset_revision": 1,
+              "geometry": {
+                "base_width": 80.0,
+                "base_height": 100.0
+              },
+              "transform": {
+                "x": -40.0,
+                "y": 0.0,
+                "scale_x": 1.0,
+                "scale_y": 1.0,
+                "rotation": 0.0,
+                "anchor_x": 0.5,
+                "anchor_y": 0.5,
+                "lock_aspect_ratio": false
+              },
+              "layer": {
+                "layer_order": 0,
+                "visible": true,
+                "locked": false
+              },
+              "opacity": 1.0
+            },
+            {
+              "component_id": "cmp_22222222222222222222222222222222",
+              "part_type": "face",
+              "name": "表情部件",
+              "parent_component_id": "cmp_11111111111111111111111111111111",
+              "asset_id": "ast_22222222222222222222222222222222",
+              "asset_revision": 1,
+              "geometry": {
+                "base_width": 40.0,
+                "base_height": 40.0
+              },
+              "transform": {
+                "x": 20.0,
+                "y": -10.0,
+                "scale_x": 1.0,
+                "scale_y": 1.0,
+                "rotation": 0.0,
+                "anchor_x": 0.5,
+                "anchor_y": 0.5,
+                "lock_aspect_ratio": false
+              },
+              "layer": {
+                "layer_order": 1,
+                "visible": true,
+                "locked": false
+              },
+              "opacity": 0.8
+            }
+          ]
+        }
+      ],
+      "expression_maps": [
+        {
+          "character_id": "chr_11111111111111111111111111111111",
+          "mappings": [
+            {
+              "expression": "happy",
+              "overrides": [
+                {
+                  "component_id": "cmp_22222222222222222222222222222222",
+                  "asset_id": "ast_22222222222222222222222222222222",
+                  "asset_revision": 2,
+                  "override_x": null,
+                  "override_y": null,
+                  "override_scale_x": null,
+                  "override_scale_y": null,
+                  "override_rotation": 30.0,
+                  "override_opacity": 0.5,
+                  "override_visible": null
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "timeline_events": [
+        {
+          "id": "evt_ffffffffffffffffffffffffffffffff",
+          "target_instance_id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 2000000
+          },
+          "anchor": {
+            "anchor_mode": "absolute",
+            "audio_clip_instance_id": null,
+            "offset_us": 0
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 400.0,
+            "target_y": 300.0,
+            "target_scale_x": null,
+            "target_scale_y": null,
+            "target_rotation": null,
+            "target_opacity": null
+          }
+        },
+        {
+          "id": "evt_00000000000000000000000000000000",
+          "target_instance_id": "sno_cccccccccccccccccccccccccccccccc",
+          "track_id": "track_1",
+          "channel": "expression",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 500000,
+            "duration_us": 1000000
+          },
+          "anchor": {
+            "anchor_mode": "absolute",
+            "audio_clip_instance_id": null,
+            "offset_us": 0
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "expression",
+          "params": {
+            "kind": "expression",
+            "expression": "happy"
+          }
+        }
+      ],
+      "media": {
+        "width": 1280,
+        "height": 720,
+        "fps_num": 30,
+        "fps_den": 1,
+        "par_num": 1,
+        "par_den": 1,
+        "color": {
+          "working_color_space": "srgb",
+          "output_primaries": "bt709",
+          "output_transfer": "iec61966-2-1",
+          "output_matrix": "bt709",
+          "pixel_format": "yuv420p"
+        },
+        "container": "mp4",
+        "video_codec": "h264",
+        "audio_sample_rate": 48000,
+        "audio_channels": 2,
+        "audio_codec": "aac"
+      },
+      "time_us": 1000000,
+      "frame_index": null,
+      "seed": 0,
+      "expected": {
+        "time_us": 1000000,
+        "nodes": [
+          {
+            "id": "scn_11111111111111111111111111111111:bg_color",
+            "kind": "background",
+            "world_matrix": [
+              1.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            "opacity": 1.0,
+            "layer_path": [],
+            "visible": true,
+            "asset_id": null,
+            "asset_revision": null
+          },
+          {
+            "id": "sno_dddddddddddddddddddddddddddddddd",
+            "kind": "background",
+            "world_matrix": [
+              1.5,
+              0.0,
+              0.0,
+              1.5,
+              565.0,
+              390.0
+            ],
+            "opacity": 1.0,
+            "layer_path": [
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          },
+          {
+            "id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "kind": "image",
+            "world_matrix": [
+              1.299038105676658,
+              0.7499999999999999,
+              -0.7499999999999999,
+              1.299038105676658,
+              968.798094716167,
+              620.0240473580836
+            ],
+            "opacity": 0.9,
+            "layer_path": [
+              1
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          },
+          {
+            "id": "sno_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "kind": "image",
+            "world_matrix": [
+              -1.299038105676658,
+              -0.7499999999999999,
+              -0.7499999999999999,
+              1.299038105676658,
+              1087.7211431702997,
+              654.0432852445504
+            ],
+            "opacity": 0.45,
+            "layer_path": [
+              1,
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 2
+          },
+          {
+            "id": "sno_cccccccccccccccccccccccccccccccc:cmp_11111111111111111111111111111111",
+            "kind": "character_part",
+            "world_matrix": [
+              3.0,
+              0.0,
+              0.0,
+              2.25,
+              985.0,
+              626.25
+            ],
+            "opacity": 1.0,
+            "layer_path": [
+              2,
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          },
+          {
+            "id": "sno_cccccccccccccccccccccccccccccccc:cmp_22222222222222222222222222222222",
+            "kind": "character_part",
+            "world_matrix": [
+              2.598076211353316,
+              1.1249999999999998,
+              -1.4999999999999998,
+              1.948557158514987,
+              1023.0384757729337,
+              542.2788568297003
+            ],
+            "opacity": 0.5,
+            "layer_path": [
+              2,
+              0,
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 2
+          }
+        ]
+      }
+    },
+    {
+      "name": "hidden_parent_scene_layer_and_frame_cursor",
+      "scene": {
+        "id": "scn_11111111111111111111111111111111",
+        "name": "向量场景",
+        "schema_version": 1,
+        "revision": 3,
+        "created_at": "2026-12-29T08:12:10.832055Z",
+        "updated_at": "2026-12-29T08:12:10.832055Z",
+        "type": "scene",
+        "description": "",
+        "width": 1280,
+        "height": 720,
+        "background_color": {
+          "r": 0.2,
+          "g": 0.3,
+          "b": 0.4,
+          "a": 1.0
+        },
+        "camera": {
+          "x": 50.0,
+          "y": -20.0,
+          "zoom": 1.5,
+          "rotation_deg": 0.0
+        },
+        "nodes": [
+          {
+            "node_id": "sno_dddddddddddddddddddddddddddddddd",
+            "node_kind": "background_image",
+            "name": "背景",
+            "parent_node_id": null,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1,
+            "character_id": null,
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 1280.0,
+              "base_height": 720.0
+            },
+            "transform": {
+              "x": 640.0,
+              "y": 360.0,
+              "scale_x": 1.0,
+              "scale_y": 1.0,
+              "rotation": 0.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 0,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 1.0
+          },
+          {
+            "node_id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "node_kind": "prop_image",
+            "name": "父道具",
+            "parent_node_id": null,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1,
+            "character_id": null,
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 100.0,
+              "base_height": 50.0
+            },
+            "transform": {
+              "x": 200.0,
+              "y": 100.0,
+              "scale_x": 1.0,
+              "scale_y": 1.0,
+              "rotation": 30.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 1,
+              "visible": false,
+              "locked": false
+            },
+            "opacity": 0.9
+          },
+          {
+            "node_id": "sno_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "node_kind": "prop_image",
+            "name": "子道具",
+            "parent_node_id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 2,
+            "character_id": null,
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 40.0,
+              "base_height": 40.0
+            },
+            "transform": {
+              "x": 60.0,
+              "y": 0.0,
+              "scale_x": -1.0,
+              "scale_y": 1.0,
+              "rotation": 0.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 0,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 0.5
+          },
+          {
+            "node_id": "sno_cccccccccccccccccccccccccccccccc",
+            "node_kind": "character_instance",
+            "name": "角色实例",
+            "parent_node_id": null,
+            "asset_id": null,
+            "asset_revision": null,
+            "character_id": "chr_11111111111111111111111111111111",
+            "base_expression": "normal",
+            "geometry": {
+              "base_width": 80.0,
+              "base_height": 100.0
+            },
+            "transform": {
+              "x": 500.0,
+              "y": 300.0,
+              "scale_x": 2.0,
+              "scale_y": 1.5,
+              "rotation": 0.0,
+              "anchor_x": 0.5,
+              "anchor_y": 0.5,
+              "lock_aspect_ratio": false
+            },
+            "layer": {
+              "layer_order": 2,
+              "visible": true,
+              "locked": false
+            },
+            "opacity": 1.0
+          }
+        ]
+      },
+      "characters": [
+        {
+          "id": "chr_11111111111111111111111111111111",
+          "name": "测试角色",
+          "schema_version": 1,
+          "revision": 1,
+          "created_at": "2026-12-29T08:12:10.832055Z",
+          "updated_at": "2026-12-29T08:12:10.832055Z",
+          "type": "character",
+          "family_id": "fam_11111111111111111111111111111111",
+          "lod_label": "default",
+          "description": "",
+          "view_key": "front",
+          "components": [
+            {
+              "component_id": "cmp_11111111111111111111111111111111",
+              "part_type": "body",
+              "name": "身体",
+              "parent_component_id": null,
+              "asset_id": "ast_22222222222222222222222222222222",
+              "asset_revision": 1,
+              "geometry": {
+                "base_width": 80.0,
+                "base_height": 100.0
+              },
+              "transform": {
+                "x": -40.0,
+                "y": 0.0,
+                "scale_x": 1.0,
+                "scale_y": 1.0,
+                "rotation": 0.0,
+                "anchor_x": 0.5,
+                "anchor_y": 0.5,
+                "lock_aspect_ratio": false
+              },
+              "layer": {
+                "layer_order": 0,
+                "visible": true,
+                "locked": false
+              },
+              "opacity": 1.0
+            },
+            {
+              "component_id": "cmp_22222222222222222222222222222222",
+              "part_type": "face",
+              "name": "表情部件",
+              "parent_component_id": "cmp_11111111111111111111111111111111",
+              "asset_id": "ast_22222222222222222222222222222222",
+              "asset_revision": 1,
+              "geometry": {
+                "base_width": 40.0,
+                "base_height": 40.0
+              },
+              "transform": {
+                "x": 20.0,
+                "y": -10.0,
+                "scale_x": 1.0,
+                "scale_y": 1.0,
+                "rotation": 0.0,
+                "anchor_x": 0.5,
+                "anchor_y": 0.5,
+                "lock_aspect_ratio": false
+              },
+              "layer": {
+                "layer_order": 1,
+                "visible": true,
+                "locked": false
+              },
+              "opacity": 0.8
+            }
+          ]
+        }
+      ],
+      "expression_maps": [],
+      "timeline_events": [
+        {
+          "id": "evt_ffffffffffffffffffffffffffffffff",
+          "target_instance_id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "track_id": "track_1",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 0,
+            "duration_us": 2000000
+          },
+          "anchor": {
+            "anchor_mode": "absolute",
+            "audio_clip_instance_id": null,
+            "offset_us": 0
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 400.0,
+            "target_y": 300.0,
+            "target_scale_x": null,
+            "target_scale_y": null,
+            "target_rotation": null,
+            "target_opacity": null
+          }
+        },
+        {
+          "id": "evt_00000000000000000000000000000000",
+          "target_instance_id": "sno_cccccccccccccccccccccccccccccccc",
+          "track_id": "track_1",
+          "channel": "expression",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 500000,
+            "duration_us": 1000000
+          },
+          "anchor": {
+            "anchor_mode": "absolute",
+            "audio_clip_instance_id": null,
+            "offset_us": 0
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "expression",
+          "params": {
+            "kind": "expression",
+            "expression": "happy"
+          }
+        }
+      ],
+      "media": {
+        "width": 1280,
+        "height": 720,
+        "fps_num": 24,
+        "fps_den": 1,
+        "par_num": 1,
+        "par_den": 1,
+        "color": {
+          "working_color_space": "srgb",
+          "output_primaries": "bt709",
+          "output_transfer": "iec61966-2-1",
+          "output_matrix": "bt709",
+          "pixel_format": "yuv420p"
+        },
+        "container": "mp4",
+        "video_codec": "h264",
+        "audio_sample_rate": 48000,
+        "audio_channels": 2,
+        "audio_codec": "aac"
+      },
+      "time_us": 0,
+      "frame_index": 30,
+      "seed": 0,
+      "expected": {
+        "time_us": 1250000,
+        "nodes": [
+          {
+            "id": "scn_11111111111111111111111111111111:bg_color",
+            "kind": "background",
+            "world_matrix": [
+              1.0,
+              0.0,
+              0.0,
+              1.0,
+              0.0,
+              0.0
+            ],
+            "opacity": 1.0,
+            "layer_path": [],
+            "visible": true,
+            "asset_id": null,
+            "asset_revision": null
+          },
+          {
+            "id": "sno_dddddddddddddddddddddddddddddddd",
+            "kind": "background",
+            "world_matrix": [
+              1.5,
+              0.0,
+              0.0,
+              1.5,
+              565.0,
+              390.0
+            ],
+            "opacity": 1.0,
+            "layer_path": [
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          },
+          {
+            "id": "sno_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "kind": "image",
+            "world_matrix": [
+              1.299038105676658,
+              0.7499999999999999,
+              -0.7499999999999999,
+              1.299038105676658,
+              1006.298094716167,
+              657.5240473580836
+            ],
+            "opacity": 0.9,
+            "layer_path": [
+              1
+            ],
+            "visible": false,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          },
+          {
+            "id": "sno_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "kind": "image",
+            "world_matrix": [
+              -1.299038105676658,
+              -0.7499999999999999,
+              -0.7499999999999999,
+              1.299038105676658,
+              1125.2211431702997,
+              691.5432852445504
+            ],
+            "opacity": 0.45,
+            "layer_path": [
+              1,
+              0
+            ],
+            "visible": false,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 2
+          },
+          {
+            "id": "sno_cccccccccccccccccccccccccccccccc:cmp_11111111111111111111111111111111",
+            "kind": "character_part",
+            "world_matrix": [
+              3.0,
+              0.0,
+              0.0,
+              2.25,
+              985.0,
+              626.25
+            ],
+            "opacity": 1.0,
+            "layer_path": [
+              2,
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          },
+          {
+            "id": "sno_cccccccccccccccccccccccccccccccc:cmp_22222222222222222222222222222222",
+            "kind": "character_part",
+            "world_matrix": [
+              3.0,
+              0.0,
+              0.0,
+              2.25,
+              985.0,
+              558.75
+            ],
+            "opacity": 0.8,
+            "layer_path": [
+              2,
+              0,
+              0
+            ],
+            "visible": true,
+            "asset_id": "ast_22222222222222222222222222222222",
+            "asset_revision": 1
+          }
+        ]
+      }
+    }
+  ]
+}

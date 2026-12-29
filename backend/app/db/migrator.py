@@ -19,7 +19,7 @@ PROJECT_MIGRATIONS_DIR = Path(__file__).resolve().parent / "project_migrations"
 # 应用级数据库 DVDS_HOME/app.db 迁移目录
 APP_MIGRATIONS_DIR = Path(__file__).resolve().parent / "app_migrations"
 LATEST_KNOWN_VERSION = 1
-LATEST_PROJECT_DB_VERSION = 3
+LATEST_PROJECT_DB_VERSION = 4
 LATEST_APP_DB_VERSION = 2
 
 

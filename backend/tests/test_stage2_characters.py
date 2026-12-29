@@ -14,7 +14,7 @@ from PIL import Image
 
 from app.core.config import AppConfig
 from app.db.connection import DB_FILENAME, immediate_transaction, open_connection
-from app.db.migrator import DEFAULT_MIGRATIONS_DIR, PROJECT_MIGRATIONS_DIR, apply_migrations
+from app.db.migrator import DEFAULT_MIGRATIONS_DIR, PROJECT_MIGRATIONS_DIR, apply_migrations, LATEST_PROJECT_DB_VERSION
 from app.main import create_app
 from app.schemas.base import new_id
 from app.schemas.geometry import GeometrySize, LayerState, Transform2D
@@ -329,7 +329,9 @@ def test_lod_variants_share_family_and_independent_trees(tmp_path: Path) -> None
         assert dup.status_code == 409 and dup.json()["error"]["code"] == "CHARACTER_VARIANT_EXISTS"
 
         # 修改 lod1 不影响 lod0
-        lod1_new = _save_body(1, "cmd_lod1_save_1", name="低模改名", components=lod1["components"][:1])
+        lod1_roots = [c for c in lod1["components"] if c["parent_component_id"] is None]
+        assert len(lod1_roots) == 1
+        lod1_new = _save_body(1, "cmd_lod1_save_1", name="低模改名", components=lod1_roots)
         assert client.post(f"/api/v1/projects/{pid}/characters/{lod1['id']}/save", json=lod1_new).status_code == 200
         l0_now = client.get(f"/api/v1/projects/{pid}/characters/{lod0['id']}").json()
         assert l0_now["name"] == "机甲" and l0_now["revision"] == 1 and len(l0_now["components"]) == 2
@@ -469,7 +471,7 @@ def test_v1_and_v2_projects_upgrade_to_v3_preserving_business_and_font_rows(tmp_
             ro = client.post("/api/v1/projects/open", json={"directory": str(proj), "confirm_migration": True})
             assert ro.status_code == 200, ro.text
             ob = ro.json()
-            assert ob["db_schema_version"] == 3 and ob["migrated_from_db_version"] == ver and ob["project"]["schema_version"] == 1
+            assert ob["db_schema_version"] == LATEST_PROJECT_DB_VERSION and ob["migrated_from_db_version"] == ver and ob["project"]["schema_version"] == 1
             assert ob["project"]["revision"] == 3 and ob["project"]["name"] == f"旧版V{ver}项目"
             assert ob["project"]["settings"]["width"] == 1280 and ob["project"]["settings"]["fps_num"] == 30000
             assert ob["project"]["id"] == pid

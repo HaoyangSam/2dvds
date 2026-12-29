@@ -117,6 +117,16 @@
           "title": "Channel",
           "type": "string"
         },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
         "event_kind": {
           "const": "camera",
           "default": "camera",
@@ -220,6 +230,16 @@
         "channel": {
           "minLength": 1,
           "title": "Channel",
+          "type": "string"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
           "type": "string"
         },
         "event_kind": {
@@ -355,6 +375,16 @@
           "title": "Channel",
           "type": "string"
         },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
         "event_kind": {
           "const": "lip_sync",
           "default": "lip_sync",
@@ -458,6 +488,16 @@
           "title": "Channel",
           "type": "string"
         },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
         "event_kind": {
           "const": "motion",
           "default": "motion",
@@ -525,6 +565,20 @@
           "default": "transform",
           "title": "Kind",
           "type": "string"
+        },
+        "target_opacity": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Opacity"
         },
         "target_rotation": {
           "anyOf": [

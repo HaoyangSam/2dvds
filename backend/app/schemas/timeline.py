@@ -12,6 +12,7 @@ ExpressionName = Literal[
     "normal", "happy", "sad", "angry",
     "surprised", "hesitant", "afraid", "embarrassed",
 ]
+EasingName = Literal["linear", "ease_in_out", "ease_out"]
 Viseme = Literal["A", "E", "I", "O", "U", "MBP", "FV", "REST"]
 
 
@@ -22,12 +23,16 @@ class TransformMotionParams(BaseSchema):
     target_scale_x: float | None = None
     target_scale_y: float | None = None
     target_rotation: float | None = None
+    target_opacity: float | None = Field(default=None, ge=0.0, le=1.0)
 
     @model_validator(mode="after")
     def require_target(self) -> TransformMotionParams:
         if all(
             v is None
-            for v in (self.target_x, self.target_y, self.target_scale_x, self.target_scale_y, self.target_rotation)
+            for v in (
+                self.target_x, self.target_y, self.target_scale_x, self.target_scale_y,
+                self.target_rotation, self.target_opacity,
+            )
         ):
             raise ValueError("TransformMotionParams 至少指定一个目标变换字段")
         return self
@@ -70,6 +75,7 @@ class EventCommonFields(BaseSchema):
     anchor: AudioAnchor = Field(default_factory=AudioAnchor)
     priority: int = 0
     allow_overlap: bool = False
+    easing: EasingName = "linear"
 
     def _allowed_param_kinds(self) -> frozenset[str]:
         raise NotImplementedError

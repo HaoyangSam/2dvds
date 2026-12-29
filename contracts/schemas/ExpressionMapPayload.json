@@ -1,0 +1,178 @@
+{
+  "$defs": {
+    "ExpressionMapping": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "enum": [
+            "normal",
+            "happy",
+            "sad",
+            "angry",
+            "surprised",
+            "hesitant",
+            "afraid",
+            "embarrassed"
+          ],
+          "title": "Expression",
+          "type": "string"
+        },
+        "overrides": {
+          "items": {
+            "$ref": "#/$defs/ExpressionPartOverride"
+          },
+          "maxItems": 2000,
+          "title": "Overrides",
+          "type": "array"
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "title": "ExpressionMapping",
+      "type": "object"
+    },
+    "ExpressionPartOverride": {
+      "additionalProperties": false,
+      "description": "单部件在某表情下的覆盖参数：未给出的字段自动回落原部件属性。",
+      "properties": {
+        "asset_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Id"
+        },
+        "asset_revision": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Revision"
+        },
+        "component_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Component Id",
+          "type": "string"
+        },
+        "override_opacity": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Override Opacity"
+        },
+        "override_rotation": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Override Rotation"
+        },
+        "override_scale_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Override Scale X"
+        },
+        "override_scale_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Override Scale Y"
+        },
+        "override_visible": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Override Visible"
+        },
+        "override_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Override X"
+        },
+        "override_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Override Y"
+        }
+      },
+      "required": [
+        "component_id"
+      ],
+      "title": "ExpressionPartOverride",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "expressions": {
+      "items": {
+        "$ref": "#/$defs/ExpressionMapping"
+      },
+      "maxItems": 8,
+      "title": "Expressions",
+      "type": "array"
+    }
+  },
+  "title": "ExpressionMapPayload",
+  "type": "object"
+}

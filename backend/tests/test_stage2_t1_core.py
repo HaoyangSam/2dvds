@@ -272,11 +272,11 @@ def test_project_service_initializes_db_version_3_and_character_dirs(tmp_path: P
     svc = ProjectService(cfg)
     proj = tmp_path / "p2_t1"
     opened = svc.create_project(CreateProjectRequest(directory=str(proj), name="阶段2迁移验证"))
-    assert opened.db_schema_version == 3 and opened.project.schema_version == 1
-    assert LATEST_PROJECT_DB_VERSION == 3
+    assert opened.db_schema_version == LATEST_PROJECT_DB_VERSION and opened.project.schema_version == 1
+    assert LATEST_PROJECT_DB_VERSION == 4
     assert (proj / "characters").is_dir() and (proj / "assets" / "characters" / "parts").is_dir()
     with closing(open_connection(proj / DB_FILENAME)) as conn:
-        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 3
+        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == LATEST_PROJECT_DB_VERSION
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
-        assert {"characters", "character_components"} <= tables
+        assert {"characters", "character_components", "scenes", "scene_nodes", "scene_timelines"} <= tables
     svc.close_project()

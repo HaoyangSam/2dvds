@@ -6,6 +6,7 @@
       "enum": [
         "font_file",
         "component_image",
+        "prop_image",
         "background_image",
         "audio_clip",
         "effect_file"
@@ -24,6 +25,7 @@
         "character_component",
         "expression_part",
         "scene_background",
+        "scene_prop",
         "timeline_audio"
       ],
       "title": "Source Type",
