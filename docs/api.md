@@ -76,3 +76,83 @@
 - 404：`BACKUP_NOT_FOUND`、`RECOVERY_DRAFT_NOT_FOUND`、`SESSION_NOT_FOUND`、`FILE_OPERATION_NOT_FOUND`
 - 409：`RESTORE_CONFIRMATION_REQUIRED`、`BACKUP_INTEGRITY_MISMATCH`、`BACKUP_INTEGRITY_FAILED`、`BACKUP_PROJECT_MISMATCH`、`RECOVERY_DRAFT_NOT_ACTIVE`、`SESSION_NOT_ACTIVE`、`FILE_OPERATION_INVALID_STATE`、`FILE_OPERATION_HASH_MISMATCH`、`ORPHAN_LEDGER_ENTRY_NOT_FOUND`、`ORPHAN_TARGET_NOT_RECOVERABLE`、`SAVE_AS_PATH_OVERLAP`
 
+---
+
+## 1B 全量 API 清单（共 41 个业务/系统接口 + 静态与 SPA 托管）
+
+> 当前 FastAPI 为 `0.170.1`：子路由器通过 `app.include_router` 以 `_IncludedRouter` 惰性占位挂载（运行时展开，功能与常规路由完全一致）。以下列表已对照源码装饰器逐条核对。
+
+### A. 健康检查、项目核心、备份恢复与快照（主路由 + 扩展）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/health` | 存活与版本探针（不依赖打开项目） |
+| POST | `/api/v1/projects` | 新建项目（目标须空目录或不存在） |
+| POST | `/api/v1/projects/open` | 打开项目；若 DDL 版本低于当前（如 0001 库），默认 `confirm_migration=false` 返回 `409 PROJECT_MIGRATION_REQUIRED` 提示先备份升级；前端确认后传 `confirm_migration=true` 自动备份并迁移 |
+| POST | `/api/v1/projects/inspect` | 只读预检目标目录（是否含项目库、DB 版本、是否需迁移、是否损坏、是否非空目录等），前端打开/新建前弹确认依据 |
+| GET | `/api/v1/projects/current` | 读取当前打开项目聚合与快照状态 |
+| PUT | `/api/v1/projects/current` | 保存项目（`base_revision` 乐观锁、`command_id` 幂等），过期版本返回 `409 REVISION_CONFLICT` |
+| POST | `/api/v1/projects/close` | 正常关闭项目并清理会话 |
+| GET | `/api/v1/projects/snapshot/status` | 查询 `project.json` 与 `json_snapshots` 同步状态（`synced/pending_export/export_failed`） |
+| POST | `/api/v1/projects/snapshot/retry` | 快照导出失败后手动从 SQLite 重试导出（不会覆盖 DB） |
+| POST | `/api/v1/projects/backup` / GET `/api/v1/projects/backups` | 在线备份 / 备份列表 |
+| POST | `/api/v1/projects/restore` | 恢复备份（`confirm=true`，自动建 `pre_restore` 保护备份） |
+| POST | `/api/v1/projects/save-as` | 另存为新 `project_id` 副本（含 1B 字体表与导入字体文件，不复制 `cache`） |
+| POST | `/api/v1/projects/autosave` | 写 `recovery_snapshots` 自动草稿（不改主表与 `project.json`） |
+| GET | `/api/v1/projects/recovery/drafts` | 恢复草稿列表（含分档与 `current_revision`） |
+| POST | `/api/v1/projects/recovery/drafts/{snapshot_id}/preview` | 只读差异合并预览 |
+| POST | `/api/v1/projects/recovery/drafts/{snapshot_id}/export` | 导出草稿参考 JSON |
+| POST | `/api/v1/projects/recovery/drafts/{snapshot_id}/discard` | 放弃草稿（标记 `discarded`，不改主表） |
+| POST | `/api/v1/sessions/heartbeat` / POST `/api/v1/sessions/takeover` | 会话心跳 / 显式接管 |
+| POST | `/api/v1/files/scan-orphans` / POST `/api/v1/files/resolve-orphan` | 账本孤儿文件扫描 / 用户选择恢复或隔离 |
+
+### B. 字体管理与系统字体（`app/api/v1/fonts.py`，12 个）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/v1/system/fonts/scan` | 扫描本机系统字体（注册表+目录），写本机 `app.db.system_fonts` 缓存；返回 `SystemFontScanSummary`（扫描/解析/复用缓存/跳过统计与耗时） |
+| GET | `/api/v1/system/fonts` | 分页查询系统字体缓存（支持 `offset/limit` 与家族名过滤） |
+| GET | `/api/v1/projects/{project_id}/fonts` | 分页查询项目已登记字体（含 `is_default`、`resolved` 信息） |
+| POST | `/api/v1/projects/{project_id}/fonts/register-system` | 按 `font_key` 把系统字体登记为项目身份引用（仅写 `project_fonts`，`font_asset_id=NULL`，不复制文件、不写 `assets`） |
+| POST | `/api/v1/projects/{project_id}/fonts/import` | `multipart/form-data` 流式上传导入项目字体：字段 `file` 与 `confirm_license_reviewed`（必填且须为 true）、可选 `user_license_note`；`confirm_license_reviewed` 不为 true 直接 `422 LICENSE_REVIEW_CONFIRMATION_REQUIRED` 且零临时目录/零落盘 |
+| GET | `/api/v1/projects/{project_id}/fonts/missing-check` | 字体依赖缺失检测，返回 `FontDependencyReport`（`resolved / missing / version_mismatch` 及 `used_by`） |
+| PUT | `/api/v1/projects/{project_id}/fonts/default` | 设默认字体（`font_id`、`base_revision`），同步写 `project_settings.default_font_id`、`asset_references` 引用并保存项目（revision +1，受乐观锁保护） |
+| GET | `/api/v1/projects/{project_id}/fonts/{font_id}` | 字体详情（含 `fsType` 元数据、内嵌许可文本/URL、许可备注与 `user_reviewed_at`） |
+| GET | `/api/v1/projects/{project_id}/fonts/{font_id}/file` | 项目导入字体的受控 `@font-face` 预览文件：响应前**重新计算磁盘 SHA-256 与库内记录比对**，不一致返回 `409 FONT_FILE_HASH_MISMATCH`（防止外部篡改悄悄换脸），附内容哈希 ETag/Cache-Control 私有缓存头 |
+| GET | `/api/v1/projects/{project_id}/fonts/{font_id}/references` | 查询字体引用清单（默认字体 `project_settings.default_font_id`、`asset_references` 等） |
+| PATCH | `/api/v1/projects/{project_id}/fonts/{font_id}/license` | 保存用户许可备注 `user_license_note` 与许可核对勾选（仅勾选确认时写入带时区 `user_reviewed_at`，取消勾选不抹除历史时间戳） |
+| DELETE | `/api/v1/projects/{project_id}/fonts/{font_id}` | 移除项目字体登记记录：若被默认设置或资产引用则 `409 FONT_IN_USE` 并返回引用清单；仅移除登记，**绝不物理删除磁盘字体文件** |
+
+### C. 硬件画像、系统设置与健康检查（`app/api/v1/system.py`，7 个）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/v1/system/hardware` | 只读硬件画像（CPU 逻辑核、内存 MB、GPU 名称/厂商/驱动/显存与 `is_virtual_adapter`、PATH 中是否配置 FFmpeg；不启动 FFmpeg 或 GPU 程序） |
+| GET | `/api/v1/system/hardware-settings` | 读取机器级 `HardwareAccelerationSettings`（存 `app.db.app_settings`） |
+| PUT | `/api/v1/system/hardware-settings` | 保存 `HardwareAccelerationSettings`（`video_encoder_mode`、`preferred_encoder`、`browser_render_mode`、`max_parallel_frame_workers`、`frame_buffer_count`） |
+| GET | `/api/v1/system/settings` | 读取 `AppRuntimeSettings`（字体上传上限 MB、自动保存开关与间隔、跨设备打包是否含导入字体、预览缓存预算 MB） |
+| PUT | `/api/v1/system/settings` | 增量更新 `AppRuntimeSettings`（`AppRuntimeSettingsPatch`） |
+| GET | `/api/v1/system/recent-projects` | 最近打开项目列表（来自 `app.db.project_registry`，跨 `DVDS_HOME` 重启后从项目目录自包含数据重建） |
+| GET | `/api/v1/projects/health-check` | 当前项目路径健康检查（目录可读写、SQLite integrity+FK、DB 迁移版本与业务 schema 版本、快照同步状态、孤立账本数、磁盘剩余空间共 6 项） |
+
+### D. 1B 静态托管与单端口行为
+- `frontend/dist/index.html` 与 `dist/assets/` 已存在时，`start_app.ps1` 启动的单进程 Uvicorn 同时挂载 `/assets/*` 静态资源与 SPA `GET /{full_path:path}` 回退到 `index.html`（支持刷新子路由）。
+- SPA fallback 对未匹配的 `/api/*` 路径**绝不回退 HTML**，而是返回 JSON `404`；未打包 `dist` 时不挂载静态路由，后端纯 API 模式照常可用；模块导入与 `create_app()` 绝不 `mkdir`。
+
+### E. 1B 新增错误码与 HTTP 映射
+| HTTP 状态 | 错误码 | 触发场景 |
+|---|---|---|
+| 400 | `SYSTEM_FONT_NO_FILE` | 系统字体无本地字体文件可供校验 |
+| 404 | `FONT_NOT_FOUND` / `SYSTEM_FONT_NOT_FOUND` / `FONT_ASSET_MISSING` / `FONT_FILE_MISSING` | 字体记录、系统缓存、资产记录或项目内字体文件不存在 |
+| 409 | `PROJECT_MIGRATION_REQUIRED` | 打开 `0001` 旧版项目库但未确认升级迁移 |
+| 409 | `PROJECT_ID_MISMATCH` | 请求 URL `project_id` 与当前打开项目不一致 |
+| 409 | `FONT_IN_USE` | 字体仍被项目默认设置或素材引用，拒绝移除并返回引用清单 |
+| 409 | `FONT_FILE_HASH_MISMATCH` | 预览时字体文件哈希与库内记录不符（疑似被外部篡改） |
+| 400（未显式映射的 `DomainError` 默认 400，`category='database'` 默认 500） | `FILE_TARGET_CONFLICT` | 落盘目标路径意外冲突 |
+| 413 | `FONT_FILE_TOO_LARGE` | 上传超过运行时 `max_font_upload_mb`（默认 50MB） |
+| 422 | `FONT_FILE_INVALID` | magic 与扩展名不符、fontTools 解析失败、损坏或截断字体 |
+| 422 | `FONT_EXTENSION_UNSUPPORTED` | 非 `.ttf/.otf/.woff/.woff2`（如 `.fon` 或伪造扩展名） |
+| 422 | `FONT_COLLECTION_IMPORT_UNSUPPORTED` | 上传 `.ttc` 字体合集（系统 `.ttc` 仅允许扫描身份引用） |
+| 422 | `FONT_FILENAME_INVALID` | 清洗后文件名为空或非法（原始文件名仅作 basename 记录，绝不拼路径） |
+| 422 | `LICENSE_REVIEW_CONFIRMATION_REQUIRED` | 未显式勾选许可自行核对确认即请求上传字体（零落盘、零 DB 记录） |
+

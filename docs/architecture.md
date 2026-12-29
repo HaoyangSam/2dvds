@@ -3,8 +3,8 @@
 ## 1. 总体分层与边界
 
 ```
-前端 UI (React + AntD；1A-4 仅提供最小联调页，正式桌面工作区在 1B 接入)
-  ↓ 仅调用统一 API 客户端 (src/api/client.ts，1A-4 已实现)
+前端 UI (React + AntD；1B 已落地完整桌面工作区 App.tsx + 项目主页 4 个懒加载子标签 + 字体面板)
+  ↓ 仅调用统一 API 客户端 (src/api/client.ts)
 前端纯内核 (src/core: timebase.ts / transform.ts；src/editor: patch.ts / history.ts，1A-4 已实现)
   ↓ JSON / REST /api/v1（业务路由 1A-2 起）
 后端纯内核 (app/core: timebase.py / transform.py / schemas / plugins / renderers.ir)
@@ -44,9 +44,9 @@
 - `PluginRegistry`：按类别隔离注册；接口主版本必须等于核心 `1.0.0` 的主版本（0.x/1.x 规则中当前主版本号为 1）；参数模型必须为继承 `BaseSchema` 且 `extra='forbid'` 的强类型模型，因此新增动作、特效、相机、适配器类型时无需修改引擎核心 `switch`。
 - 外部模型适配器：`AdapterSwitchConfig.enabled` 默认 `False`，守卫函数 `ensure_adapter_enabled` 抛 `MODEL_NOT_ENABLED`；TTS 预留 `device: cpu/cuda/auto`（默认 `cpu`）。1A 不做任何真实调用或 Mock 推理。
 
-## 5. 数据可靠性设计（5.1 / 5.2 已在 1A-2 实现，5.3 属 1A-3 待实现）
+## 5. 数据可靠性设计（5.1 / 5.2 在 1A-2、5.3 在 1A-3 均已实现并通过回归）
 
-> 5.1 和 5.2 已经 1A-2 编码与实测验证；5.3 及本段中注明 1A-3 的功能仍未实现，验收时不得视为已完成。
+> 5.1、5.2、5.3 均已实现并验收；其中字体导入与 `file_operation_journal` 联动在 1B 正式接入。
 
 ### 5.1 配置、日志与安全（1A-2）
 - `DVDS_HOME` 环境变量可覆盖运行根目录（默认 `%LOCALAPPDATA%\2dvds`），测试强制指向临时目录，绝不触碰用户真实配置与已有项目。
@@ -79,3 +79,34 @@
   - FFmpeg 编码器规划 `auto` 探测顺序：`h264_nvenc`（实测可用才启用）→ `h264_qsv` / `h264_amf` → `libx264`（CPU 软编兜底）。本机 GT 730 2GB 无现代 NVENC 能力，RTX 4060 Laptop 上仅在实测通过后启用，不伪造加速结果。
   - 外部模型推理 `device` 默认 `cpu`，只有用户显式选择且环境可用时才用 `cuda`。
 - 换机迁移：项目目录自包含 + 来源追溯（`origin_project_id`/`origin_revision`）；字体依赖在打开项目时生成 `FontDependencyReport`（`resolved / missing / version_mismatch`），缺失明确提示，绝不静默替换。
+
+---
+
+## 7. 阶段 1B 架构决策与边界（已实现并验收）
+
+### 7.1 项目库与机器级应用库职责分离
+- **项目 SQLite（`<project>/project.sqlite3`）**：存项目业务数据、聚合 `revision`、快照元数据、`file_operation_journal` 以及 1B 新增的 `assets` / `asset_revisions` / `asset_references` / `project_fonts`。不存任何本机系统字体绝对路径；`original_filename` 仅记文件名 basename。
+- **应用级 SQLite（`DVDS_HOME/app.db`）**：只存本机运行状态——最近项目路径注册表、运行/编码器偏好、系统字体扫描增量缓存（含本机绝对路径 `font_file_path`）。机器级数据不参与项目 `revision`，也不随项目目录跨机搬运。
+- **迁移目录双轨**：1A 的 `app/db/migrations/0001_core.sql` 原样冻结（保护 1A 回归断言）；1B 项目库迁移走 `app/db/project_migrations/`（0001 + 0002），`app.db` 迁移走 `app/db/app_migrations/`。旧版 `0001` 项目打开必须显式确认（`confirm_migration`），确认后自动 `pre_migrate` 备份再执行事务迁移；业务 `schema_version` 恒为 1，DDL 迁移版本 1→2。
+
+### 7.2 字体预览与许可架构边界
+- **系统字体预览**：直接用已加载的 `font-family: '<family_name>'`（仅身份引用，`local(...)` 浏览器本地匹配，不向服务器请求字体二进制、不复制到项目）。
+- **项目导入字体预览**：通过受控接口 `GET .../fonts/{font_id}/file` 注册唯一 `@font-face`（自定义内部 family 名 `pf_<font_id>`），服务端返回文件前每次重新计算磁盘 SHA-256 与库内 `expected_sha256` 比对，不一致直接拒绝（409），并带 `ETag`（内容哈希）与 `X-Content-Type-Options: nosniff` 防止 MIME 嗅探与换脸缓存。
+- **许可核对语义**：勾选只代表用户本人声明已自行核对（记录 `user_reviewed_at` 操作时间戳），前后端双层拦截未勾选导入（后端 422 `LICENSE_REVIEW_CONFIRMATION_REQUIRED`、前端禁用上传并拦截 `customRequest`）；`fsType` 永远附带固定提示「此字段仅为字体内嵌技术标志，不构成商业使用或再分发许可证明」。
+- **范围边界**：1B 只做字体与基础管理，不做文字排版引擎、不做文字绘制与文字动画（阶段 4）；不做角色部件编辑（阶段 2）。
+
+### 7.3 单端口服务与静态资源安全
+- `start_app.ps1` 先确认 `frontend/dist` 已构建（缺失时自动执行 `npm run build` 或提示），再以**单个 Uvicorn 进程**同时承载 `/api/v1/*` 与 SPA 静态路由。
+- 路由注册顺序保证 API 先匹配；兜底 `GET /{full_path:path}` 对 `api`、`api/...` 与 `openapi.json` 前缀返回 JSON 404（错误码 `API_NOT_FOUND`）而非 HTML；`StaticFiles` 仅挂载已存在的 `dist/assets`（不用 `mkdir` 预创建，维持模块导入零副作用回归测试）。SPA fallback 路径参数经 `(dist_dir / full_path).resolve()` 后必须以 `candidate.is_relative_to(dist_dir)` 且为文件才直接返回，防 `..` 读取任意文件。
+
+### 7.4 字体扫描性能优化（1B-T4 实测归因与结果）
+- **瓶颈归因**：首版缓存命中扫描仍需 3122 ms，分段计时发现目录发现后逐个文件调用 `Path.resolve()` 做去重，548 个字体文件触发上千次 NTFS 重解析点解析（仅 `resolve()` 累计约 2.66 s），而注册表读取仅 5.7 ms。
+- **小范围纯底层优化（不扩功能、不加依赖）**：
+  1. 文件去重改为纯字符串规范化 `os.path.normpath(os.path.abspath(...))` + `dict.setdefault`（不去触碰符号链接解析；后续仅对入缓存的字体检哈希）；
+  2. 未命中 `(path, size, mtime)` 增量缓存的字体的 SHA-256 用 `ThreadPoolExecutor`（`min(8, max(2, cpu_count//2))`）并发预计算（`hashlib` 释放 GIL，不并发写 SQLite，所有 DB 写仍在主线程事务内）；
+  3. 统一冷/热扫描统计口径：`cached_font_files_reused` 只计支持解析的复用文件（356），`.fon` 等不支持文件只计入 `skipped_unsupported_files`（192），冷/热 `total_faces=585`、`supported_faces=393` 完全一致（有测试断言锁死）。
+- **优化后实测**（本机 548 字体文件）：冷扫描 5650.73 ms → **1935.405 ms**；二次缓存扫描 3122.35 ms → **709.685 ms**（第三次 714.213 ms）。
+
+### 7.5 显卡与硬件加速诚实边界（F 项）
+- 1B 的字体扫描、`hashlib` 流式哈希、SQLite 索引分页与轻量矩阵计算都属于 CPU/IO/SQLite 负载或亚毫秒级计算（局部矩阵单次约 8 µs），**使用独立显卡加速反而更慢或无意义**，因此未接 GPU。
+- 机器级硬件偏好（`HardwareAccelerationSettings`）与编码器回退策略（`encoder_policy`：NVENC→QSV→AMF→libx264 自检回退、`yuv420p`/`bt709`）在 1B 仅落配置与纯函数逻辑（Mock 单测覆盖各分支）；本机 GT 730（2GB）+ UHD 630 无现代 NVENC 条件，编码加速实际应用与真机实测放在第 7 阶段导出。

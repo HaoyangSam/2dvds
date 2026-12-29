@@ -3,7 +3,8 @@
 ## 已固定的运行时与依赖版本
 
 - Python：`3.11.18`（虚拟环境 `backend/.venv`）。选用 3.11 的原因：后续音频处理依赖 `librosa` 间接使用 `numba` 与 `audioop`，Python 3.13/3.14 移除了 `audioop` 且 `numba` 支持滞后，3.11 在当前生态最稳妥。
-- 直接 Python 依赖 pin 见 `backend/requirements.txt`，完整传递依赖锁定见 `backend/requirements-lock.txt`（如 `pydantic==2.14.4`、`starlette==1.11.2`、`fastapi==0.170.1`、`uvicorn==0.58.0`、`pytest==9.2.0`、`httpx==0.29.0`）。
+- 直接 Python 依赖 pin 见 `backend/requirements.txt`，完整传递依赖锁定见 `backend/requirements-lock.txt`（`fastapi==0.170.1`、`pydantic==2.14.4`、`starlette==1.11.2`、`uvicorn==0.58.0`、`pytest==9.2.0`、`httpx==0.29.0`；1B 按路线安装清单新增 `fonttools==4.69.1`、`brotli==1.2.1`、`python-multipart==0.0.37`，未引入 psutil/Torch/CUDA 依赖）。
+- 前端运行时无新增 npm 依赖；4 个项目主页子标签（概览设置、备份恢复、字体面板、硬件配置）已做 `React.lazy` 动态拆包。
 - Node.js：`v22.23.2`，npm `10.9.8`（测试仅使用 Node 内置 `node:test` 与 Vite 自带的 `esbuild`，**不新增 Vitest/Jest**）。
 - Git：`2.56.1`。仅本地初始化与提交，无远程仓库、不 push。
 
@@ -25,7 +26,22 @@ npm run test:core
 powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\admin\Documents\2dvds\scripts\run_tests.ps1
 ```
 
-## 本地启动前后端联调（1A-4）
+## 本地启动（1B 正式桌面工作区）
+
+### 方式 A：单端口 8000 生产形态（日常运行与验收推荐）
+
+```powershell
+cd C:\Users\admin\Documents\2dvds\frontend
+npm run build
+
+cd C:\Users\admin\Documents\2dvds
+# 可选：-DvdsHome 指定运行根目录（默认 %LOCALAPPDATA%\2dvds）；-Port 指定端口（默认 8000）；-NoBuildCheck 跳过 dist 检查
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_app.ps1 -Port 8000
+```
+
+浏览器直接访问 `http://127.0.0.1:8000/`。后端静态挂载只在 `frontend/dist` 与 `dist/assets` 已存在时生效，刷新前端子路由返回 `index.html`，而未知 `/api/*` 返回 JSON `404`。关闭服务请用终端 `Ctrl+C` 或结束该进程；`start_app.ps1` 用 `exec`/子进程等待并随脚本退出，验收已实测强杀监听进程后 0 残留 uvicorn、0 端口监听。
+
+### 方式 B：前后端双端口开发联调
 
 ```powershell
 # 终端 1：后端（建议显式指定 DVDS_HOME 隔离测试运行目录；默认端口对齐 Vite 代理 8765）
@@ -57,3 +73,66 @@ npm run dev
 2. **路径长度与保留名**：本机 `LongPathsEnabled=1`，但项目逻辑层仍需按普通 Win32 长度预算控制目录深度，并在 1A-2 实现 Windows 保留名/尾随点空格/junction 越界检查。
 3. **测试隔离**：所有测试使用 `tmp_path` 或 `os.tmpdir()` 下本次创建的独立目录，结束后只清理该自建目录；绝不读写用户真实 `%LOCALAPPDATA%\2dvds` 或其他已有项目目录。
 4. **源码纯净**：源码文件中不得写入原始 NUL（`\x00`）等二进制控制字符；字符串分隔符请写转义序列 `\u001f`，避免文本工具与 Git 将源码误判为二进制文件。
+
+---
+
+## Windows 跨机部署指南（路线 8.3 第 4 项交付）
+
+> 目标：仅考虑 Windows 环境，换一台机器（有无独立显卡均可）能够按清晰步骤把软件跑起来，并明确项目目录和字体依赖的迁移边界。
+
+### 1. 目标机器前置条件
+- **Python 3.11 或 3.12（推荐 3.11）**：64 位 Windows 解释器。本机开发验证环境为 Python `3.11.18`（由 `uv` 管理；该机器上没有 `py -3.11` 启动器，因此部署脚本不能强依赖 `py` 命令）。**不要用 Python 3.13/3.14**（缺 `audioop` 影响后续音频生态，且依赖支持未验证）。
+- **Node.js 22 LTS（如 v22.23.2）与 npm 10**：仅首次构建前端或修改前端代码时需要；若直接从另一台同架构 Windows 机器拷贝仓库时**已包含构建好的 `frontend/dist/`**，运行期可以不装 Node。
+- **PowerShell**：Windows PowerShell 5.1 或 PowerShell 7 均可（所有含中文 `.ps1` 均为 UTF-8 BOM + CRLF）。
+- **Git（可选）**：仅用于拉取/同步代码；软件运行本身不要求配置远程仓库。
+
+### 2. 首次自动配置脚本（支持预演零副作用）
+
+```powershell
+cd C:\Users\admin\Documents\2dvds
+
+# 1) 先预演：只打印解释器探测与执行计划，不创建目录、不安装包
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup_windows.ps1 -DryRun
+
+# 2) 正式执行：自动探测 Python 3.11/3.12（可用 -PythonExe 显式指定解释器路径）→ 创建 backend/.venv → 安装锁定依赖 → 构建前端
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
+# 若机器已预装 Python 3.12 但自动探测未选中：
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup_windows.ps1 -PythonExe "C:\Path\To\python.exe"
+```
+
+`setup_windows.ps1` 的解释器探测顺序：显式 `-PythonExe` → 仓库已有 `backend/.venv` → 本机 `uv python find`（只找已安装解释器）→ `py` 启动器（局部容错 stderr）→ PATH 中的 `python`（排除 WindowsApps 占位程序）。
+
+### 3. 无法运行脚本时手动建环境（首次手动命令）
+
+```powershell
+cd C:\Users\admin\Documents\2dvds\backend
+& "C:\完整路径\python.exe" -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+
+cd ..\frontend
+npm ci
+npm run build
+
+cd ..
+.\scripts\start_app.ps1 -Port 8000
+```
+
+### 4. 跨机迁移项目文件夹规则（已实测）
+1. **项目目录自包含**：`project.sqlite3` 是唯一结构化事实源，`assets/`（含 `assets/fonts/` 中用户显式导入的字体）、`characters/`、`scenes/` 与 `project.json` 都在项目文件夹内；数据库与 JSON 中**只保存项目相对路径与原始文件名 basename**，不保存源机器绝对路径或 `C:\fakepath`。
+2. **直接整体移动/复制文件夹到另一台机器任意路径即可打开**（已实测 `Move-Item` 到新盘符/新路径后打开：字体依赖全部 `resolved`、6 项路径健康检查全正常）。不要手动改 `project.json` 代替编辑数据（打开时会按 SQLite 校验修复）。
+3. **换机打开时的旧结构升级**：旧版 `0001` 结构项目在新版 1B 软件中首次打开会提示「确认升级并打开（先自动备份）」；取消则完全不改动旧文件；确认后先在 `backups/` 生成独立可恢复的 `pre_migrate` 备份，再执行 `0002` 迁移，原 `revision` 与媒体设置保持不变。
+4. **不要把源机器的 `DVDS_HOME`（含 `app.db`、日志）当作项目一部分拷贝**：
+   - `app.db` 是本机机器级状态（最近项目路径、自动保存间隔、机器级编码器偏好、系统字体扫描缓存）。
+   - 目标机器用默认 `%LOCALAPPDATA%\2dvds`（或自定义 `DVDS_HOME`）启动后会自动新建本机 `app.db`，并通过打开项目把新项目登记进最近项目列表。目标机器第一次系统字体列表为空，点一次「扫描本机系统字体」即可（缓存扫描约 0.7 秒）。
+
+### 5. 跨机系统字体缺失与导入字体许可规则
+- **系统字体只引用身份、绝不复制**：项目 `project_fonts` 里系统字体的 `font_asset_id` 与 `relative_path` 均为 `NULL`，`assets/fonts/` 中不会出现系统字体文件。
+- **跨机字体缺失不静默替换**：在 A 机登记的 `Agency FB` 等系统字体到 B 机后，若 B 机未安装该字体或文件哈希变化，`字体管理 → 字体依赖检查` 会明确报告 `missing`（含受影响引用位置 `project_settings.default_font_id`）或 `version_mismatch`（附内嵌/期望哈希差异提示）。软件**不会**自动换字体导出或悄悄改写 `default_font_id`；必须由用户在「显式替换」下拉框选择本机已登记字体，并在二次确认弹窗点击「确认替换并保存」（revision +1）。
+- **用户导入字体随项目目录走**：导入的 `.ttf/.otf/.woff/.woff2` 位于项目 `assets/fonts/<font_asset_id>_v1.<ext>`，随文件夹一起移动后在目标机直接 `resolved`，预览接口每次核对磁盘 SHA-256。
+- **字体再分发授权边界**：软件只记录字体自带的 `fsType` 技术标志（非授权证明）与 name 表许可文本/URL，以及用户自己的许可备注与 `user_reviewed_at` 操作时间戳。用户把项目拷给别人前，应自行核对导入字体的许可条款是否允许随项目分发（全局设置 `include_imported_fonts_in_package` 预留用于后续导出打包是否附带导入字体，默认 `false`）。
+
+### 6. 性能基准脚本（可复现）
+```powershell
+.\backend\.venv\Scripts\python.exe backend\scripts\benchmark_1b.py --output (Join-Path $env:TEMP 'dvds_bench.json')
+```
+脚本使用自建临时 `DVDS_HOME` 与临时项目库，输出字体冷/热三次扫描耗时、1000 条素材/引用查询延迟与 `EXPLAIN QUERY PLAN`、扫描+流式 SHA-256 并发期间的 `/api/v1/health` 延迟分布及子进程/临时目录清理校验，运行结束后自动清理自建临时目录。

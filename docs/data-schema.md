@@ -1,9 +1,9 @@
-# 数据 Schema 说明（1A-1）
+# 数据 Schema 说明（1A-1 ～ 1B）
 
 ## 导出与同步保证
 
 - Python 唯一模型定义：`backend/app/schemas/`（全部继承 `BaseSchema`）。
-- JSON Schema 导出清单：`app.schemas.build_json_schemas()` 与 `SCHEMA_EXPORTS`（1A-1 为 52 项；1A-2 加入持久化与服务层契约后共 62 项），运行 `backend/scripts/export_schemas.py` 写入 `contracts/schemas/*.json`。
+- JSON Schema 导出清单：`app.schemas.build_json_schemas()` 与 `SCHEMA_EXPORTS`（1A-1 为 52 项；1A-2 后 62 项；**1B 全部合约为 108 项**，新增素材索引、项目字体、系统字体、硬件画像/偏好、运行设置、项目预检与健康检查等强类型模型），运行 `backend/scripts/export_schemas.py` 写入 `contracts/schemas/*.json`。
 - `pytest` 中的 `test_json_schemas_synced_and_strict` 会比较磁盘文件集合与内容是否与当前模型完全一致，不同步即测试失败。
 - 所有实体模型拒绝未知字段（`additionalProperties: false`）、拒绝 `NaN/Infinity`，赋值时也会重新校验。
 
@@ -36,3 +36,50 @@ JSON 信封结构为 `{ "_snapshot": { object_type, object_id, schema_version, r
 - `content_sha256` 是 `data` 按 UTF-8、键排序、紧凑分隔符序列化后的 SHA-256。
 - 写入采用同目录临时文件 `fsync` + `os.replace` 原子替换。
 - 重开项目时若文件缺失、解析失败、版本/SHA 不符或 `json_snapshots` 状态非 `synced`，从 SQLite 重新生成快照并提示 `SNAPSHOT_REPAIRED_FROM_DB`。
+- `json_snapshots.content_sha256` 为业务实体规范化序列化哈希（与 `project.json` 原始字节哈希不同，外层有 `_snapshot` 信封）；`status` 三态为 `synced | pending_export | export_failed`，可用 `GET /api/v1/projects/snapshot/status` 与 `POST /api/v1/projects/snapshot/retry` 查询和手动重试，快照失败绝不回滚或覆盖已提交的 SQLite 事实数据。
+
+---
+
+## 阶段 1B 数据库 Schema 与迁移机制（已落盘实测）
+
+### 1. 版本号双轨区分（不可混淆）
+- **项目库 DDL 迁移版本**（`schema_migrations` 最大 `version`）：`1`（`0001_core.sql`）→ **`2`**（`0002_assets_fonts.sql`）。由 `app/db/project_migrations/` 目录管理。
+- **业务 Schema 版本**（`project_meta.schema_version` / `_snapshot.schema_version`）：**仍为 `1`**（1B 未改变业务聚合根 `ProjectEntity` 结构）。
+- 1A 原迁移目录 `app/db/migrations/` 只保留 `0001_core.sql`（保证 1A 原测试 `apply_migrations` 默认返回 1、8 张核心表的断言原样成立）；1B 起 `ProjectService` 使用 `PROJECT_MIGRATIONS_DIR = app/db/project_migrations/`（内含 0001 拷贝与 0002），`schema_migrations.checksum_sha256` 校验 0001 字节与 1A 原文件一致，防止篡改。
+
+### 2. 迁移安全、确认升级、回滚与原子粒度
+- **打开 `0001` 旧项目**：默认 `confirm_migration=false` 返回 `409 PROJECT_MIGRATION_REQUIRED`，不修改磁盘任何文件；前端弹窗让用户「取消打开」或「确认升级并打开（先自动备份）」。
+- **确认升级流程**：先在项目 `backups/` 目录创建 `pre_migrate` 在线保护备份（切回 `journal_mode=DELETE` 独立文件，含 SHA-256 manifest，实测备份 `max_ver=1`、`integrity_check=ok`）→ 执行迁移 → `PRAGMA integrity_check` 与外键检查 → 写升级前 revision 和快照对账，原 `revision`、`name`、媒体设置与导入字体哈希保持不变，`project.json` 保持 `synced`。
+- **SQL 执行原子性粒度（重要设计事实）**：`migrator.py` 不使用 `executescript()`（后者会隐式提交破坏事务回滚），而是将 SQL 文件切分为单条语句，在**单个 `BEGIN IMMEDIATE` 事务**内逐条 `execute`，因此**单个迁移文件内所有语句同生共死**：已注入测试验证在 `0003` 第 1 句建表成功后第 2 句引用不存在表报错时，前一句建出的表被完整回滚、原数据无损，且失败不会留下半打开项目状态。
+  - 注意：跨多个迁移文件时，事务边界为**每个 SQL 文件一个事务**；若一次打开有多个待执行文件，后一文件失败不会回滚已提交的前一文件（当前 0001→0002 只有一个待迁移文件，原子性完备；未来若引入多步连续迁移应配合 `pre_migrate` 备份回滚，已记技术债 TD-011）。
+
+### 3. 项目库新增 4 张表与索引（`0002_assets_fonts.sql`）
+`project_meta` 等 0001 的 8 张表结构不变，仅新增：
+
+1. **`assets`**（统一素材主表）：`asset_id` 主键、`asset_type`（`image/svg/audio/font/effect/other`）、`owner_character_id`（可空，供后续角色关联）、`current_revision`、`sha256`（64 位 hex）、`byte_size`、`mime_type`、`source`（`user_import/system_reference/created_internal/mock_interface`）、`contains_text`、`tags_json`、`name`、`original_filename`（仅存用户原始文件名 basename）、时间戳。
+   - 索引：`idx_assets_sha256`（哈希查重）、`idx_assets_type`（类型分页过滤，1000 行实测查询走索引）。
+2. **`asset_revisions`**（不可变资产版本）：复合主键 `(asset_id, asset_revision)`，`relative_path UNIQUE`（正斜杠项目相对路径，如 `assets/fonts/asset_xxx_v1.ttf`），`sha256`、`byte_size`、可空 `width/height/duration_us/sample_rate/channels`、时间戳；外键 `ON DELETE RESTRICT` 保护被引用资产不被误删。
+3. **`asset_references`**（跨对象引用账本）：主键 `(source_type, source_id, target_asset_id, target_asset_revision, ref_role)`，`source_type` 限 `project_font/character_component/expression_part/scene_background/timeline_audio`，`ref_role` 限 `font_file/component_image/background_image/audio_clip/effect_file`；外键指向具体 `asset_revisions` 版本。
+   - 索引：`idx_ref_target (target_asset_id)` 查某资产被谁引用（删除/替换前返回引用清单）、`idx_ref_source (source_type, source_id)` 查某来源引用了哪些资产；实测均走 `SEARCH ... USING INDEX` 而非 Python 全表循环。
+4. **`project_fonts`**（项目字体登记与许可记录）：
+   - `source_type='project_imported'`：`font_asset_id` 指向 `assets` 对应字体资产，`relative_path='assets/fonts/<font_asset_id>_v1.<ext>'`。
+   - `source_type='system'`：**`font_asset_id=NULL`、`relative_path=NULL`**（系统字体不进 `assets` 表、不复制文件；`expected_sha256` 记录本机扫描到的文件 SHA-256 供跨机 `version_mismatch` 比对，`system_font_key` 关联本机扫描标识）。
+   - 字体元数据：`family_name`、`subfamily_name`、`postscript_name`、`weight`、`italic`、`face_index`、`is_variable`、`wght_min/wght_max`、`font_version`、`fs_type`、`fs_type_flags_json`、`embedded_license_text`（name ID 13）、`embedded_license_url`（name ID 14）。
+   - 许可核对记录：`user_license_note`（用户自填备注）、`user_reviewed_at`（可空带时区 ISO 时间戳，仅用户勾选确认时写入；**无授权结论布尔字段**）。
+   - 索引：`idx_pfont_postscript`、`idx_pfont_family`、`idx_pfont_asset`。
+
+`project_settings.default_font_id`（0001 已预留可空列）与 `asset_references`（`source_type='project_font'` 或默认字体引用关系）在显式设置默认字体时于同一保存事务中更新并递增 `project_meta.revision`。
+
+### 4. 应用级数据库 `DVDS_HOME/app.db`（不存项目业务数据）
+- 位置：`DVDS_HOME/app.db`（默认 `%LOCALAPPDATA%\2dvds\app.db`）；首次业务调用才创建，模块导入与 `create_app()` 不建文件；随 `DVDS_HOME` 更换落到新目录。
+- 迁移目录：`app/db/app_migrations/`（`0001_app_core.sql` + `0002_system_fonts.sql`，同样复用带 checksum 校验的版本化迁移器）。
+
+| 表 | 来源迁移 | 用途与关键字段 |
+|---|---|---|
+| `schema_migrations` | `0001_app_core.sql` | 应用库自身迁移版本与 SHA-256 |
+| `project_registry` | `0001_app_core.sql` | 最近项目列表：`project_id`、`name`、`root_path UNIQUE`、`last_opened_at`、`last_saved_at`、`last_known_valid`（本机路径记录，换机 `app.db` 不迁移，不影响项目自包含打开） |
+| `app_settings` | `0001_app_core.sql` | 键值 JSON 配置：`HardwareAccelerationSettings`（编码器/渲染偏好）与 `AppRuntimeSettings`（`max_font_upload_mb` 默认 50、`autosave_enabled` 默认 true、`autosave_interval_sec` 默认 60、`include_imported_fonts_in_package` 默认 false、`font_preview_cache_budget_mb` 默认 128） |
+| `system_fonts` | `0002_system_fonts.sql` | **本机系统字体扫描增量缓存**：`font_key` 主键，字体家族/PostScript/字重/斜体/`face_index`/可变字重/`font_version`/`fs_type` 与内嵌许可文本 URL，以及本机专用的 `font_file_path`（系统绝对路径**只**允许存于此表，不进项目库或 `project.json`）、`file_sha256`、`file_size`、`file_mtime`（按 `size+mtime` 判定缓存命中）、`supported`（`.fon` 为 0）与 `unsupported_reason` |
+
+### 5. 项目目录落盘与文件账本联动
+- 导入字体写入流程（`font_service.import_font_upload` 实测代码路径）：许可勾选前置拦截（`confirm_license_reviewed=False` 在创建临时目录前直接抛 `LICENSE_REVIEW_CONFIRMATION_REQUIRED`，零临时文件）→ 接口层 `Content-Length` 预检（预留 128KB multipart 开销）+ 流式分块写 `cache/.incoming/<uuid4>.tmp` 精确限额（超限 413 并删除临时文件）→ 清洗文件名取 basename（拒绝空名，仅支持 `.ttf/.otf/.woff/.woff2`，`.ttc` 返回 422 `FONT_COLLECTION_IMPORT_UNSUPPORTED`）→ magic 与 fontTools 解析校验（伪造/损坏/截断返回 422 `FONT_FILE_INVALID`）→ SHA-256 查重（命中已有 `assets` 资产直接复用 `asset_id` 关联或返回原 `font_id`，`FontImportResult.deduplicated=True`，不重复写盘）→ 新内容走 `file_operation_journal` 写 `pending` → 移动前二次校验临时文件哈希防 TOCTOU 篡改 → `os.replace` 同盘原子移动到 `assets/fonts/<font_asset_id>_v1.<ext>` → 同一事务写入 `assets`、`asset_revisions`、`project_fonts`、`asset_references`（`ref_role='font_file'`）并把账本置 `committed`（失败回滚 DB 并由 `finally` 清理自建 `.tmp` 临时文件）。

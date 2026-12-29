@@ -15,7 +15,7 @@
 - 文本框基础几何尺寸仅由 `TextEntity.geometry`（`GeometrySize.base_width/base_height`）表达，`TextStyle` 中不重复放 `box_width/box_height`；`box_mode` 为 `fixed | auto`。内容 `content` 原样保留（中文、Emoji、换行不做破坏原意的规范化）。
 - 尺寸与位置复用统一变换内核：`T(x,y)·R·S·T(-anchor*geometry)`。
 
-## 3. 后续阶段规划（尚未实现，不在 1A 提前开发）
+## 3. 字体管理实现进度与后续边界
 
-- **1B 字体管理第一版**：仅实现字体扫描（跳过系统老式 `.fon` 位图字体；`.ttc` 支持扫描 face_index 与 CSS family 预览，暂不支持上传导入 `.ttc`）、注册、列表、预览（系统字体 CSS family 引用；导入字体 `@font-face` 本地文件 URL）、选择、缺失/版本差异检测与基础配置管理（含 `project_settings.default_font_id` 可空默认值）。字体上传限制 50MB、分块流式写 `.incoming` 临时文件、`fontTools` 校验后接 `file_operation_journal` 落盘命名 `<font_asset_id>_v1.<ext>`。
-- **阶段 4 文字排版与绘制**：完整排版引擎、绘制与文字动画届时独立设计实施，1A/1B 不提前实现。
+- **1B 字体管理第一版（已实现并通过测试与真实浏览器验收）**：完成字体扫描（跳过系统 `.fon` 标记不支持；`.ttc` 支持扫描 `face_index` 与 CSS family 预览，暂不支持上传导入 `.ttc` 并返回明确 422 提示）、系统字体身份登记与项目字体导入注册、分页与家族搜索、预览（系统字体 CSS family 本地引用；导入字体受控 `@font-face` URL，服务端响应前核对磁盘 SHA-256 防篡改换脸）、设为默认字体（写 `project_settings.default_font_id` 并纳入乐观锁与引用保护）、缺失/版本差异三类检测（`resolved/missing/version_mismatch`）与基础配置管理。字体上传上限默认 50MB（可在运行设置调整），分块流式写 `cache/.incoming/` 临时文件、magic+fontTools 校验后接 `file_operation_journal` 落盘为 `assets/fonts/<font_asset_id>_v1.<ext>`。导入必须先勾选核对声明（未勾选 422 零落盘）。
+- **阶段 4 文字排版与绘制（仍未实现，不在 1B 提前开发）**：完整文字排版引擎、画布文字绘制、字体文件烘焙/图集与文字动画均留待阶段 4 或对应后续阶段独立设计实施；`TextEntity`/`TextStyle` Schema 已冻结，但 1B 不提供文字编辑排版功能。

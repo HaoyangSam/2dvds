@@ -1,0 +1,156 @@
+{
+  "temp_root": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_1b_bench_0hcs6eu3",
+  "started_at_local": "2026-12-29 12:57:36 中国标准时间",
+  "hardware": {
+    "cpu_logical_cores": 12,
+    "total_memory_mb": 16026,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce GT 730",
+        "adapter_vendor": "NVIDIA",
+        "driver_version": "30.0.14.7514",
+        "dedicated_memory_mb": 2048,
+        "is_virtual_adapter": false
+      },
+      {
+        "name": "Intel(R) UHD Graphics 630",
+        "adapter_vendor": "Intel Corporation",
+        "driver_version": "27.20.100.8783",
+        "dedicated_memory_mb": null,
+        "is_virtual_adapter": false
+      },
+      {
+        "name": "GameViewer Virtual Display Adapter",
+        "adapter_vendor": "GameViewer",
+        "driver_version": "15.6.5.199",
+        "dedicated_memory_mb": null,
+        "is_virtual_adapter": true
+      }
+    ],
+    "ffmpeg_path_configured": null,
+    "probed_at": "2026-12-29T04:57:37.027462Z",
+    "notes": [
+      "本画像为只读硬件信息（未启动任何 FFmpeg 或 GPU 自检程序）；编码加速实际应用在第 7 阶段导出。",
+      "检测到远程/虚拟显示适配器，部分浏览器环境可能默认走软件渲染，可在硬件偏好中调整 browser_render_mode。"
+    ]
+  },
+  "font_scans": {
+    "runs": [
+      {
+        "scanned_files": 548,
+        "parsed_font_files": 356,
+        "cached_font_files_reused": 0,
+        "skipped_unsupported_files": 192,
+        "total_faces": 585,
+        "supported_faces": 393,
+        "duration_ms": 1935.405,
+        "wall_ms_measured": 1936.12
+      },
+      {
+        "scanned_files": 548,
+        "parsed_font_files": 0,
+        "cached_font_files_reused": 356,
+        "skipped_unsupported_files": 192,
+        "total_faces": 585,
+        "supported_faces": 393,
+        "duration_ms": 709.685,
+        "wall_ms_measured": 710.03
+      },
+      {
+        "scanned_files": 548,
+        "parsed_font_files": 0,
+        "cached_font_files_reused": 356,
+        "skipped_unsupported_files": 192,
+        "total_faces": 585,
+        "supported_faces": 393,
+        "duration_ms": 714.213,
+        "wall_ms_measured": 714.57
+      }
+    ],
+    "app_db_cached_rows": 585,
+    "distinct_families": 401,
+    "note": "第 1 次为冷缓存解析，第 2/3 次命中 (path,size,mtime) 缓存跳过 fontTools 解析"
+  },
+  "asset_index_1000": {
+    "dataset": "1000 assets (200 font / 800 image) + 1000 asset_revisions + 1000 asset_references",
+    "filtered_type_pagination_ms": {
+      "count": 100,
+      "min_ms": 0.299,
+      "mean_ms": 0.35,
+      "p50_ms": 0.366,
+      "p95_ms": 0.403,
+      "p99_ms": 0.451,
+      "max_ms": 0.494
+    },
+    "unfiltered_pagination_ms": {
+      "count": 60,
+      "min_ms": 0.449,
+      "mean_ms": 0.994,
+      "p50_ms": 1.182,
+      "p95_ms": 1.345,
+      "p99_ms": 1.393,
+      "max_ms": 1.393
+    },
+    "reference_by_target_asset_id_ms": {
+      "count": 100,
+      "min_ms": 0.01,
+      "mean_ms": 0.012,
+      "p50_ms": 0.011,
+      "p95_ms": 0.012,
+      "p99_ms": 0.015,
+      "max_ms": 0.083
+    },
+    "reference_by_source_ms": {
+      "count": 100,
+      "min_ms": 0.014,
+      "mean_ms": 0.015,
+      "p50_ms": 0.014,
+      "p95_ms": 0.017,
+      "p99_ms": 0.019,
+      "max_ms": 0.055
+    },
+    "query_plans": {
+      "filtered_pagination": [
+        "SEARCH assets USING INDEX idx_assets_type (asset_type=?)",
+        "USE TEMP B-TREE FOR ORDER BY"
+      ],
+      "ref_by_target": [
+        "SEARCH asset_references USING INDEX idx_ref_target (target_asset_id=?)"
+      ],
+      "ref_by_source": [
+        "SEARCH asset_references USING INDEX idx_ref_source (source_type=? AND source_id=?)"
+      ]
+    }
+  },
+  "concurrency": {
+    "uvicorn_pid": 10788,
+    "port": 64171,
+    "scan_response_status": 200,
+    "scan_duration_ms_reported_by_server": 2093.699,
+    "scan_scanned_files": 548,
+    "sha_total_gib_processed": 0.742,
+    "concurrent_window_s": 2.152,
+    "http_health_during_concurrency": {
+      "count": 111,
+      "min_ms": 1.764,
+      "mean_ms": 8.594,
+      "p50_ms": 2.919,
+      "p95_ms": 24.074,
+      "p99_ms": 26.041,
+      "max_ms": 26.225,
+      "all_200": true,
+      "non_200_count": 0
+    },
+    "project_health_endpoint_status_when_no_project_open": 409,
+    "project_health_endpoint_body_when_no_project_open": {
+      "error": "{\"error\":{\"code\":\"PROJECT_NOT_OPEN\",\"category\":\"state\",\"message\":\"当前没有打开的项目\",\"source\":\"project_service\",\"suggestion\":\"\",\"request_id\":\"0953193d74234e009b191aa5770e97d9\",\"details\":[]}}"
+    },
+    "errors": []
+  },
+  "process_cleanup": {
+    "port": 64171,
+    "leftover_process_ids": [],
+    "clean": true
+  },
+  "temp_root_removed": true
+}

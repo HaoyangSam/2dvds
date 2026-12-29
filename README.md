@@ -8,7 +8,18 @@
 - **阶段 1A-2（基础持久化与最小 API）：已完成并通过全部测试**，详见 `docs/stage-reports/1A-2.md`。
 - **阶段 1A-3（可靠性机制）：已完成并通过全部测试**，详见 `docs/stage-reports/1A-3.md`。
 - **阶段 1A-4（前端基础接入与 1A 统一验收）：已完成并通过全部测试与浏览器实测**，详见 `docs/stage-reports/1A-4.md`。
-- **阶段 1A 全部完成**；后续 1B（字体扫描/导入预览、角色基础编辑与正式桌面工作区）需用户确认后开工。
+- **阶段 1A 全部完成**；1B（字体扫描/导入预览与正式桌面工作区，**不含角色基础编辑**）已按 T1→T4 顺序开发完成并通过统一门禁与真实 Chrome 全流程验收，详见 `docs/stage-reports/1B.md`。
+- **当前停点**：阶段 1B 完成后停下等待用户确认，未提前开发阶段 2（角色资产/部件装配）及以后业务。
+
+## 1B 新增实现内容（已本地提交）
+
+- **数据库迁移与双库分离**：项目库迁移目录 `app/db/project_migrations/`（`0001` + `0002_assets_fonts.sql`，DDL 版本 1→2，业务 `schema_version` 仍为 1；迁移前在线 `pre_migrate` 备份、事务原子执行、失败回滚）；应用级数据库 `DVDS_HOME/app.db`（`app/db/app_migrations/0001_app_core.sql` 与 `0002_system_fonts.sql`，记录最近项目注册表、运行/硬件偏好设置与系统字体扫描缓存——系统字体绝对路径仅存在于本机 `app.db`）。1A 原目录 `migrations/0001_core.sql` 保持不变以兼容 1A 断言。
+- **统一素材索引与字体后端**：`asset_index_service` 维护 `assets`/`asset_revisions`/`asset_references` 及索引查询（分页走 `idx_assets_type` 等 SQL 索引）；`font_service` + `font_metadata` 支持系统字体注册表+目录扫描（TTF/OTF/TTC `face_index`/可变字体 `fvar`/`fsType`/name 许可文本与 URL、`.fon` 标记不支持、按 `size+mtime` 增量缓存）、流式 `multipart` 上传导入（仅 `.ttf/.otf/.woff/.woff2`，默认 50MB 上限、magic+fontTools 校验、SHA-256 去重、`<font_asset_id>_v1.<ext>` 落盘、`file_operation_journal` 对账）。
+- **字体许可与引用保护铁律**：导入必须显式勾选「我已自行核对字体的来源与使用/分发许可条款（本确认仅作操作记录，不代表软件出具授权结论）」（未勾选后端返回 `422 LICENSE_REVIEW_CONFIRMATION_REQUIRED` 且零落盘）；勾选仅写 `user_reviewed_at` 时间戳；缺失检测区分 `resolved/missing/version_mismatch` 绝不静默替换；默认字体引用保护（移除返回 `409 FONT_IN_USE` 与引用清单）；预览接口每次校验 SHA-256 防止文件被外部篡改后悄悄换脸；系统字体只登记身份引用不复制文件。
+- **硬件与编码器策略**：`system_service` 只读硬件画像（CPU 逻辑核、内存、显卡/驱动/显存并标记虚拟适配器，不启动 FFmpeg/GPU 程序）；`encoder_policy` 纯函数 `auto` 回退决策（NVENC→QSV→AMF→libx264 + 1 帧自检规则 + `yuv420p/bt709`），明确「编码加速实际应用在第 7 阶段导出」。
+- **完整桌面工作区前端**：顶部菜单（文件/编辑/项目/视图/工具设置）、左侧严格 6 项导航（除项目主页外 5 项为 `ModulePlaceholderPage` 标注「未实现 · 计划阶段 X」）、可折叠左右侧栏、底部状态栏；项目主页 4 个 `React.lazy` 子标签（概览设置、备份恢复与自动保存、字体管理、路径健康与硬件配置）；支持自动保存、崩溃恢复三选与关闭三选、409 冲突弹窗与重载预览、Ctrl+S/Ctrl+Z/Ctrl+Y。
+- **单端口生产部署与跨机脚本**：`scripts/start_app.ps1` 在 `8000` 端口单进程同时托管 `frontend/dist` 静态资源（SPA fallback，`/api` 未命中返回 JSON 404）与后端接口；`scripts/setup_windows.ps1`（支持 `-DryRun` 与 `-PythonExe`，多途径探测 Python 3.11/3.12）、`dev_backend.ps1`、`dev_frontend.ps1`。详见 `docs/development.md` 中的《Windows 跨机部署指南》。
+- **性能优化实测**：字体扫描去掉重复 `Path.resolve()` 并对未缓存字体并发预计算 SHA-256，本机 548 字体文件冷扫描由 5650.73 ms 降至 1935.41 ms，缓存命中二次扫描由 3122.35 ms 降至 709.69 ms。原始数据见 `docs/stage-reports/1B-benchmark-raw.json`。
 
 ## 1A-4 新增实现内容
 
@@ -32,6 +43,16 @@
 - 插件注册内核：类别隔离、接口主版本校验、强类型 `BaseSchema` 参数模型绑定。
 - 严格核心 JSON Schema：52 份已导出至 `contracts/schemas/`，含判别联合时间轴事件与默认关闭的外部模型开关契约。
 - 前后端共享黄金测试向量：`contracts/vectors/`。
+
+## 单端口快速运行（阶段 1B 正式工作区）
+
+首次或更新代码后执行 `frontend` 下的 `npm run build`，然后在仓库根目录运行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_app.ps1
+```
+
+默认监听 `http://127.0.0.1:8000/`，单进程同时服务前端页面与 `/api`。跨机首次配置见 `docs/development.md` 中《Windows 跨机部署指南》。
 
 ## 快速运行测试
 
