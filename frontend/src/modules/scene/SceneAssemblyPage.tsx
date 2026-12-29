@@ -127,8 +127,7 @@ export default function SceneAssemblyPage(props: Props) {
     }
   }, [api, project]);
 
-  const refreshAssetsAndChars = useCallback(async () => {
-    if (!project) return;
+  const refreshAssetsAndChars = useCallback(async () => {    if (!project) return;
     try {
       const [ap, cp] = await Promise.all([
         api.listAssets(project.id, { asset_type: 'image', limit: 200 }),
@@ -147,6 +146,16 @@ export default function SceneAssemblyPage(props: Props) {
     void refreshList();
     void refreshAssetsAndChars();
   }, [project?.id, refreshList, refreshAssetsAndChars]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 初次挂载且尚无打开场景时自动选中列表首个场景（打开项目/恢复备份后立即可见）
+  const autoPickedRef = useRef(false);
+  useEffect(() => {
+    if (!autoPickedRef.current && !committed && list.length > 0) {
+      autoPickedRef.current = true;
+      void loadSceneDetail(list[0].scene_id).catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list]);
 
   // 角色部件定义与表情映射随场景内实例自动加载（静态预览也可正确呈现 base_expression）
   useEffect(() => {
@@ -410,7 +419,7 @@ export default function SceneAssemblyPage(props: Props) {
               title={committed ? `${draft?.name ?? committed.name}` : '未选择场景'}
               extra={
                 <Space wrap size={6}>
-                  <Button size="small" icon={<ReloadOutlined />} onClick={() => { void refreshList(); void refreshAssetsAndChars(); if (committed) void loadSceneDetail(committed.id); }}>刷新</Button>
+                  <Button size="small" icon={<ReloadOutlined />} data-testid="refresh-scene-assets-btn" onClick={() => { void refreshList(); void refreshAssetsAndChars(); if (committed) void loadSceneDetail(committed.id); }}>刷新</Button>
                   <Button size="small" onClick={undoCurrent} data-testid="scene-undo-btn" disabled={!sceneHistory.canUndo(sceneAssemblyScope(committed?.id ?? '_'))}>撤销</Button>
                   <Button size="small" onClick={redoCurrent} data-testid="scene-redo-btn" disabled={!sceneHistory.canRedo(sceneAssemblyScope(committed?.id ?? '_'))}>重做</Button>
                   <Button type="primary" size="small" icon={<SaveOutlined />} loading={saving} disabled={!draft} onClick={() => void performSave()} data-testid="save-scene-btn">

@@ -19,7 +19,7 @@ import {
   removeTimelineEventFromDraft, spanToMicrosecondMode, timelineDraftEquals, upsertExpressionOverrideInDraft,
   validateExpressionMapDraft, type ActionPresetDraft, type ExpressionMapDraft, type SceneTimelineDraft,
 } from './stage3DraftModel.ts';
-import { CAMERA_TARGET_ID, validateSceneTimelineClient, type EvalTimelineEvent } from './sceneEvalModel.ts';
+import { CAMERA_TARGET_ID, evaluateTimelineAt, applyExpressionOverrides, validateSceneTimelineClient, type EvalTimelineEvent } from './sceneEvalModel.ts';
 import ScenePreviewKonva from '../scene/ScenePreviewKonva.tsx';
 
 export interface MotionEditorHandle {
@@ -207,6 +207,18 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
 
+  // 进入时间轴子标签时同步最新场景列表（若当前尚无场景则自动加载首个场景）
+  useEffect(() => {
+    if (!isVisible) return;
+    void (async () => {
+      const items = await refreshScenes();
+      if (!sceneRef.current && items.length > 0) {
+        await loadSceneTimeline(items[0].scene_id);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isVisible]);
+
   useEffect(() => {
     if (!isActive) setPlaying(false);
   }, [isActive]);
@@ -362,7 +374,7 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
         span: { mode: 'microsecond', start_us: 0, duration_us: dur }, anchor: { anchor_mode: 'absolute' }, priority: 0, allow_overlap: false, easing: 'linear', event_kind: 'motion', params,
       };
       const res = addTimelineEventToDraft(draft, ev);
-      applyDraft(res.next, null, '添加 motion 事件');
+      applyDraft({ ...res.next, duration_us: Math.max(draft.duration_us, dur) }, null, '添加 motion 事件');
       setSelectedEventId(res.eventId);
     } else if (newKind === 'expression') {
       const charNodes = scene.nodes.filter((n) => n.node_kind === 'character_instance');
@@ -373,7 +385,7 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
         span: { mode: 'microsecond', start_us: 0, duration_us: dur }, anchor: { anchor_mode: 'absolute' }, priority: 0, allow_overlap: false, easing: 'linear', event_kind: 'expression', params: { kind: 'expression', expression: 'happy' },
       };
       const res = addTimelineEventToDraft(draft, ev);
-      applyDraft(res.next, null, '添加 expression 事件');
+      applyDraft({ ...res.next, duration_us: Math.max(draft.duration_us, dur) }, null, '添加 expression 事件');
       setSelectedEventId(res.eventId);
     } else {
       const ev: EvalTimelineEvent = {
@@ -381,7 +393,7 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
         span: { mode: 'microsecond', start_us: 0, duration_us: dur }, anchor: { anchor_mode: 'absolute' }, priority: 0, allow_overlap: false, easing: 'linear', event_kind: 'camera', params: { kind: 'camera_zoom', target_zoom: 1.4 },
       };
       const res = addTimelineEventToDraft(draft, ev);
-      applyDraft(res.next, null, '添加 camera 事件');
+      applyDraft({ ...res.next, duration_us: Math.max(draft.duration_us, dur) }, null, '添加 camera 事件');
       setSelectedEventId(res.eventId);
     }
   };
@@ -495,7 +507,7 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
                     const preset = presets.find((p) => p.action_id === presetPickId);
                     if (!preset || !draft) return;
                     const targetNode = presetTargetNodeId || scene.nodes.find((n) => n.node_kind === 'prop_image' || n.node_kind === 'character_instance')?.node_id || '';
-                    const res = instantiatePresetIntoTimelineDraft(draft, preset, targetNode, { offsetUs: 0, offsetFrames: 0, fpsNum, fpsDen });
+                    const res = instantiatePresetIntoTimelineDraft(draft, preset, targetNode, { offsetUs: previewTimeUs, offsetFrames: 0, fpsNum, fpsDen });
                     applyDraft(res.next, null, `铺入动作模板「${preset.name}」`);
                     message.success(`已铺入模板「${preset.name}」，新增 ${res.createdEventIds.length} 个事件（仅本地草稿，保存后写入时间轴；删除模板不影响已铺入事件）`);
                   }}>铺入到时间轴草稿</Button>
@@ -669,8 +681,6 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
     </div>
   );
 }
-
-import { evaluateTimelineAt, applyExpressionOverrides } from './sceneEvalModel.ts';
 
 function TimelinePreviewSummary(props: {
   nodes: SceneDefinition['nodes'];
@@ -984,6 +994,20 @@ function ExpressionMapTab({ api, project, isVisible, history, onHandle, onDirtyR
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
 
+  useEffect(() => {
+    if (!isVisible) return;
+    void (async () => {
+      const [cp, ap] = await Promise.all([
+        api.listCharacters(project.id, { limit: 200 }),
+        api.listAssets(project.id, { asset_type: 'image', limit: 200 }),
+      ]);
+      setCharacters(cp.items);
+      setAssets(ap.items);
+      if (!charRef.current && cp.items.length > 0) await loadCharMap(cp.items[0].character_id);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isVisible]);
+
   const applyDraft = useCallback((next: ExpressionMapDraft, mergeKey: string | null) => {
     const cur = draftRef.current;
     const cid = charRef.current?.id;
@@ -1172,7 +1196,7 @@ function ExpressionMapTab({ api, project, isVisible, history, onHandle, onDirtyR
                 })()}
                 <div data-testid="em-preview-summary" data-preview-expr={previewExpr} style={{ fontSize: 11, marginTop: 6 }}>
                   {previewedComponents.map((pc) => (
-                    <div key={pc.component_id} data-testid="em-preview-comp" data-comp-id={pc.component_id} data-asset-rev={pc.asset_revision} data-rot={round4(pc.transform.rotation)} data-x={round4(pc.transform.x)}>
+                    <div key={pc.component_id} data-testid="em-preview-comp" data-comp-id={pc.component_id} data-asset-id={pc.asset_id} data-asset-rev={pc.asset_revision} data-rot={round4(pc.transform.rotation)} data-x={round4(pc.transform.x)}>
                       {pc.name}: v{pc.asset_revision}, rot={round4(pc.transform.rotation)}°, x={round4(pc.transform.x)}
                     </div>
                   ))}

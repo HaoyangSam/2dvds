@@ -263,6 +263,25 @@ export default function App() {
       } catch {
         setSnapshotStatus(null);
       }
+      if ('snapshots_repaired' in res) {
+        const full = res as OpenProjectResult;
+        const sceneRep = full.scene_snapshots_repaired ?? 0;
+        const charRep = full.character_snapshots_repaired ?? 0;
+        if (full.snapshots_repaired || sceneRep > 0 || charRep > 0 || (full.warnings && full.warnings.length > 0)) {
+          const warnText = (full.warnings ?? []).map((w) => `${w.code}: ${w.message}`).join('\n');
+          Modal.warning({
+            title: '打开项目时已从 SQLite 核对并自动修复 JSON 快照',
+            width: 660,
+            content: (
+              <div data-testid="open-snapshot-repair-notice">
+                <p>快照修复结果：项目主快照 {full.snapshots_repaired ? '已修复' : '正常'}；角色快照修复 {charRep} 份；场景与时间轴快照修复 {sceneRep} 份（数据库事实源未回退）。</p>
+                {warnText ? <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12, maxHeight: 220, overflow: 'auto' }}>{warnText}</pre> : null}
+              </div>
+            ),
+            okText: '知道了',
+          });
+        }
+      }
       try {
         const st = await api.getRuntimeSettings();
         setRuntimeSettings(st);

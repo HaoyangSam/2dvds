@@ -91,6 +91,8 @@ export interface OpenProjectResult {
   default_font_id: string | null;
   db_schema_version: number;
   migrated_from_db_version?: number | null;
+  character_snapshots_repaired?: number;
+  scene_snapshots_repaired?: number;
 }
 
 export interface ProjectInspectResult {
