@@ -71,6 +71,34 @@ def check_project_health(service: ProjectService) -> ProjectHealthCheckResult:
         )
     )
 
+    # 4b. 被引用素材版本文件存在性与大小一致性（快速 stat 检查，不阻塞接口）
+    with closing(open_connection(db_path, busy_timeout_ms=service._config.sqlite_busy_timeout_ms)) as c_ref:
+        if current_db_version(c_ref, PROJECT_MIGRATIONS_DIR) >= 2:
+            ref_rows = c_ref.execute(
+                "SELECT DISTINCT r.relative_path, r.byte_size FROM asset_references ar "
+                "JOIN asset_revisions r ON r.asset_id=ar.target_asset_id AND r.asset_revision=ar.target_asset_revision"
+            ).fetchall()
+        else:
+            ref_rows = []
+    missing_refs = []
+    for rr in ref_rows:
+        try:
+            p = root / str(rr["relative_path"])
+            if not p.is_file() or int(p.stat().st_size) != int(rr["byte_size"]):
+                missing_refs.append(str(rr["relative_path"]))
+        except OSError:
+            missing_refs.append(str(rr["relative_path"]))
+    items.append(
+        ProjectHealthCheckItem(
+            check_key="asset_integrity",
+            label="素材引用文件完整性",
+            status="ok" if not missing_refs else "warning",
+            detail=f"已检查 {len(ref_rows)} 个被引用素材版本文件，均存在且大小一致"
+            if not missing_refs
+            else f"发现 {len(missing_refs)} 个被引用素材版本文件缺失或大小不一致（例：{missing_refs[0]}）",
+        )
+    )
+
     # 5. 磁盘剩余空间
     free_mb = int(shutil.disk_usage(root).free // (1024 * 1024))
     items.append(

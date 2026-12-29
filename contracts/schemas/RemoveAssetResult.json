@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "asset_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "removed": {
+      "title": "Removed",
+      "type": "boolean"
+    },
+    "retained_relative_paths": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Retained Relative Paths",
+      "type": "array"
+    }
+  },
+  "required": [
+    "removed",
+    "asset_id"
+  ],
+  "title": "RemoveAssetResult",
+  "type": "object"
+}

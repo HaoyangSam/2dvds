@@ -52,8 +52,8 @@
 ├── characters/                     # [阶段2] 角色定义 JSON 快照目录（由 DB 导出，<character_id>.json，不手工编辑）
 ├── assets/
 │   ├── fonts/                      # [1B] 用户上传字体
-│   └── characters/
-│       └── parts/                  # [阶段2] 角色/通用图片素材二进制（<asset_id>_v<asset_revision>.<ext>，浅层扁平）
+│   └── images/                     # [阶段2] 素材库光栅图片二进制（首次导入图片时按需创建，不在建项目时预建；<asset_id>_v<asset_revision>.<ext>）
+│   └── characters/parts/           # 2-T1 创建的对称预留目录（后续角色专用资源可放此）
 ├── scenes/                         # 预留阶段3（本阶段不写入场景数据）
 ├── cache/                          # 临时缓存（不复制进另存为，可删除）
 └── backups/                        # 在线 SQLite 备份、迁移/恢复前保护备份与 orphan_quarantine 隔离目录
@@ -84,7 +84,7 @@
 
 - **A. 兼容与门禁基线**：统一五步门禁退出码 0；`backend/tests/` 在 `6a4e998` 时点的 11 个 1A 测试文件相对该提交零字节改动（`git diff 6a4e998 -- <files>` 为空）；所有原有 1A/1B pytest 与 Node 测试通过（仅 1B 两个测试文件中关于目标 DB 版本 `2→3` 与故障注入文件编号 `0003→0004` 的适配性更新除外，且不削弱其安全断言）；`git remote -v` 为空。
 - **B. 迁移与升级安全**：新建项目 `schema_migrations` 版本为 3，业务 `schema_version` 为 1；真实 1A（0001）项目与 1B（0002）项目未确认升级时返回明确迁移提示且不写库，确认后先生成 `pre_migrate` 在线保护备份（单文件、DELETE 模式、`integrity_check='ok'`、版本等于升级前版本），再原子升级至 3，原有项目名/媒体设置/revision/字体记录保持不变；注入多文件迁移第二个文件失败时整批回滚、库版本不变、`partial` 表不存在、服务后续仍可正常升级打开。
-- **C. 素材导入与真实性**：PNG、JPEG、WebP 真实图片经浏览器 multipart 上传成功入库并写入正确 `width/height/mime_type/byte_size/sha256`，文件落在 `assets/characters/parts/`；扩展名伪装（如把 `.txt` 改名 `.png`）、截断图片、超大文件、路径穿越文件名均被明确拒绝且不残留 DB 行或 `pending` 账本；相同图片字节重复上传返回 `deduplicated=true` 且不新增 `assets` 行与文件数。
+- **C. 素材导入与真实性**：PNG、JPEG、WebP 真实图片经浏览器 multipart 上传成功入库并写入正确 `width/height/mime_type/byte_size/sha256`，文件落在 `assets/images/`（2-T2 实施时将素材库通用图片目录定为与 `assets/fonts/` 对称的 `assets/images/`，避免通用道具/背景图片混入角色专用目录，所有落盘、哈希、安全断言强度不变）；扩展名伪装（如把 `.txt` 改名 `.png`）、截断图片、超大文件、路径穿越文件名均被明确拒绝且不残留 DB 行或 `pending` 账本；相同图片字节重复上传返回 `deduplicated=true` 且不新增 `assets` 行与文件数。
 - **D. 素材不可变版本与引用保护**：对已被部件引用的素材执行「替换文件」产生 `asset_revision=2`，旧版本文件与 `asset_revisions` v1 行完整保留，部件绑定的 `asset_revision` 仍为 1、`asset_references` 仍指向 `(asset_id, 1)`，按 `asset_revision=1` 读取的预览内容哈希等于旧图；执行部件「升级到最新素材版本」并保存后，部件 `asset_revision` 与 `asset_references` 才变为 2。被引用素材移除登记返回 `409 ASSET_IN_USE` 且引用清单包含对应角色与部件；无引用素材可移除登记且磁盘原文件不被物理删除。手工移走图片文件或篡改内容后，缺失/哈希异常检测明确报出对应资产 ID 与异常类型。
 - **E. 角色模型、父子变换与显示尺寸**：支持非中心锚点、父子嵌套旋转缩放、负 `scale_x` 镜像；世界矩阵与 1A 变换内核一致；修改显示宽度只改 `scale_x`（保留镜像正负号），`base_width` 不变；`lock_aspect_ratio=true` 时 `scale_y` 按比例联动且符号保留，`false` 时 `scale_y` 不变（前后端共享向量测试误差 `<1e-6`）。自环、A→B→A 循环、缺失父级、跨角色父级、重复部件 ID、引用不存在的 `(asset_id, asset_revision)` 均明确报错且不落库。
 - **F. 角色乐观锁、幂等与事务一致性**：同角色 `base_revision` 过期保存返回 `409 REVISION_CONFLICT` 且 `details.current_revision` 为最新值；相同 `command_id` 相同内容重放不递增 revision，不同内容抛 `COMMAND_CONFLICT`；角色保存不修改项目 `project_meta.revision`（两聚合独立版本号），项目保存也不修改角色 `revision`。保存成功后角色表、部件表、`asset_references` 与 `characters/<id>.json` 三者一致。

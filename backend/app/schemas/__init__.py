@@ -8,6 +8,20 @@ from pydantic import TypeAdapter
 from app.renderers.ir import RenderNode, RenderSceneSnapshot
 
 from .asset import AssetEntity, AssetReference, AssetVersion, ResourceRef
+from .asset_library import (
+    AssetImportResult,
+    AssetIntegrityIssueItem,
+    AssetIntegrityReport,
+    AssetLibraryItem,
+    AssetLibraryPage,
+    AssetLibraryReferenceItem,
+    AssetReferencesResponse,
+    AssetVersionItem,
+    AssetVersionListResponse,
+    RemoveAssetResult,
+    ReplaceAssetVersionResult,
+    UpdateAssetMetaRequest,
+)
 from .api import AdapterSwitchConfig, ApiErrorPayload, ApiWarning, ErrorDetailItem, ErrorResponse
 from .base import EntityMeta
 from .character import (
@@ -147,6 +161,18 @@ SCHEMA_EXPORTS: dict[str, Any] = {
     "CharacterDeleteResult": CharacterDeleteResult,
     "CharacterSnapshotFile": CharacterSnapshotFile,
     "CharacterSnapshotStatusResponse": CharacterSnapshotStatusResponse,
+    "AssetLibraryItem": AssetLibraryItem,
+    "AssetLibraryPage": AssetLibraryPage,
+    "AssetVersionItem": AssetVersionItem,
+    "AssetVersionListResponse": AssetVersionListResponse,
+    "AssetLibraryReferenceItem": AssetLibraryReferenceItem,
+    "AssetReferencesResponse": AssetReferencesResponse,
+    "AssetImportResult": AssetImportResult,
+    "ReplaceAssetVersionResult": ReplaceAssetVersionResult,
+    "UpdateAssetMetaRequest": UpdateAssetMetaRequest,
+    "RemoveAssetResult": RemoveAssetResult,
+    "AssetIntegrityIssueItem": AssetIntegrityIssueItem,
+    "AssetIntegrityReport": AssetIntegrityReport,
     "FontLicenseInfo": FontLicenseInfo,
     "FontRef": FontRef,
     "FontEntity": FontEntity,

@@ -1,0 +1,125 @@
+{
+  "$defs": {
+    "AssetLibraryReferenceItem": {
+      "additionalProperties": false,
+      "properties": {
+        "character_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Character Id"
+        },
+        "character_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Character Name"
+        },
+        "component_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Component Id"
+        },
+        "component_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Component Name"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "ref_role": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Ref Role",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_type": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Source Type",
+          "type": "string"
+        },
+        "target_asset_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Target Asset Id",
+          "type": "string"
+        },
+        "target_asset_revision": {
+          "minimum": 1,
+          "title": "Target Asset Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_type",
+        "source_id",
+        "ref_role",
+        "target_asset_id",
+        "target_asset_revision",
+        "label"
+      ],
+      "title": "AssetLibraryReferenceItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "asset_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "references": {
+      "items": {
+        "$ref": "#/$defs/AssetLibraryReferenceItem"
+      },
+      "title": "References",
+      "type": "array"
+    },
+    "removable": {
+      "title": "Removable",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "asset_id",
+    "removable"
+  ],
+  "title": "AssetReferencesResponse",
+  "type": "object"
+}

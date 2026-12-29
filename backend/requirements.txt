@@ -6,3 +6,4 @@ httpx==0.29.0
 fonttools==4.69.1
 brotli==1.2.1
 python-multipart==0.0.37
+pillow==13.0.0

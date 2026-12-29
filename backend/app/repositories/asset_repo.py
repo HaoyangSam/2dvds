@@ -43,18 +43,84 @@ def insert_asset_with_initial_version(
     relative_path: str,
     original_filename: str | None,
     created_at: str,
+    width: int | None = None,
+    height: int | None = None,
+    contains_text: bool | None = None,
+    tags: list[str] | None = None,
+    owner_character_id: str | None = None,
 ) -> None:
     conn.execute(
         "INSERT INTO assets (asset_id, asset_type, owner_character_id, current_revision, sha256, byte_size, mime_type, source, "
         "contains_text, tags_json, name, original_filename, created_at, updated_at) "
-        "VALUES (?, ?, NULL, 1, ?, ?, ?, ?, NULL, '[]', ?, ?, ?, ?)",
-        (asset_id, asset_type, sha256, byte_size, mime_type, source, name, original_filename, created_at, created_at),
+        "VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            asset_id, asset_type, owner_character_id, sha256, byte_size, mime_type, source,
+            contains_text, json.dumps(tags or [], ensure_ascii=False), name, original_filename, created_at, created_at,
+        ),
     )
     conn.execute(
-        "INSERT INTO asset_revisions (asset_id, asset_revision, relative_path, sha256, byte_size, created_at) "
-        "VALUES (?, 1, ?, ?, ?, ?)",
-        (asset_id, relative_path, sha256, byte_size, created_at),
+        "INSERT INTO asset_revisions (asset_id, asset_revision, relative_path, sha256, byte_size, width, height, created_at) "
+        "VALUES (?, 1, ?, ?, ?, ?, ?, ?)",
+        (asset_id, relative_path, sha256, byte_size, width, height, created_at),
     )
+
+
+def insert_asset_version(
+    conn: sqlite3.Connection,
+    *,
+    asset_id: str,
+    asset_revision: int,
+    relative_path: str,
+    sha256: str,
+    byte_size: int,
+    width: int | None,
+    height: int | None,
+    created_at: str,
+) -> None:
+    conn.execute(
+        "INSERT INTO asset_revisions (asset_id, asset_revision, relative_path, sha256, byte_size, width, height, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (asset_id, asset_revision, relative_path, sha256, byte_size, width, height, created_at),
+    )
+
+
+def update_asset_head(
+    conn: sqlite3.Connection,
+    *,
+    asset_id: str,
+    current_revision: int,
+    sha256: str,
+    byte_size: int,
+    mime_type: str,
+    original_filename: str | None,
+    updated_at: str,
+) -> None:
+    conn.execute(
+        "UPDATE assets SET current_revision=?, sha256=?, byte_size=?, mime_type=?, original_filename=?, updated_at=? WHERE asset_id=?",
+        (current_revision, sha256, byte_size, mime_type, original_filename, updated_at, asset_id),
+    )
+
+
+def update_asset_meta(
+    conn: sqlite3.Connection,
+    *,
+    asset_id: str,
+    name: str,
+    tags_json: str,
+    contains_text: bool | None,
+    updated_at: str,
+) -> None:
+    conn.execute(
+        "UPDATE assets SET name=?, tags_json=?, contains_text=?, updated_at=? WHERE asset_id=?",
+        (name, tags_json, contains_text, updated_at, asset_id),
+    )
+
+
+def delete_asset_rows(conn: sqlite3.Connection, asset_id: str) -> None:
+    """仅由服务层在确认无引用并在同一事务内调用；磁盘物理文件不在此处删除。"""
+    conn.execute("DELETE FROM asset_references WHERE target_asset_id=?", (asset_id,))
+    conn.execute("DELETE FROM asset_revisions WHERE asset_id=?", (asset_id,))
+    conn.execute("DELETE FROM assets WHERE asset_id=?", (asset_id,))
 
 
 def list_assets_page(conn: sqlite3.Connection, *, asset_type: str | None = None, offset: int = 0, limit: int = 50) -> tuple[list[sqlite3.Row], int]:

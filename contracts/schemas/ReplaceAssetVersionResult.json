@@ -1,0 +1,195 @@
+{
+  "$defs": {
+    "AssetLibraryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "asset_type": {
+          "enum": [
+            "image",
+            "svg",
+            "audio",
+            "font",
+            "effect",
+            "other"
+          ],
+          "title": "Asset Type",
+          "type": "string"
+        },
+        "byte_size": {
+          "minimum": 0,
+          "title": "Byte Size",
+          "type": "integer"
+        },
+        "contains_text": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Contains Text"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "current_revision": {
+          "minimum": 1,
+          "title": "Current Revision",
+          "type": "integer"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "mime_type": {
+          "title": "Mime Type",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "original_filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original Filename"
+        },
+        "owner_character_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Owner Character Id"
+        },
+        "reference_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Reference Count",
+          "type": "integer"
+        },
+        "relative_path": {
+          "title": "Relative Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "user_import",
+            "system_reference",
+            "created_internal",
+            "mock_interface"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "string"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        }
+      },
+      "required": [
+        "asset_id",
+        "name",
+        "asset_type",
+        "current_revision",
+        "sha256",
+        "byte_size",
+        "mime_type",
+        "source",
+        "relative_path",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "AssetLibraryItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "asset": {
+      "$ref": "#/$defs/AssetLibraryItem"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "new_revision": {
+      "minimum": 1,
+      "title": "New Revision",
+      "type": "integer"
+    },
+    "previous_revision": {
+      "minimum": 1,
+      "title": "Previous Revision",
+      "type": "integer"
+    },
+    "reused_existing_version": {
+      "default": false,
+      "title": "Reused Existing Version",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "asset",
+    "previous_revision",
+    "new_revision",
+    "message"
+  ],
+  "title": "ReplaceAssetVersionResult",
+  "type": "object"
+}
