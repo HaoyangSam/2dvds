@@ -33,6 +33,8 @@ export default function FontImportModal({ open, api, projectId, maxFontUploadMb,
     setFileList([]);
     setLastResult(null);
     setUploading(false);
+    setReviewed(false);
+    setNote('');
     onClose();
   };
 
@@ -65,13 +67,25 @@ export default function FontImportModal({ open, api, projectId, maxFontUploadMb,
         />
         <div>
           <Typography.Text strong>选择本地字体文件</Typography.Text>
+          {!reviewed && (
+            <div style={{ marginTop: 4 }}>
+              <Typography.Text type="secondary">请先勾选下方许可核对确认后再选择文件（未勾选禁止导入，按钮与后端双重拦截）。</Typography.Text>
+            </div>
+          )}
           <div style={{ marginTop: 8 }}>
             <Upload
               accept={FONT_UPLOAD_ACCEPT}
               maxCount={1}
+              disabled={!reviewed}
               fileList={fileList}
               customRequest={async (options) => {
                 const raw = options.file as File;
+                if (!reviewed) {
+                  const gateMsg = '请先勾选许可核对确认后再导入字体（confirm_license_reviewed=false）';
+                  message.error(gateMsg);
+                  options.onError?.(new Error(gateMsg));
+                  return;
+                }
                 const chk = checkFontFileExtension(raw.name);
                 if (!chk.ok) {
                   message.error(chk.reason);
@@ -100,7 +114,7 @@ export default function FontImportModal({ open, api, projectId, maxFontUploadMb,
               }}
               onChange={(info) => setFileList(info.fileList.slice(-1))}
             >
-              <Button icon={<UploadOutlined />} loading={uploading}>选择本地字体文件</Button>
+              <Button icon={<UploadOutlined />} loading={uploading} disabled={!reviewed}>选择本地字体文件</Button>
             </Upload>
           </div>
         </div>

@@ -37,5 +37,5 @@ try {
     Pop-Location
 }
 
-Write-Host "阶段 1A（1A-1～1A-4）全部统一回归验收通过。"
+Write-Host "阶段 1A 与阶段 1B 全部统一回归验收通过。"
 exit 0

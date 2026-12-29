@@ -170,7 +170,8 @@ def test_system_scan_ttc_fon_cache_increment_and_project_registration(tmp_path: 
         monkeypatch.setattr(font_service, "parse_font_face", spy_parse)
         monkeypatch.setattr(font_service, "num_faces_in_collection", spy_ttc)
         s2 = scan_system_fonts(app_db, font_dirs=[fdir])
-        assert s2.parsed_font_files == 0 and s2.cached_font_files_reused == 4
+        assert s2.parsed_font_files == 0 and s2.cached_font_files_reused == 3
+        assert s2.skipped_unsupported_files == 1 and s2.total_faces == s1.total_faces and s2.supported_faces == s1.supported_faces
         assert calls == {"parse": 0, "ttc": 0}
 
         p_default = client.get("/api/v1/system/fonts?limit=50").json()
@@ -219,11 +220,25 @@ def test_multipart_import_sanitize_magic_limits_dedup_and_preview_hash(tmp_path:
 
     client, proj, pid = _open_client(tmp_path, "imp")
     try:
-        # 1. 正常 TTF multipart 上传
-        r1 = client.post(
+        # 0. 未勾选许可确认（显式 false 与省略参数两种）一律 422 拒绝且零落盘
+        r_unchecked = client.post(
             f"/api/v1/projects/{pid}/fonts/import",
             files={"file": ("test.ttf", ttf_bytes, "font/ttf")},
             data={"user_license_note": "测试来源备注", "confirm_license_reviewed": "false"},
+        )
+        assert r_unchecked.status_code == 422 and r_unchecked.json()["error"]["code"] == "LICENSE_REVIEW_CONFIRMATION_REQUIRED"
+        r_omitted = client.post(
+            f"/api/v1/projects/{pid}/fonts/import",
+            files={"file": ("test.ttf", ttf_bytes, "font/ttf")},
+        )
+        assert r_omitted.status_code == 422 and r_omitted.json()["error"]["code"] == "LICENSE_REVIEW_CONFIRMATION_REQUIRED"
+        assert list((proj / "assets" / "fonts").iterdir()) == []
+
+        # 1. 勾选确认后正常 TTF multipart 上传
+        r1 = client.post(
+            f"/api/v1/projects/{pid}/fonts/import",
+            files={"file": ("test.ttf", ttf_bytes, "font/ttf")},
+            data={"user_license_note": "测试来源备注", "confirm_license_reviewed": "true"},
         )
         assert r1.status_code == 200, r1.text
         b1 = r1.json()
@@ -234,7 +249,7 @@ def test_multipart_import_sanitize_magic_limits_dedup_and_preview_hash(tmp_path:
         assert fpath1.is_file() and fpath1.read_bytes() == ttf_bytes
         assert f1["license"]["fs_type"] == 8 and "editable_embedding" in f1["license"]["fs_type_flags"]
         assert f1["license"]["embedded_license_text"] and f1["license"]["embedded_license_url"]
-        assert f1["license"]["user_reviewed_at"] is None
+        assert f1["license"]["user_reviewed_at"] is not None
         assert f1["license"]["user_license_note"] == "测试来源备注"
         for forbidden in ("commercial_license_granted", "allow_distribution", "is_commercial"):
             assert forbidden not in f1["license"]
@@ -254,6 +269,7 @@ def test_multipart_import_sanitize_magic_limits_dedup_and_preview_hash(tmp_path:
         rw = client.post(
             f"/api/v1/projects/{pid}/fonts/import",
             files={"file": ("w2.woff2", woff2_bytes, "font/woff2")},
+            data={"confirm_license_reviewed": "true"},
         )
         assert rw.status_code == 200, rw.text
         fw = rw.json()["font"]
@@ -266,7 +282,7 @@ def test_multipart_import_sanitize_magic_limits_dedup_and_preview_hash(tmp_path:
         evil_name = "C:\\fakepath\\..\\..\\evil.ttf"
         re = client.post(
             f"/api/v1/projects/{pid}/fonts/import",
-            files={"file": (evil_name, otf_bytes, "font/ttf")},
+            files={"file": (evil_name, otf_bytes, "font/ttf")}, data={"confirm_license_reviewed": "true"},
         )
         assert re.status_code == 200, re.text
         fe = re.json()["font"]
@@ -278,13 +294,13 @@ def test_multipart_import_sanitize_magic_limits_dedup_and_preview_hash(tmp_path:
         count_before = len(list((proj / "assets" / "fonts").iterdir()))
 
         # 4. 文本伪装 .ttf → 422，DB 与目录零残留
-        rf = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("fake.ttf", b"plain text not a font", "font/ttf")})
+        rf = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("fake.ttf", b"plain text not a font", "font/ttf")}, data={"confirm_license_reviewed": "true"})
         assert rf.status_code == 422 and rf.json()["error"]["code"] == "FONT_FILE_INVALID"
         # 5. 截断 TTF → 422
-        rt = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("cut.ttf", ttf_bytes[:40], "font/ttf")})
+        rt = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("cut.ttf", ttf_bytes[:40], "font/ttf")}, data={"confirm_license_reviewed": "true"})
         assert rt.status_code == 422 and rt.json()["error"]["code"] == "FONT_FILE_INVALID"
         # 6. .ttc 上传明确拒绝 → 422 提示未开放
-        rtc = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("pack.ttc", b"ttcf....", "font/ttf")})
+        rtc = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("pack.ttc", b"ttcf....", "font/ttf")}, data={"confirm_license_reviewed": "true"})
         assert rtc.status_code == 422 and rtc.json()["error"]["code"] == "FONT_COLLECTION_IMPORT_UNSUPPORTED"
 
         assert len(list((proj / "assets" / "fonts").iterdir())) == count_before
@@ -295,18 +311,18 @@ def test_multipart_import_sanitize_magic_limits_dedup_and_preview_hash(tmp_path:
         rset = client.put("/api/v1/system/settings", json={"max_font_upload_mb": 1})
         assert rset.status_code == 200 and rset.json()["max_font_upload_mb"] == 1
         big_bytes = ttf_bytes + b"\x00" * (1536 * 1024)
-        rb = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("big.ttf", big_bytes, "font/ttf")})
+        rb = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("big.ttf", big_bytes, "font/ttf")}, data={"confirm_license_reviewed": "true"})
         assert rb.status_code == 413 and rb.json()["error"]["code"] == "FONT_FILE_TOO_LARGE"
         # 绕过 Content-Length 预判直接测流式读取中止逻辑
         with pytest.raises(DomainError) as exc_stream:
-            import_font_upload(client.app.state.project_service, filename="big2.ttf", file_obj=io.BytesIO(big_bytes))
+            import_font_upload(client.app.state.project_service, filename="big2.ttf", file_obj=io.BytesIO(big_bytes), confirm_license_reviewed=True)
         assert exc_stream.value.code == "FONT_FILE_TOO_LARGE"
         assert list(incoming.iterdir()) == []
         assert len(list((proj / "assets" / "fonts").iterdir())) == count_before
         client.put("/api/v1/system/settings", json={"max_font_upload_mb": 50})
 
         # 8. 同内容二次上传去重：不新增字体文件，明确返回已关联提示
-        rdup = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("copy_of_same.ttf", ttf_bytes, "font/ttf")})
+        rdup = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("copy_of_same.ttf", ttf_bytes, "font/ttf")}, data={"confirm_license_reviewed": "true"})
         assert rdup.status_code == 200
         assert rdup.json()["deduplicated"] is True
         assert "已" in rdup.json()["message"]
@@ -335,7 +351,7 @@ def test_license_review_timestamp_only_and_system_font_no_file_distribution(tmp_
     ttf_bytes = build_test_font(tmp_path / "lic.ttf", family="Lic Font", fs_type=0x0004 | 0x0100)
     client, proj, pid = _open_client(tmp_path, "lic")
     try:
-        r = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("lic.ttf", ttf_bytes, "font/ttf")})
+        r = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("lic.ttf", ttf_bytes, "font/ttf")}, data={"confirm_license_reviewed": "true"})
         fid = r.json()["font"]["font_id"]
         upd = client.patch(
             f"/api/v1/projects/{pid}/fonts/{fid}/license",
@@ -363,7 +379,7 @@ def test_missing_check_three_states_and_reference_protection(tmp_path: Path) -> 
     ttf_bytes = build_test_font(tmp_path / "imp.ttf", family="Default Imp", fs_type=0)
     client, proj, pid = _open_client(tmp_path, "misscheck")
     try:
-        ri = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("imp.ttf", ttf_bytes, "font/ttf")}).json()["font"]
+        ri = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("imp.ttf", ttf_bytes, "font/ttf")}, data={"confirm_license_reviewed": "true"}).json()["font"]
         f_imp_id, asset_id = ri["font_id"], ri["font_asset_id"]
 
         # 设为默认字体：revision +1
@@ -391,7 +407,7 @@ def test_missing_check_three_states_and_reference_protection(tmp_path: Path) -> 
         assert (proj / ri["relative_path"]).is_file()
         assert client.get(f"/api/v1/projects/{pid}/fonts/{f_imp_id}").status_code == 404
         # 重新导入关联回去用于后续默认字体测试（走同哈希复用路径）
-        ri2 = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("imp.ttf", ttf_bytes, "font/ttf")}).json()["font"]
+        ri2 = client.post(f"/api/v1/projects/{pid}/fonts/import", files={"file": ("imp.ttf", ttf_bytes, "font/ttf")}, data={"confirm_license_reviewed": "true"}).json()["font"]
         f_imp_id = ri2["font_id"]
 
         # 场景 1：系统字体缺失 → missing + used_by，绝不自动改写 default_font_id

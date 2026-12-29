@@ -115,8 +115,10 @@ def _discover_system_font_files(font_dirs: list[Path] | None) -> list[Path]:
                     continue
     for p in candidates:
         try:
-            key = os.path.normcase(os.path.normpath(str(p.resolve())))
-            found[key] = Path(os.path.normpath(str(p.resolve())))
+            # 纯路径规范化去重：不调用 p.resolve() 触发 Windows Fonts 目录下近千次 NTFS 重解析点遍历（实测单次全量 ~2.6s）
+            norm_str = os.path.normpath(os.path.abspath(str(p)))
+            key = os.path.normcase(norm_str)
+            found.setdefault(key, Path(norm_str))
         except OSError:
             continue
     return sorted(found.values(), key=lambda x: str(x).lower())
@@ -177,6 +179,29 @@ def scan_system_fonts(app_db: AppDbService, *, font_dirs: list[Path] | None = No
     to_upsert: list[dict] = []
     paths_to_clear: list[str] = []
 
+    # 批量并发预计算未命中缓存字体的 SHA-256（hashlib 释放 GIL，磁盘读取并行；仅预计算哈希，不并发执行 SQLite 写事务）
+    uncached_hash_paths: list[Path] = []
+    for path in files:
+        if path.suffix.lower() in UNSUPPORTED_SCAN_EXTS:
+            continue
+        try:
+            st = path.stat()
+        except OSError:
+            continue
+        cached = cached_by_path.get(os.path.normpath(str(path)), [])
+        if cached and all(int(r["file_size"]) == st.st_size and abs(float(r["file_mtime"]) - st.st_mtime) < 1e-6 for r in cached):
+            continue
+        uncached_hash_paths.append(path)
+    sha_map: dict[str, str] = {}
+    if uncached_hash_paths:
+        from concurrent.futures import ThreadPoolExecutor
+
+        workers = min(8, max(2, (os.cpu_count() or 4) // 2))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            digests = list(pool.map(stream_sha256, uncached_hash_paths))
+        for p_item, digest in zip(uncached_hash_paths, digests):
+            sha_map[os.path.normpath(str(p_item))] = digest
+
     for path in files:
         norm_p = os.path.normpath(str(path))
         seen_paths.add(norm_p)
@@ -190,7 +215,7 @@ def scan_system_fonts(app_db: AppDbService, *, font_dirs: list[Path] | None = No
             unsupported_files += 1
             cached = cached_by_path.get(norm_p, [])
             if cached and all(int(r["file_size"]) == st.st_size and abs(float(r["file_mtime"]) - st.st_mtime) < 1e-6 for r in cached):
-                reused_files += 1
+                total_faces += len(cached)
             else:
                 paths_to_clear.append(norm_p)
                 to_upsert.append(_unsupported_row(path, st.st_size, st.st_mtime, now_str, "legacy_bitmap_font" if suffix == ".fon" else "unsupported_font_format"))
@@ -206,7 +231,7 @@ def scan_system_fonts(app_db: AppDbService, *, font_dirs: list[Path] | None = No
 
         paths_to_clear.append(norm_p)
         try:
-            sha = stream_sha256(path)
+            sha = sha_map.get(norm_p) or stream_sha256(path)
             faces_idx = list(range(num_faces_in_collection(path))) if suffix == ".ttc" else [0]
             file_faces = 0
             for fi in faces_idx:
@@ -559,6 +584,14 @@ def import_font_upload(
             "PROJECT_ID_MISMATCH",
             f"请求路径 project_id={expected_project_id} 与当前打开的项目 {open_pid} 不一致，已拒绝导入",
             category="conflict",
+            source="font_service",
+        )
+
+    if not confirm_license_reviewed:
+        raise DomainError(
+            "LICENSE_REVIEW_CONFIRMATION_REQUIRED",
+            "导入项目字体前必须由用户自行核对字体来源与使用/分发许可条款并勾选确认（未勾选禁止导入）",
+            category="validation",
             source="font_service",
         )
 
