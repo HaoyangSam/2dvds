@@ -1,0 +1,41 @@
+{
+  "description": "显示尺寸 <-> scale 换算共享测试向量（Python 与 TS 共用；容差 <1e-6，镜像保留符号）",
+  "tolerance": 1e-6,
+  "cases": [
+    {
+      "name": "normal_no_lock_width_only",
+      "geometry": {"base_width": 200, "base_height": 100},
+      "transform": {"scale_x": 1.0, "scale_y": 2.0, "lock_aspect_ratio": false},
+      "input": {"new_display_width": 300},
+      "expected": {"scale_x": 1.5, "scale_y": 2.0, "display_width": 300, "display_height": 200, "base_width": 200, "base_height": 100}
+    },
+    {
+      "name": "mirror_scale_x_preserved",
+      "geometry": {"base_width": 120, "base_height": 80},
+      "transform": {"scale_x": -1.5, "scale_y": 1.2, "lock_aspect_ratio": false},
+      "input": {"new_display_width": 240},
+      "expected": {"scale_x": -2.0, "scale_y": 1.2, "display_width": 240, "display_height": 96, "base_width": 120, "base_height": 80}
+    },
+    {
+      "name": "lock_aspect_from_width_with_mirror_y",
+      "geometry": {"base_width": 400, "base_height": 200},
+      "transform": {"scale_x": 1.0, "scale_y": -2.0, "lock_aspect_ratio": true},
+      "input": {"new_display_width": 600},
+      "expected": {"scale_x": 1.5, "scale_y": -1.5, "display_width": 600, "display_height": 300, "base_width": 400, "base_height": 200}
+    },
+    {
+      "name": "lock_aspect_from_height_with_mirror_x",
+      "geometry": {"base_width": 100, "base_height": 250},
+      "transform": {"scale_x": -2.0, "scale_y": 1.0, "lock_aspect_ratio": true},
+      "input": {"new_display_height": 500},
+      "expected": {"scale_x": -2.0, "scale_y": 2.0, "display_width": 200, "display_height": 500, "base_width": 100, "base_height": 250}
+    },
+    {
+      "name": "fractional_scale_and_size",
+      "geometry": {"base_width": 640, "base_height": 360},
+      "transform": {"scale_x": 0.5, "scale_y": 1.25, "lock_aspect_ratio": false},
+      "input": {"new_display_height": 180},
+      "expected": {"scale_x": 0.5, "scale_y": 0.5, "display_width": 320, "display_height": 180, "base_width": 640, "base_height": 360}
+    }
+  ]
+}

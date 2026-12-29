@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "copy_components": {
+      "default": true,
+      "title": "Copy Components",
+      "type": "boolean"
+    },
+    "lod_label": {
+      "pattern": "^[A-Za-z0-9_-]{1,40}$",
+      "title": "Lod Label",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "lod_label"
+  ],
+  "title": "DeriveLodRequest",
+  "type": "object"
+}

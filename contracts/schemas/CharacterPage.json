@@ -1,0 +1,110 @@
+{
+  "$defs": {
+    "CharacterListItem": {
+      "additionalProperties": false,
+      "properties": {
+        "character_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Character Id",
+          "type": "string"
+        },
+        "component_count": {
+          "minimum": 0,
+          "title": "Component Count",
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "family_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Family Id",
+          "type": "string"
+        },
+        "lod_label": {
+          "pattern": "^[A-Za-z0-9_-]{1,40}$",
+          "title": "Lod Label",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schema_version": {
+          "minimum": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "view_key": {
+          "default": "front",
+          "title": "View Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "character_id",
+        "family_id",
+        "lod_label",
+        "name",
+        "schema_version",
+        "revision",
+        "component_count",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "CharacterListItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/CharacterListItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "limit": {
+      "maximum": 200,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+    },
+    "offset": {
+      "minimum": 0,
+      "title": "Offset",
+      "type": "integer"
+    },
+    "total": {
+      "minimum": 0,
+      "title": "Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "total",
+    "offset",
+    "limit"
+  ],
+  "title": "CharacterPage",
+  "type": "object"
+}

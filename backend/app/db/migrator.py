@@ -19,7 +19,7 @@ PROJECT_MIGRATIONS_DIR = Path(__file__).resolve().parent / "project_migrations"
 # 应用级数据库 DVDS_HOME/app.db 迁移目录
 APP_MIGRATIONS_DIR = Path(__file__).resolve().parent / "app_migrations"
 LATEST_KNOWN_VERSION = 1
-LATEST_PROJECT_DB_VERSION = 2
+LATEST_PROJECT_DB_VERSION = 3
 LATEST_APP_DB_VERSION = 2
 
 
@@ -112,38 +112,68 @@ def current_db_version(conn: sqlite3.Connection, migrations_dir: Path = DEFAULT_
     return verify_applied_migrations(conn, discover_migrations(migrations_dir))
 
 
-def apply_migrations(
-    conn: sqlite3.Connection,
-    migrations_dir: Path = DEFAULT_MIGRATIONS_DIR,
-) -> int:
-    migrations = discover_migrations(migrations_dir)
-    _ensure_migrations_table(conn)
-    current_version = verify_applied_migrations(conn, migrations)
-    applied_rows = {int(r["version"]) for r in conn.execute("SELECT version FROM schema_migrations").fetchall()}
+def _apply_one_migration_in_tx(conn: sqlite3.Connection, mig: MigrationInfo) -> None:
+    """在当前已打开的事务内逐语句执行单个迁移文件并登记版本（不自行 BEGIN/COMMIT）。"""
+    sql_script = mig.path.read_text(encoding="utf-8")
+    # sqlite3 executescript 会隐式提交当前事务，因此逐语句 execute，由外层 immediate_transaction 保证原子性
+    for statement in _split_sql_statements(sql_script):
+        conn.execute(statement)
+    conn.execute(
+        "INSERT INTO schema_migrations (version, name, applied_at, checksum_sha256) VALUES (?, ?, ?, ?)",
+        (mig.version, mig.name, datetime.now(timezone.utc).isoformat(), mig.sha256),
+    )
 
-    for mig in migrations:
-        if mig.version in applied_rows:
-            continue
-        if mig.version <= current_version:
-            raise DomainError("MIGRATION_GAP_DETECTED", f"迁移版本存在缺口：{mig.version}", source="migrator")
-        sql_script = mig.path.read_text(encoding="utf-8")
-        # sqlite3 executescript 会隐式提交当前事务，因此先进入显式 BEGIN IMMEDIATE 再逐语句执行，
-        # 确保 0001 建表与 schema_migrations 记录在同一事务内原子提交。
-        with immediate_transaction(conn) as tx:
-            for statement in _split_sql_statements(sql_script):
-                tx.execute(statement)
-            tx.execute(
-                "INSERT INTO schema_migrations (version, name, applied_at, checksum_sha256) VALUES (?, ?, ?, ?)",
-                (mig.version, mig.name, datetime.now(timezone.utc).isoformat(), mig.sha256),
-            )
-        current_version = mig.version
 
+def _verify_db_health(conn: sqlite3.Connection) -> None:
     fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
     if fk_errors:
         raise DomainError("DB_FOREIGN_KEY_VIOLATION", f"数据库外键约束检查失败：{fk_errors[:3]}", category="database", source="migrator")
     check_row = conn.execute("PRAGMA integrity_check").fetchone()
     if not check_row or check_row[0] != "ok":
         raise DomainError("DB_INTEGRITY_CHECK_FAILED", "数据库 integrity_check 未通过", category="database", source="migrator")
+
+
+def apply_migrations(
+    conn: sqlite3.Connection,
+    migrations_dir: Path = DEFAULT_MIGRATIONS_DIR,
+    *,
+    atomic_batch: bool = False,
+) -> int:
+    """应用待执行迁移。
+
+    atomic_batch=False（默认，保持 1A 原语义）：每个迁移文件各自一个事务，前序文件已提交不回滚。
+    atomic_batch=True（项目库 ProjectService 使用）：本次所有待执行文件在同一外层 BEGIN IMMEDIATE
+    事务内执行并先做完整性检查再提交；任一文件失败或校验失败整批回滚，库版本与数据保持不变。
+    """
+    migrations = discover_migrations(migrations_dir)
+    _ensure_migrations_table(conn)
+    current_version = verify_applied_migrations(conn, migrations)
+    applied_rows = {int(r["version"]) for r in conn.execute("SELECT version FROM schema_migrations").fetchall()}
+
+    pending: list[MigrationInfo] = []
+    expected_next = current_version
+    for mig in migrations:
+        if mig.version in applied_rows:
+            continue
+        if mig.version != expected_next + 1:
+            raise DomainError("MIGRATION_GAP_DETECTED", f"迁移版本存在缺口或乱序：{mig.version}（当前 {expected_next}）", source="migrator")
+        pending.append(mig)
+        expected_next = mig.version
+
+    if atomic_batch:
+        with immediate_transaction(conn):
+            for mig in pending:
+                _apply_one_migration_in_tx(conn, mig)
+                current_version = mig.version
+            if pending:
+                _verify_db_health(conn)
+    else:
+        for mig in pending:
+            with immediate_transaction(conn) as tx:
+                _apply_one_migration_in_tx(tx, mig)
+            current_version = mig.version
+
+    _verify_db_health(conn)
     return current_version
 
 

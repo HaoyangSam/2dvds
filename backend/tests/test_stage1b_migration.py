@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from app.core.config import AppConfig
 from app.core.errors import DomainError
 from app.db.connection import DB_FILENAME, immediate_transaction, open_connection
-from app.db.migrator import DEFAULT_MIGRATIONS_DIR, PROJECT_MIGRATIONS_DIR, apply_migrations, current_db_version
+from app.db.migrator import DEFAULT_MIGRATIONS_DIR, LATEST_PROJECT_DB_VERSION, PROJECT_MIGRATIONS_DIR, apply_migrations, current_db_version
 from app.main import create_app
 from app.schemas.management import AppRuntimeSettingsPatch
 from app.schemas.persistence import SaveProjectRequest
@@ -67,7 +67,7 @@ def test_v1_upgrade_requires_confirmation_and_auto_backup_via_http(tmp_path: Pat
     # 只读预检：不修改库版本
     svc_inspect = ProjectService(cfg)
     info = svc_inspect.inspect_project(proj)
-    assert info.requires_migration is True and info.db_schema_version == 1 and info.target_db_schema_version == 2
+    assert info.requires_migration is True and info.db_schema_version == 1 and info.target_db_schema_version == LATEST_PROJECT_DB_VERSION
 
     app = create_app(cfg)
     with TestClient(app) as client:
@@ -87,7 +87,7 @@ def test_v1_upgrade_requires_confirmation_and_auto_backup_via_http(tmp_path: Pat
         assert body["project"]["revision"] == 3  # 原 revision 完整保留
         assert body["project"]["schema_version"] == 1  # 业务 schema_version 保持 1
         assert body["project"]["settings"]["width"] == 1280 and body["project"]["settings"]["fps_num"] == 30000
-        assert body["db_schema_version"] == 2 and body["migrated_from_db_version"] == 1
+        assert body["db_schema_version"] == LATEST_PROJECT_DB_VERSION and body["migrated_from_db_version"] == 1
         assert any(w["code"] == "DB_SCHEMA_MIGRATED" for w in body["warnings"])
 
         # project.json 与 SQLite 一致
@@ -128,7 +128,7 @@ def test_migration_mid_failure_rolls_back_and_pre_backup_can_restore(tmp_path: P
 
     real_apply = ps_mod.apply_migrations
 
-    def injected_failure(conn, migrations_dir=None):
+    def injected_failure(conn, migrations_dir=None, **kwargs):
         with immediate_transaction(conn) as tx:
             tx.execute("CREATE TABLE injected_half_way (id INTEGER)")
             tx.execute("UPDATE project_meta SET name='SHOULD_ROLL_BACK' WHERE id=1")
@@ -172,7 +172,7 @@ def test_default_font_validation_and_close_discards_drafts_and_appdb_settings(tm
     from app.schemas.persistence import CreateProjectRequest
 
     opened = svc.create_project(CreateProjectRequest(directory=str(tmp_path / "p"), name="P"))
-    assert opened.db_schema_version == 2 and opened.default_font_id is None
+    assert opened.db_schema_version == LATEST_PROJECT_DB_VERSION and opened.default_font_id is None
 
     # 通用 save_project 允许保存外部字体引用字符串（1A 兼容），后续由 missing-check 如实报告缺失；
     # 字体面板的“设为默认字体”严格校验由 font_service.set_default_font 负责（在 T2 测试中验证）。

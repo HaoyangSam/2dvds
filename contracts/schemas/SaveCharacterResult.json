@@ -1,0 +1,320 @@
+{
+  "$defs": {
+    "ApiWarning": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "suggestion": {
+          "default": "",
+          "title": "Suggestion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ApiWarning",
+      "type": "object"
+    },
+    "CharacterComponent": {
+      "additionalProperties": false,
+      "description": "角色内部一个部件（组件定义，父指针只在同一角色内有效）。",
+      "properties": {
+        "asset_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "asset_revision": {
+          "minimum": 1,
+          "title": "Asset Revision",
+          "type": "integer"
+        },
+        "component_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Component Id",
+          "type": "string"
+        },
+        "geometry": {
+          "$ref": "#/$defs/GeometrySize"
+        },
+        "layer": {
+          "$ref": "#/$defs/LayerState"
+        },
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "opacity": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Opacity",
+          "type": "number"
+        },
+        "parent_component_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Component Id"
+        },
+        "part_type": {
+          "pattern": "^[a-z][a-z0-9_]{0,31}$",
+          "title": "Part Type",
+          "type": "string"
+        },
+        "transform": {
+          "$ref": "#/$defs/Transform2D"
+        }
+      },
+      "required": [
+        "component_id",
+        "part_type",
+        "name",
+        "asset_id",
+        "asset_revision",
+        "geometry"
+      ],
+      "title": "CharacterComponent",
+      "type": "object"
+    },
+    "CharacterDefinition": {
+      "additionalProperties": false,
+      "description": "角色资产定义聚合（EntityMeta.id 即 character_id）。family_id 标识跨 LOD 共享的角色身份。",
+      "properties": {
+        "components": {
+          "items": {
+            "$ref": "#/$defs/CharacterComponent"
+          },
+          "maxItems": 2000,
+          "title": "Components",
+          "type": "array"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Description",
+          "type": "string"
+        },
+        "family_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Family Id",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "lod_label": {
+          "default": "default",
+          "pattern": "^[A-Za-z0-9_-]{1,40}$",
+          "title": "Lod Label",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schema_version": {
+          "minimum": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        },
+        "type": {
+          "const": "character",
+          "default": "character",
+          "title": "Type",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "view_key": {
+          "default": "front",
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "title": "View Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "schema_version",
+        "revision",
+        "created_at",
+        "updated_at",
+        "family_id"
+      ],
+      "title": "CharacterDefinition",
+      "type": "object"
+    },
+    "GeometrySize": {
+      "additionalProperties": false,
+      "description": "基础几何尺寸（属于对象自身数据，不因显示尺寸修改而改变）。",
+      "properties": {
+        "base_height": {
+          "exclusiveMinimum": 0,
+          "title": "Base Height",
+          "type": "number"
+        },
+        "base_width": {
+          "exclusiveMinimum": 0,
+          "title": "Base Width",
+          "type": "number"
+        }
+      },
+      "required": [
+        "base_width",
+        "base_height"
+      ],
+      "title": "GeometrySize",
+      "type": "object"
+    },
+    "LayerState": {
+      "additionalProperties": false,
+      "properties": {
+        "layer_order": {
+          "default": 0,
+          "title": "Layer Order",
+          "type": "integer"
+        },
+        "locked": {
+          "default": false,
+          "title": "Locked",
+          "type": "boolean"
+        },
+        "visible": {
+          "default": true,
+          "title": "Visible",
+          "type": "boolean"
+        }
+      },
+      "title": "LayerState",
+      "type": "object"
+    },
+    "Transform2D": {
+      "additionalProperties": false,
+      "description": "与 Konva offset 语义对齐的二维变换参数。",
+      "properties": {
+        "anchor_x": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Anchor X",
+          "type": "number"
+        },
+        "anchor_y": {
+          "default": 0.5,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Anchor Y",
+          "type": "number"
+        },
+        "lock_aspect_ratio": {
+          "default": false,
+          "title": "Lock Aspect Ratio",
+          "type": "boolean"
+        },
+        "rotation": {
+          "default": 0.0,
+          "title": "Rotation",
+          "type": "number"
+        },
+        "scale_x": {
+          "default": 1.0,
+          "title": "Scale X",
+          "type": "number"
+        },
+        "scale_y": {
+          "default": 1.0,
+          "title": "Scale Y",
+          "type": "number"
+        },
+        "x": {
+          "default": 0.0,
+          "title": "X",
+          "type": "number"
+        },
+        "y": {
+          "default": 0.0,
+          "title": "Y",
+          "type": "number"
+        }
+      },
+      "title": "Transform2D",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "character": {
+      "$ref": "#/$defs/CharacterDefinition"
+    },
+    "committed": {
+      "title": "Committed",
+      "type": "boolean"
+    },
+    "idempotent_replay": {
+      "default": false,
+      "title": "Idempotent Replay",
+      "type": "boolean"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "snapshot_synced": {
+      "title": "Snapshot Synced",
+      "type": "boolean"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/ApiWarning"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "committed",
+    "snapshot_synced",
+    "revision",
+    "character"
+  ],
+  "title": "SaveCharacterResult",
+  "type": "object"
+}

@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from app.core.config import AppConfig
 from app.core.errors import DomainError
 from app.db.connection import DB_FILENAME, immediate_transaction, open_connection
-from app.db.migrator import DEFAULT_MIGRATIONS_DIR, PROJECT_MIGRATIONS_DIR, apply_migrations, current_db_version
+from app.db.migrator import DEFAULT_MIGRATIONS_DIR, LATEST_PROJECT_DB_VERSION, PROJECT_MIGRATIONS_DIR, apply_migrations, current_db_version
 from app.main import create_app
 from app.services.project_service import ProjectService
 
@@ -107,7 +107,7 @@ def test_legacy_0001_upgrade_requires_confirm_preserves_revision_and_rolls_back(
     assert opened.project.id == info["project_id"]
     assert opened.project.revision == info["revision"] == 2
     assert opened.project.name == info["name"]
-    assert opened.migrated_from_db_version == 1 and opened.db_schema_version == 2
+    assert opened.migrated_from_db_version == 1 and opened.db_schema_version == LATEST_PROJECT_DB_VERSION
     bkp_dir = proj_dir / "backups"
     pre_migrate_backups = list(bkp_dir.glob("*pre_migrate*.sqlite3")) or list(bkp_dir.glob("*.sqlite3"))
     assert len(pre_migrate_backups) >= 1  # 迁移前保护备份真实存在
@@ -123,9 +123,9 @@ def test_legacy_0001_upgrade_requires_confirm_preserves_revision_and_rolls_back(
     svc2 = ProjectService(AppConfig(dvds_home=str(tmp_path / "home_fail"), enable_file_logging=False))
     import app.services.project_service as ps_module
 
-    bad_migs_dir = tmp_path / "migs_with_bad_0003"
+    bad_migs_dir = tmp_path / "migs_with_bad_0004"
     shutil.copytree(PROJECT_MIGRATIONS_DIR, bad_migs_dir)
-    (bad_migs_dir / "0003_fault_injection.sql").write_text(
+    (bad_migs_dir / "0004_fault_injection.sql").write_text(
         "CREATE TABLE partial_junk_table (id INTEGER NOT NULL);\n"
         "INSERT INTO table_that_does_not_exist_xyz VALUES (1);\n",
         encoding="utf-8",
@@ -133,7 +133,7 @@ def test_legacy_0001_upgrade_requires_confirm_preserves_revision_and_rolls_back(
 
     monkeypatch = pytest.MonkeyPatch()
     monkeypatch.setattr(ps_module, "PROJECT_MIGRATIONS_DIR", bad_migs_dir)
-    # open_project 内部按 LATEST_PROJECT_DB_VERSION(2) 判断 v1 需要迁移；调用真实 apply_migrations 跑至 0003 时失败
+    # open_project 内部按 LATEST_PROJECT_DB_VERSION(3) 判断 v1 需要迁移；从 v1 直升批处理至 0004 失败
     with pytest.raises(Exception):
         svc2.open_project(proj_fail, allow_migration=True)
     monkeypatch.undo()
@@ -141,8 +141,10 @@ def test_legacy_0001_upgrade_requires_confirm_preserves_revision_and_rolls_back(
     with closing(sqlite3.connect(proj_fail / DB_FILENAME)) as raw_conn:
         assert raw_conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         tables = {r[0] for r in raw_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        assert "partial_junk_table" not in tables, "0003 第一条建表语句未被回滚"
-        # 0003 在同一 open_project 调用中与 0002 分批执行：0002 各自原子提交，0003 原子回滚
+        assert "partial_junk_table" not in tables, "0004 第一条建表语句未被回滚"
+        # 阶段 2 起项目库迁移采用 atomic_batch=True：0002/0003/0004 整批原子回滚，DB 仍停留在 v1
+        assert "asset_references" not in tables and "characters" not in tables, "批内前序迁移未随失败整体回滚"
+        assert raw_conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 1
         assert raw_conn.execute("SELECT name, revision FROM project_meta").fetchone()[0] == info_fail["name"]
         assert int(raw_conn.execute("SELECT revision FROM project_meta").fetchone()[0]) == info_fail["revision"]
     # 失败前生成的 pre_migrate 保护备份存在且 integrity_check 通过

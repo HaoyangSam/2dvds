@@ -10,6 +10,19 @@ from app.renderers.ir import RenderNode, RenderSceneSnapshot
 from .asset import AssetEntity, AssetReference, AssetVersion, ResourceRef
 from .api import AdapterSwitchConfig, ApiErrorPayload, ApiWarning, ErrorDetailItem, ErrorResponse
 from .base import EntityMeta
+from .character import (
+    CharacterComponent,
+    CharacterDefinition,
+    CharacterDeleteResult,
+    CharacterListItem,
+    CharacterPage,
+    CharacterSnapshotFile,
+    CharacterSnapshotStatusResponse,
+    CreateCharacterRequest,
+    DeriveLodRequest,
+    SaveCharacterRequest,
+    SaveCharacterResult,
+)
 from .font import FontDependencyReport, FontEntity, FontLicenseInfo, FontRef
 from .geometry import Affine2D, DisplaySize, GeometrySize, HierarchyNode, LayerState, Transform2D
 from .reliability import (
@@ -123,6 +136,17 @@ SCHEMA_EXPORTS: dict[str, Any] = {
     "AssetVersion": AssetVersion,
     "AssetReference": AssetReference,
     "ResourceRef": ResourceRef,
+    "CharacterComponent": CharacterComponent,
+    "CharacterDefinition": CharacterDefinition,
+    "CharacterListItem": CharacterListItem,
+    "CharacterPage": CharacterPage,
+    "CreateCharacterRequest": CreateCharacterRequest,
+    "DeriveLodRequest": DeriveLodRequest,
+    "SaveCharacterRequest": SaveCharacterRequest,
+    "SaveCharacterResult": SaveCharacterResult,
+    "CharacterDeleteResult": CharacterDeleteResult,
+    "CharacterSnapshotFile": CharacterSnapshotFile,
+    "CharacterSnapshotStatusResponse": CharacterSnapshotStatusResponse,
     "FontLicenseInfo": FontLicenseInfo,
     "FontRef": FontRef,
     "FontEntity": FontEntity,

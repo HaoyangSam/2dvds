@@ -225,7 +225,7 @@ class ProjectService:
 
             try:
                 with closing(open_connection(db_path, busy_timeout_ms=self._config.sqlite_busy_timeout_ms)) as conn:
-                    apply_migrations(conn, PROJECT_MIGRATIONS_DIR)
+                    apply_migrations(conn, PROJECT_MIGRATIONS_DIR, atomic_batch=True)
                     with immediate_transaction(conn) as tx:
                         tx.execute(
                             "INSERT INTO project_meta (id, project_id, name, description, schema_version, revision, "
@@ -251,7 +251,7 @@ class ProjectService:
 
             self._root = project_dir
             self._session_id = session_id
-            for rel in ("assets/fonts", "characters/parts", "cache/.incoming", "scenes"):
+            for rel in ("assets/fonts", "characters/parts", "characters", "assets/characters/parts", "cache/.incoming", "scenes"):
                 (project_dir / rel).mkdir(parents=True, exist_ok=True)
             sync_warns = self._sync_snapshot(entity)
             try:
@@ -305,7 +305,7 @@ class ProjectService:
                     pre_backup_id = pre_bkp.backup_id
                     migrated_from = db_version
                     try:
-                        db_version = apply_migrations(conn, PROJECT_MIGRATIONS_DIR)
+                        db_version = apply_migrations(conn, PROJECT_MIGRATIONS_DIR, atomic_batch=True)
                     except Exception as mig_exc:
                         fk_check = conn.execute("PRAGMA integrity_check").fetchone()[0]
                         raise DomainError(
@@ -317,7 +317,7 @@ class ProjectService:
                             details={"pre_migrate_backup_id": pre_backup_id, "db_version_after_rollback": current_db_version(conn, PROJECT_MIGRATIONS_DIR)},
                         ) from mig_exc
                 if db_version < LATEST_PROJECT_DB_VERSION:
-                    db_version = apply_migrations(conn, PROJECT_MIGRATIONS_DIR)
+                    db_version = apply_migrations(conn, PROJECT_MIGRATIONS_DIR, atomic_batch=True)
                 with immediate_transaction(conn) as tx:
                     now_dt = utc_now()
                     cutoff_iso = _iso(now_dt - timedelta(seconds=self._config.session_timeout_sec))
@@ -337,7 +337,8 @@ class ProjectService:
                         (session_id, now_str, now_str),
                     )
 
-            (project_dir / "assets" / "fonts").mkdir(parents=True, exist_ok=True)
+            for rel_dir in ("assets/fonts", "characters", "assets/characters/parts"):
+                (project_dir / rel_dir).mkdir(parents=True, exist_ok=True)
             self._root = project_dir
             self._session_id = session_id
 
