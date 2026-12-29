@@ -487,6 +487,14 @@ def save_scene(service: ProjectService, scene_id: str, req: SaveSceneRequest) ->
 
         assert out_defn is not None
         synced, warns = _export_after_commit(service, out_defn, out_tl_info)
+        if out_removed > 0:
+            warns.append(
+                ApiWarning(
+                    code="TIMELINE_ORPHAN_EVENTS_REMOVED",
+                    message=f"已按显式确认在同一事务中清理 {out_removed} 条引用已移除场景节点的时间轴事件",
+                    suggestion="场景与时间轴快照均已同步更新，可在场景时间轴页核对剩余事件",
+                )
+            )
         return _to_save_result(
             out_defn, synced=synced, idempotent_replay=False, warns=warns,
             timeline_revision=out_tl_rev, removed_count=out_removed,

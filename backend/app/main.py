@@ -134,6 +134,7 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "UNALIGNED_FRAME_SPAN": 422,
     "ACTION_PRESET_NOT_FOUND": 404,
     "BUILTIN_PRESET_READONLY": 409,
+    "EXPRESSION_COMPONENT_NOT_FOUND": 422,
 }
 
 
@@ -343,6 +344,7 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     from app.api.v1 import assets as assets_routes
     from app.api.v1 import characters as characters_routes
     from app.api.v1 import fonts as fonts_routes
+    from app.api.v1 import motion as motion_routes
     from app.api.v1 import scenes as scenes_routes
     from app.api.v1 import system as system_routes
 
@@ -351,6 +353,7 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     app.include_router(assets_routes.router)
     app.include_router(characters_routes.router)
     app.include_router(scenes_routes.router)
+    app.include_router(motion_routes.router)
 
     # 1B 单端口生产部署：若前端已 npm run build 生成 frontend/dist，则由同一 Uvicorn 进程同时服务静态文件与 /api
     # 仅在 dist 目录已存在时挂载（绝不 mkdir、绝不产生文件系统副作用）；未打包 dist 时后端仍纯 API 模式独立可用
