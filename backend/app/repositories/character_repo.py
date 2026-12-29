@@ -83,19 +83,34 @@ def update_character_row(
 
 
 def insert_component_rows(conn: sqlite3.Connection, character_id: str, ordered_components: list[CharacterComponent]) -> None:
+    has_viseme = any(r["name"] == "viseme" for r in conn.execute("PRAGMA table_info(character_components)").fetchall())
     for c in ordered_components:
-        conn.execute(
-            "INSERT INTO character_components (component_id, character_id, part_type, name, parent_component_id, asset_id, asset_revision, "
-            "base_width, base_height, pos_x, pos_y, scale_x, scale_y, rotation_deg, anchor_x, anchor_y, lock_aspect_ratio, "
-            "layer_order, visible, locked, opacity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                c.component_id, character_id, c.part_type, c.name, c.parent_component_id, c.asset_id, c.asset_revision,
-                c.geometry.base_width, c.geometry.base_height,
-                c.transform.x, c.transform.y, c.transform.scale_x, c.transform.scale_y, c.transform.rotation,
-                c.transform.anchor_x, c.transform.anchor_y, int(c.transform.lock_aspect_ratio),
-                c.layer.layer_order, int(c.layer.visible), int(c.layer.locked), c.opacity,
-            ),
-        )
+        if has_viseme:
+            conn.execute(
+                "INSERT INTO character_components (component_id, character_id, part_type, name, parent_component_id, asset_id, asset_revision, "
+                "base_width, base_height, pos_x, pos_y, scale_x, scale_y, rotation_deg, anchor_x, anchor_y, lock_aspect_ratio, "
+                "layer_order, visible, locked, opacity, viseme) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    c.component_id, character_id, c.part_type, c.name, c.parent_component_id, c.asset_id, c.asset_revision,
+                    c.geometry.base_width, c.geometry.base_height,
+                    c.transform.x, c.transform.y, c.transform.scale_x, c.transform.scale_y, c.transform.rotation,
+                    c.transform.anchor_x, c.transform.anchor_y, int(c.transform.lock_aspect_ratio),
+                    c.layer.layer_order, int(c.layer.visible), int(c.layer.locked), c.opacity, c.viseme,
+                ),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO character_components (component_id, character_id, part_type, name, parent_component_id, asset_id, asset_revision, "
+                "base_width, base_height, pos_x, pos_y, scale_x, scale_y, rotation_deg, anchor_x, anchor_y, lock_aspect_ratio, "
+                "layer_order, visible, locked, opacity) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    c.component_id, character_id, c.part_type, c.name, c.parent_component_id, c.asset_id, c.asset_revision,
+                    c.geometry.base_width, c.geometry.base_height,
+                    c.transform.x, c.transform.y, c.transform.scale_x, c.transform.scale_y, c.transform.rotation,
+                    c.transform.anchor_x, c.transform.anchor_y, int(c.transform.lock_aspect_ratio),
+                    c.layer.layer_order, int(c.layer.visible), int(c.layer.locked), c.opacity,
+                ),
+            )
 
 
 def delete_component_references_for_character(conn: sqlite3.Connection, character_id: str) -> None:

@@ -101,6 +101,7 @@ def row_to_component(r: sqlite3.Row) -> CharacterComponent:
             locked=bool(r["locked"]),
         ),
         opacity=float(r["opacity"]),
+        viseme=(r["viseme"] if "viseme" in r.keys() else None),
     )
 
 
