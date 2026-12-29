@@ -6,6 +6,22 @@ export function characterAssemblyScope(characterId: string): string {
   return `character_assembly:${characterId}`;
 }
 
+export function sceneAssemblyScope(sceneId: string): string {
+  return `scene_assembly:${sceneId}`;
+}
+
+export function sceneTimelineScope(sceneId: string): string {
+  return `scene_timeline:${sceneId}`;
+}
+
+export function actionPresetScope(actionId: string): string {
+  return `action_preset:${actionId}`;
+}
+
+export function expressionMapScope(characterId: string): string {
+  return `expression_map:${characterId}`;
+}
+
 export class HistoryScopeManager<T extends object = Record<string, unknown>> {
   private readonly stacks = new Map<string, HistoryStack>();
   private readonly options: HistoryStackOptions;

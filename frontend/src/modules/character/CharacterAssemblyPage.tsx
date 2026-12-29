@@ -633,14 +633,32 @@ export default function CharacterAssemblyPage({
                 </Button>
                 {committed && (
                   <Popconfirm title="确认删除此角色定义？JSON 快照将移入隔离目录，素材原文件不受影响。" onConfirm={async () => {
-                    await api.deleteCharacter(project.id, committed.id);
-                    historyManager.clearScope(characterAssemblyScope(committed.id));
-                    setActiveCharId(null);
-                    setCommitted(null);
-                    setDraft(null);
-                    setCommittedDraft(null);
-                    await refreshList();
-                    message.success('角色已删除，软件生成的角色 JSON 已移入隔离区');
+                    try {
+                      await api.deleteCharacter(project.id, committed.id);
+                      historyManager.clearScope(characterAssemblyScope(committed.id));
+                      setActiveCharId(null);
+                      setCommitted(null);
+                      setDraft(null);
+                      setCommittedDraft(null);
+                      await refreshList();
+                      message.success('角色已删除，软件生成的角色 JSON 已移入隔离区');
+                    } catch (err) {
+                      if (err instanceof ApiClientError && err.code === 'CHARACTER_IN_USE') {
+                        const sceneInfo = err.details.map((d) => `${d.key}: ${d.value}`).join('；');
+                        Modal.error({
+                          title: '角色被场景引用，禁止删除（CHARACTER_IN_USE）',
+                          content: (
+                            <div data-testid="char-in-use-error">
+                              <p>{err.message}</p>
+                              {sceneInfo && <p>引用场景信息：{sceneInfo}</p>}
+                              <p>{err.suggestion ?? '请先移除场景中的该角色实例后再删除。'}</p>
+                            </div>
+                          ),
+                        });
+                      } else {
+                        Modal.error({ title: `删除角色失败${err instanceof ApiClientError ? `（${err.code}）` : ''}`, content: err instanceof Error ? err.message : String(err) });
+                      }
+                    }
                   }}>
                     <Button size="small" danger data-testid="delete-character-btn">删除</Button>
                   </Popconfirm>

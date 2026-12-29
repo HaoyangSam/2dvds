@@ -62,6 +62,26 @@ import type {
   SaveProjectResult,
   SessionStatusResponse,
   SessionTakeoverRequest,
+  ScenePage,
+  SceneDefinition,
+  SceneDeleteResult,
+  SceneSnapshotStatusResponse,
+  CreateSceneRequest,
+  SaveSceneRequest,
+  SaveSceneResult,
+  SceneTimelinePreviewRequest,
+  SceneTimelineView,
+  SceneTimelineSnapshotStatusResponse,
+  SaveSceneTimelineRequest,
+  SaveSceneTimelineResult,
+  RenderSceneSnapshotData,
+  ExpressionMapView,
+  SaveExpressionMapRequest,
+  ActionPreset,
+  ActionPresetListResponse,
+  ActionPresetDeleteResult,
+  CreateActionPresetRequest,
+  SaveActionPresetRequest,
 } from './types.ts';
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -566,5 +586,89 @@ export class ApiClient {
 
   retryCharacterSnapshot(projectId: string, characterId: string): Promise<SaveCharacterResult> {
     return this.request('POST', `/projects/${encodeURIComponent(projectId)}/characters/${encodeURIComponent(characterId)}/snapshot-retry`);
+  }
+
+  /* ---------------- 阶段 3：场景资产 API ---------------- */
+
+  listScenes(projectId: string, params: { q?: string; offset?: number; limit?: number } = {}): Promise<ScenePage> {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    qs.set('offset', String(params.offset ?? 0));
+    qs.set('limit', String(params.limit ?? 100));
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/scenes?${qs.toString()}`);
+  }
+
+  createScene(projectId: string, req: CreateSceneRequest): Promise<SaveSceneResult> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes`, req);
+  }
+
+  getScene(projectId: string, sceneId: string): Promise<SceneDefinition> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}`);
+  }
+
+  saveScene(projectId: string, sceneId: string, req: SaveSceneRequest): Promise<SaveSceneResult> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/save`, req);
+  }
+
+  deleteScene(projectId: string, sceneId: string): Promise<SceneDeleteResult> {
+    return this.request('DELETE', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}`);
+  }
+
+  previewSceneIrDraft(projectId: string, req: SceneTimelinePreviewRequest): Promise<RenderSceneSnapshotData> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/preview-ir`, req);
+  }
+
+  getSceneSnapshotStatus(projectId: string, sceneId: string): Promise<SceneSnapshotStatusResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/snapshot-status`);
+  }
+
+  retrySceneSnapshot(projectId: string, sceneId: string): Promise<SaveSceneResult> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/snapshot-retry`);
+  }
+
+  getTimelineSnapshotStatus(projectId: string, sceneId: string): Promise<SceneTimelineSnapshotStatusResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/timeline/snapshot-status`);
+  }
+
+  retryTimelineSnapshot(projectId: string, sceneId: string): Promise<SaveSceneResult> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/timeline/snapshot-retry`);
+  }
+
+  /* ---------------- 阶段 3：场景时间轴 API ---------------- */
+
+  getSceneTimeline(projectId: string, sceneId: string): Promise<SceneTimelineView> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/timeline`);
+  }
+
+  saveSceneTimeline(projectId: string, sceneId: string, req: SaveSceneTimelineRequest): Promise<SaveSceneTimelineResult> {
+    return this.request('PUT', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/timeline`, req);
+  }
+
+  /* ---------------- 阶段 3：表情映射 API ---------------- */
+
+  getExpressionMap(projectId: string, characterId: string): Promise<ExpressionMapView> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/characters/${encodeURIComponent(characterId)}/expression-map`);
+  }
+
+  saveExpressionMap(projectId: string, characterId: string, req: SaveExpressionMapRequest): Promise<ExpressionMapView> {
+    return this.request('PUT', `/projects/${encodeURIComponent(projectId)}/characters/${encodeURIComponent(characterId)}/expression-map`, req);
+  }
+
+  /* ---------------- 阶段 3：动作模板 API ---------------- */
+
+  listActionPresets(projectId: string): Promise<ActionPresetListResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/action-presets`);
+  }
+
+  createActionPreset(projectId: string, req: CreateActionPresetRequest): Promise<ActionPreset> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/action-presets`, req);
+  }
+
+  saveActionPreset(projectId: string, actionId: string, req: SaveActionPresetRequest): Promise<ActionPreset> {
+    return this.request('PUT', `/projects/${encodeURIComponent(projectId)}/action-presets/${encodeURIComponent(actionId)}`, req);
+  }
+
+  deleteActionPreset(projectId: string, actionId: string): Promise<ActionPresetDeleteResult> {
+    return this.request('DELETE', `/projects/${encodeURIComponent(projectId)}/action-presets/${encodeURIComponent(actionId)}`);
   }
 }

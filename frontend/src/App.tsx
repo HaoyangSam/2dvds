@@ -35,6 +35,9 @@ import { cloneValue } from './editor/patch.ts';
 import { WORKSPACE_NAV_ITEMS } from './workspace/navConfig.ts';
 import type { CharacterAssemblyDraft } from './modules/character/characterDraftModel.ts';
 import type { CharacterEditorHandle } from './modules/character/CharacterAssemblyPage.tsx';
+import type { SceneEditorHandle } from './modules/scene/SceneAssemblyPage.tsx';
+import type { MotionEditorHandle } from './modules/motion/MotionExpressionPage.tsx';
+import type { ActionPresetDraft, ExpressionMapDraft, SceneAssemblyDraft, SceneTimelineDraft } from './modules/motion/stage3DraftModel.ts';
 import {
   applyRecoveryContentToDraft,
   describeRecoveryDraft,
@@ -51,6 +54,8 @@ const FontPanel = lazy(() => import('./modules/font/FontPanel.tsx'));
 const HealthHardwareTab = lazy(() => import('./modules/system/HealthHardwareTab.tsx'));
 const CharacterAssemblyPage = lazy(() => import('./modules/character/CharacterAssemblyPage.tsx'));
 const AssetLibraryPage = lazy(() => import('./modules/library/AssetLibraryPage.tsx'));
+const SceneAssemblyPage = lazy(() => import('./modules/scene/SceneAssemblyPage.tsx'));
+const MotionExpressionPage = lazy(() => import('./modules/motion/MotionExpressionPage.tsx'));
 
 function makeCommandId(): string {
   const bytes = new Uint8Array(12);
@@ -100,10 +105,38 @@ export default function App() {
   const [charLifecycleEpoch, setCharLifecycleEpoch] = useState(0);
   const [charCloseGuardOpen, setCharCloseGuardOpen] = useState(false);
   const [charCloseBusy, setCharCloseBusy] = useState(false);
+  // 阶段 3 独立撤销作用域与生命周期隔离（不与 project_settings 或 character_assembly 串栈）
+  const sceneHistoryRef = useRef(new HistoryScopeManager<SceneAssemblyDraft>({ max_steps: 100, merge_window_ms: 500 }));
+  const sceneTimelineHistoryRef = useRef(new HistoryScopeManager<SceneTimelineDraft>({ max_steps: 100, merge_window_ms: 500 }));
+  const actionPresetHistoryRef = useRef(new HistoryScopeManager<ActionPresetDraft>({ max_steps: 100, merge_window_ms: 500 }));
+  const emHistoryRef = useRef(new HistoryScopeManager<ExpressionMapDraft>({ max_steps: 100, merge_window_ms: 500 }));
+  const [activeSceneHandle, setActiveSceneHandle] = useState<SceneEditorHandle | null>(null);
+  const activeSceneHandleRef = useRef<SceneEditorHandle | null>(null);
+  activeSceneHandleRef.current = activeSceneHandle;
+  const [activeMotionHandle, setActiveMotionHandle] = useState<MotionEditorHandle | null>(null);
+  const activeMotionHandleRef = useRef<MotionEditorHandle | null>(null);
+  activeMotionHandleRef.current = activeMotionHandle;
+  const [sceneDirty, setSceneDirty] = useState(false);
+  const sceneDirtyRef = useRef(false);
+  sceneDirtyRef.current = sceneDirty;
+  const [motionDirty, setMotionDirty] = useState(false);
+  const motionDirtyRef = useRef(false);
+  motionDirtyRef.current = motionDirty;
+  const [sceneLifecycleEpoch, setSceneLifecycleEpoch] = useState(0);
+  const [motionLifecycleEpoch, setMotionLifecycleEpoch] = useState(0);
+
   const clearAllWorkspaceHistories = useCallback(() => {
     charHistoryRef.current.clearAll();
+    sceneHistoryRef.current.clearAll();
+    sceneTimelineHistoryRef.current.clearAll();
+    actionPresetHistoryRef.current.clearAll();
+    emHistoryRef.current.clearAll();
     setCharacterDirty(false);
+    setSceneDirty(false);
+    setMotionDirty(false);
     setCharLifecycleEpoch((n) => n + 1);
+    setSceneLifecycleEpoch((n) => n + 1);
+    setMotionLifecycleEpoch((n) => n + 1);
   }, []);
   const [historyTick, setHistoryTick] = useState(0);
   const [savingState, setSavingState] = useState(false);
@@ -295,7 +328,7 @@ export default function App() {
     const c = committedRef.current;
     const d = draftRef.current;
     if (!c || !d || draftEquals(c, d)) {
-      if (characterDirtyRef.current) {
+      if (characterDirtyRef.current || sceneDirtyRef.current || motionDirtyRef.current) {
         setCharCloseGuardOpen(true);
         return;
       }
@@ -395,6 +428,16 @@ export default function App() {
       setHistoryTick((n) => n + 1);
       return;
     }
+    if (activeNavRef.current === 'scenes' && activeSceneHandleRef.current) {
+      activeSceneHandleRef.current.undo();
+      setHistoryTick((n) => n + 1);
+      return;
+    }
+    if (activeNavRef.current === 'motions' && activeMotionHandleRef.current) {
+      activeMotionHandleRef.current.undo();
+      setHistoryTick((n) => n + 1);
+      return;
+    }
     const cur = draftRef.current;
     if (!cur || !projectRef.current) {
       message.info('请先打开项目后再使用撤销功能');
@@ -414,6 +457,16 @@ export default function App() {
   const handleRedo = useCallback(() => {
     if (activeNavRef.current === 'characters' && activeCharHandleRef.current) {
       activeCharHandleRef.current.redo();
+      setHistoryTick((n) => n + 1);
+      return;
+    }
+    if (activeNavRef.current === 'scenes' && activeSceneHandleRef.current) {
+      activeSceneHandleRef.current.redo();
+      setHistoryTick((n) => n + 1);
+      return;
+    }
+    if (activeNavRef.current === 'motions' && activeMotionHandleRef.current) {
+      activeMotionHandleRef.current.redo();
       setHistoryTick((n) => n + 1);
       return;
     }
@@ -449,6 +502,10 @@ export default function App() {
         e.preventDefault();
         if (activeNavRef.current === 'characters' && activeCharHandleRef.current) {
           void activeCharHandleRef.current.save();
+        } else if (activeNavRef.current === 'scenes' && activeSceneHandleRef.current) {
+          void activeSceneHandleRef.current.save();
+        } else if (activeNavRef.current === 'motions' && activeMotionHandleRef.current) {
+          void activeMotionHandleRef.current.save();
         } else {
           void saveRef.current(false);
         }
@@ -863,6 +920,8 @@ export default function App() {
         break;
       case 'save':
         if (activeNavRef.current === 'characters' && activeCharHandleRef.current) void activeCharHandleRef.current.save();
+        else if (activeNavRef.current === 'scenes' && activeSceneHandleRef.current) void activeSceneHandleRef.current.save();
+        else if (activeNavRef.current === 'motions' && activeMotionHandleRef.current) void activeMotionHandleRef.current.save();
         else void doSave(false);
         break;
       case 'save-as':
@@ -911,6 +970,16 @@ export default function App() {
   const handleRegisterCharEditor = useCallback((h: CharacterEditorHandle | null) => {
     activeCharHandleRef.current = h;
     setActiveCharHandle(h);
+  }, []);
+
+  const handleRegisterSceneEditor = useCallback((h: SceneEditorHandle | null) => {
+    activeSceneHandleRef.current = h;
+    setActiveSceneHandle(h);
+  }, []);
+
+  const handleRegisterMotionEditor = useCallback((h: MotionEditorHandle | null) => {
+    activeMotionHandleRef.current = h;
+    setActiveMotionHandle(h);
   }, []);
 
   const snapshotColor =
@@ -1016,8 +1085,10 @@ export default function App() {
             {!leftCollapsed && (
               <div style={{ padding: 12 }}>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  阶段 2 已开放「项目主页」「角色资产」「素材库」；场景资产、动作与表情、视频制作保留诚实占位并标注计划阶段。
+                  阶段 3 已开放「项目主页」「角色资产」「场景资产」「动作与表情」「素材库」；仅「视频制作」保留诚实占位（计划阶段 5）。
                   {characterDirty && activeNav !== 'characters' ? <div style={{ marginTop: 6 }}><Tag color="gold">角色有未保存草稿</Tag></div> : null}
+                  {sceneDirty && activeNav !== 'scenes' ? <div style={{ marginTop: 6 }}><Tag color="gold">场景有未保存草稿</Tag></div> : null}
+                  {motionDirty && activeNav !== 'motions' ? <div style={{ marginTop: 6 }}><Tag color="gold">动作/表情有未保存草稿</Tag></div> : null}
                 </Typography.Text>
               </div>
             )}
@@ -1039,6 +1110,41 @@ export default function App() {
                       setActiveNav('library');
                       window.history.replaceState(null, '', '#library');
                     }}
+                  />
+                </Suspense>
+              </div>
+            )}
+            {project && (
+              <div style={{ display: activeNav === 'scenes' ? 'block' : 'none' }} data-testid="scenes-mount-wrapper">
+                <Suspense fallback={<Spin />}>
+                  <SceneAssemblyPage
+                    key={`${project.id}:${sceneLifecycleEpoch}`}
+                    api={api}
+                    project={project}
+                    isActive={activeNav === 'scenes'}
+                    sceneHistory={sceneHistoryRef.current}
+                    timelineHistory={sceneTimelineHistoryRef.current}
+                    onRegisterActiveEditor={handleRegisterSceneEditor}
+                    onDirtyChange={setSceneDirty}
+                    onOpenLibrary={() => { setActiveNav('library'); window.history.replaceState(null, '', '#library'); }}
+                  />
+                </Suspense>
+              </div>
+            )}
+            {project && (
+              <div style={{ display: activeNav === 'motions' ? 'block' : 'none' }} data-testid="motions-mount-wrapper">
+                <Suspense fallback={<Spin />}>
+                  <MotionExpressionPage
+                    key={`${project.id}:${motionLifecycleEpoch}`}
+                    api={api}
+                    project={project}
+                    isActive={activeNav === 'motions'}
+                    timelineHistory={sceneTimelineHistoryRef.current}
+                    presetHistory={actionPresetHistoryRef.current}
+                    emHistory={emHistoryRef.current}
+                    onRegisterActiveEditor={handleRegisterMotionEditor}
+                    onDirtyChange={setMotionDirty}
+                    onOpenScenes={() => { setActiveNav('scenes'); window.history.replaceState(null, '', '#scenes'); }}
                   />
                 </Suspense>
               </div>
@@ -1098,7 +1204,7 @@ export default function App() {
                   void openProjectDialog('open');
                 }}
               />
-            ) : activeNav === 'characters' ? null : activeNav === 'library' ? (
+            ) : activeNav === 'characters' || activeNav === 'scenes' || activeNav === 'motions' ? null : activeNav === 'library' ? (
               <Suspense fallback={<Spin />}>
                 <AssetLibraryPage api={api} project={project} />
               </Suspense>
@@ -1271,9 +1377,9 @@ export default function App() {
         </Space>
       </Modal>
 
-      {/* 角色未保存草稿关闭项目三选守卫 */}
+      {/* 角色/场景/动作未保存草稿关闭项目三选守卫 */}
       <Modal
-        title="当前角色有未保存草稿，关闭项目前请选择处理方式"
+        title="当前业务页有未保存草稿（角色 / 场景 / 时间轴 / 表情），关闭项目前请选择处理方式"
         open={charCloseGuardOpen}
         onCancel={() => setCharCloseGuardOpen(false)}
         footer={[
@@ -1283,21 +1389,26 @@ export default function App() {
             const ok = await performCloseSession();
             setCharCloseBusy(false);
             setCharCloseGuardOpen(false);
-            if (ok) message.success('已放弃未保存角色草稿并关闭项目');
-          }} data-testid="char-close-discard-btn">放弃角色草稿并关闭</Button>,
+            if (ok) message.success('已放弃未保存本地草稿并关闭项目');
+          }} data-testid="char-close-discard-btn">放弃草稿并关闭</Button>,
           <Button key="s" type="primary" loading={charCloseBusy} onClick={async () => {
             setCharCloseBusy(true);
-            const saved = activeCharHandleRef.current ? await activeCharHandleRef.current.save() : false;
+            let saved = true;
+            if (activeCharHandleRef.current) saved = (await activeCharHandleRef.current.save()) && saved;
+            if (activeSceneHandleRef.current) saved = (await activeSceneHandleRef.current.save()) && saved;
+            if (activeMotionHandleRef.current) saved = (await activeMotionHandleRef.current.save()) && saved;
             if (saved) {
               const ok = await performCloseSession();
-              if (ok) message.success('角色已保存并正常关闭项目');
+              if (ok) message.success('当前激活页草稿已保存并正常关闭项目');
+            } else {
+              Modal.info({ title: '部分草稿未保存或未关闭', content: '部分非激活业务页仍有未保存草稿（未注销编辑器已安全拦截关闭），请切回对应页面保存后再关闭。' });
             }
             setCharCloseBusy(false);
             setCharCloseGuardOpen(false);
-          }} data-testid="char-close-save-btn">保存角色并关闭</Button>,
+          }} data-testid="char-close-save-btn">保存草稿并关闭</Button>,
         ]}
       >
-        <Alert type="warning" showIcon message="未保存的角色本地草稿尚未写入 SQLite，选择「保存角色并关闭」会先保存角色再关闭项目。" />
+        <Alert type="warning" showIcon message="未保存的业务本地草稿尚未写入 SQLite。为避免丢失后台标签草稿，若后台页仍有 dirty 标记，系统不会静默关闭或误存项目设置。" />
       </Modal>
 
       {/* 关闭项目未保存三选 */}

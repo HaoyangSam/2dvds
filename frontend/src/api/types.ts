@@ -1,4 +1,5 @@
 /** 与后端 1A-2 / 1A-3 API 响应及请求 Schema 对齐的前端 TypeScript 类型。 */
+import type { Affine2D, LayerState, GeometrySize, TimeSpan, Transform2D } from '../types/core.ts';
 
 export interface ApiWarning {
   code: string;
@@ -721,4 +722,313 @@ export interface CharacterSnapshotStatusResponse {
   status: 'pending_export' | 'synced' | 'export_failed';
   content_sha256: string | null;
   last_error: string | null;
+}
+
+// ==================== 阶段 3：场景资产、动作与表情 ====================
+
+export type SceneNodeKind = 'background_image' | 'prop_image' | 'character_instance';
+
+export interface ColorValueData {
+  r: number;
+  g: number;
+  b: number;
+  a: number;
+}
+
+export interface CameraState {
+  x: number;
+  y: number;
+  zoom: number;
+  rotation_deg: number;
+}
+
+export type ExpressionName =
+  | 'normal'
+  | 'happy'
+  | 'sad'
+  | 'angry'
+  | 'surprised'
+  | 'hesitant'
+  | 'afraid'
+  | 'embarrassed';
+
+export const EXPRESSION_OPTIONS: ExpressionName[] = [
+  'normal', 'happy', 'sad', 'angry', 'surprised', 'hesitant', 'afraid', 'embarrassed',
+];
+
+export interface SceneNode {
+  node_id: string;
+  node_kind: SceneNodeKind;
+  name: string;
+  parent_node_id: string | null;
+  asset_id: string | null;
+  asset_revision: number | null;
+  character_id: string | null;
+  base_expression: ExpressionName;
+  geometry: GeometrySize;
+  transform: Transform2D;
+  layer: LayerState;
+  opacity: number;
+}
+
+export interface SceneDefinition {
+  id: string;
+  type: 'scene';
+  name: string;
+  description: string;
+  schema_version: number;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+  width: number;
+  height: number;
+  background_color: ColorValueData;
+  camera: CameraState;
+  nodes: SceneNode[];
+}
+
+export interface SceneListItem {
+  scene_id: string;
+  name: string;
+  revision: number;
+  width: number;
+  height: number;
+  node_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ScenePage {
+  items: SceneListItem[];
+  total: number;
+}
+
+export interface CreateSceneRequest {
+  name: string;
+  description?: string;
+  width?: number | null;
+  height?: number | null;
+  background_color?: ColorValueData | null;
+  camera?: CameraState | null;
+  nodes?: SceneNode[];
+  command_id: string;
+}
+
+export interface SaveSceneRequest {
+  base_revision: number;
+  command_id: string;
+  name: string;
+  description?: string;
+  width: number;
+  height: number;
+  background_color: ColorValueData;
+  camera: CameraState;
+  nodes: SceneNode[];
+  remove_orphan_timeline_events?: boolean;
+}
+
+export interface SaveSceneResult {
+  committed: boolean;
+  snapshot_synced: boolean;
+  idempotent_replay: boolean;
+  revision: number;
+  scene: SceneDefinition;
+  timeline_revision?: number | null;
+  removed_timeline_event_count?: number;
+  warnings: ApiWarning[];
+}
+
+export interface SceneDeleteResult {
+  deleted: boolean;
+  scene_id: string;
+  quarantined_files: string[];
+}
+
+export interface SceneSnapshotStatusResponse {
+  scene_id: string;
+  relative_path: string;
+  db_revision: number;
+  snapshot_revision: number | null;
+  file_revision: number | null;
+  status: 'pending_export' | 'synced' | 'export_failed';
+  content_sha256: string | null;
+  last_error: string | null;
+}
+
+export interface SceneTimelineSnapshotStatusResponse {
+  scene_id: string;
+  relative_path: string;
+  db_revision: number;
+  snapshot_revision: number | null;
+  file_revision: number | null;
+  status: 'pending_export' | 'synced' | 'export_failed';
+  content_sha256: string | null;
+  last_error: string | null;
+}
+
+// ---- 表情映射 ----
+
+export interface ExpressionPartOverride {
+  component_id: string;
+  asset_id?: string | null;
+  asset_revision?: number | null;
+  override_x?: number | null;
+  override_y?: number | null;
+  override_scale_x?: number | null;
+  override_scale_y?: number | null;
+  override_rotation?: number | null;
+  override_opacity?: number | null;
+  override_visible?: boolean | null;
+}
+
+export interface ExpressionMapping {
+  expression: ExpressionName;
+  overrides: ExpressionPartOverride[];
+}
+
+export interface ExpressionMapView {
+  character_id: string;
+  exists: boolean;
+  revision: number;
+  expressions: ExpressionMapping[];
+  updated_at: string | null;
+  idempotent_replay: boolean;
+}
+
+export interface SaveExpressionMapRequest {
+  base_revision: number;
+  command_id: string;
+  expressions: ExpressionMapping[];
+}
+
+// ---- 动作模板 ----
+
+export interface TransformMotionParams {
+  kind: 'transform';
+  target_x?: number | null;
+  target_y?: number | null;
+  target_scale_x?: number | null;
+  target_scale_y?: number | null;
+  target_rotation?: number | null;
+  target_opacity?: number | null;
+}
+
+export interface ExpressionEventParams {
+  kind: 'expression';
+  expression: ExpressionName;
+}
+
+export interface CameraMotionParams {
+  kind: 'camera_pan' | 'camera_zoom' | 'camera_shake';
+  target_x?: number | null;
+  target_y?: number | null;
+  target_zoom?: number | null;
+  seed?: number | null;
+}
+
+export type ActionPresetEvent =
+  | { kind: 'motion'; channel: 'position' | 'rotation' | 'scale' | 'opacity'; span: TimeSpan; easing: string; priority: number; allow_overlap: boolean; params: TransformMotionParams }
+  | { kind: 'expression'; channel: 'expression'; span: TimeSpan; easing: string; priority: number; allow_overlap: boolean; params: ExpressionEventParams }
+  | { kind: 'camera'; channel: 'camera'; span: TimeSpan; easing: string; priority: number; allow_overlap: boolean; params: CameraMotionParams };
+
+export interface ActionPreset {
+  action_id: string;
+  builtin: boolean;
+  name: string;
+  description: string;
+  duration_us: number;
+  events: ActionPresetEvent[];
+  schema_version: number;
+  revision: number;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface ActionPresetListResponse {
+  builtin_items: ActionPreset[];
+  custom_items: ActionPreset[];
+}
+
+export interface CreateActionPresetRequest {
+  name: string;
+  description?: string;
+  duration_us: number;
+  events: ActionPresetEvent[];
+  command_id: string;
+}
+
+export interface SaveActionPresetRequest {
+  base_revision: number;
+  command_id: string;
+  name: string;
+  description?: string;
+  duration_us: number;
+  events: ActionPresetEvent[];
+}
+
+export interface ActionPresetDeleteResult {
+  deleted: boolean;
+  action_id: string;
+}
+
+// ---- 场景时间轴 ----
+
+export type TimelineEventData =
+  | { id: string; target_instance_id: string; track_id: string; channel: string; span: TimeSpan; anchor: { anchor_mode: 'absolute' | 'audio_relative'; audio_clip_instance_id?: string | null; offset_us?: number }; priority: number; allow_overlap: boolean; easing: string; event_kind: 'motion'; params: TransformMotionParams }
+  | { id: string; target_instance_id: string; track_id: string; channel: string; span: TimeSpan; anchor: { anchor_mode: 'absolute' | 'audio_relative'; audio_clip_instance_id?: string | null; offset_us?: number }; priority: number; allow_overlap: boolean; easing: string; event_kind: 'expression'; params: ExpressionEventParams }
+  | { id: string; target_instance_id: string; track_id: string; channel: string; span: TimeSpan; anchor: { anchor_mode: 'absolute' | 'audio_relative'; audio_clip_instance_id?: string | null; offset_us?: number }; priority: number; allow_overlap: boolean; easing: string; event_kind: 'camera'; params: CameraMotionParams };
+
+export interface SceneTimelineView {
+  scene_id: string;
+  exists: boolean;
+  duration_us: number;
+  events: TimelineEventData[];
+  revision: number;
+  updated_at: string | null;
+  idempotent_replay: boolean;
+}
+
+export interface SaveSceneTimelineRequest {
+  base_revision: number;
+  command_id: string;
+  duration_us: number;
+  events: TimelineEventData[];
+}
+
+export interface SaveSceneTimelineResult {
+  committed: boolean;
+  snapshot_synced: boolean;
+  idempotent_replay: boolean;
+  revision: number;
+  timeline: SceneTimelineView;
+  warnings: ApiWarning[];
+}
+
+export interface SceneTimelinePreviewRequest {
+  scene: SceneDefinition;
+  timeline_events: TimelineEventData[];
+  time_us: number;
+  frame_index?: number | null;
+  seed?: number;
+}
+
+export interface RenderNodeData {
+  id: string;
+  kind: 'background' | 'image' | 'character_part';
+  local_matrix: Affine2D;
+  world_matrix: Affine2D;
+  opacity: number;
+  layer_path: number[];
+  visible: boolean;
+  color?: ColorValueData | null;
+  asset_ref?: { kind: string; asset_id: string; asset_revision: number } | null;
+}
+
+export interface RenderSceneSnapshotData {
+  scene_id: string;
+  time_us: number;
+  frame_index: number | null;
+  media: ProjectMediaSettings;
+  seed: number;
+  nodes: RenderNodeData[];
 }

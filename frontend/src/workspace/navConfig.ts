@@ -82,10 +82,10 @@ export interface WorkspaceNavItem {
 }
 
 /**
- * 阶段 2 实际工作区导航配置（App.tsx 使用）：
+ * 阶段 3 实际工作区导航配置（App.tsx 使用）：
  * - 左侧导航严格仍为原 6 项；
- * - 「项目主页」「角色资产」「素材库」开放真实功能页；
- * - 场景资产（3）、动作与表情（3）、视频制作（5）保持“未实现 · 计划阶段 X”诚实占位。
+ * - 「项目主页」「角色资产」「场景资产」「动作与表情」「素材库」开放真实功能页；
+ * - 仅视频制作（5）保持“未实现 · 计划阶段 5”诚实占位。
  * 注：上方 LEFT_NAV_ITEMS 作为 1B 原始静态目录常量保留不改，使 1B 既有 Node 断言原样通过（对应标准 A）。
  */
 export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
@@ -106,16 +106,16 @@ export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   {
     key: 'scenes',
     label: '场景资产',
-    implemented: false,
-    stageLabel: '未实现 · 计划阶段 3',
-    description: '场景搭建、角色实例与图层排列将在后续场景阶段开放，当前阶段不提前实现。',
+    implemented: true,
+    stageLabel: null,
+    description: '场景搭建（背景/道具/角色实例/父子层级/显示尺寸换算）、不可变素材版本钉住与显式升级、实时预览',
   },
   {
     key: 'motions',
     label: '动作与表情',
-    implemented: false,
-    stageLabel: '未实现 · 计划阶段 3',
-    description: '动作模板注册、表情切换与动画时间轴编排将在动作与表情阶段开放。',
+    implemented: true,
+    stageLabel: null,
+    description: '角色表情映射、场景时间轴事件编排与重叠校验、动作模板库与实时求值播放预览',
   },
   {
     key: 'video',
