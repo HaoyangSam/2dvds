@@ -34,6 +34,11 @@ export interface EvalTimelineEvent {
     expression?: ExpressionName;
     target_zoom?: number | null;
     seed?: number | null;
+    start_chars?: number | null;
+    end_chars?: number | null;
+    from_char?: number;
+    to_char?: number;
+    color?: import('../../api/types.ts').ColorValueData;
   };
 }
 
@@ -368,8 +373,8 @@ export interface TimelineClientValidationResult {
 export function validateSceneTimelineClient(nodes: SceneNode[], events: EvalTimelineEvent[], fpsNum: number, fpsDen: number): TimelineClientValidationResult {
   const kindById = new Map(nodes.map((n) => [n.node_id, n.node_kind]));
   for (const ev of events) {
-    if (ev.event_kind !== 'motion' && ev.event_kind !== 'expression' && ev.event_kind !== 'camera') {
-      return { ok: false, code: 'TIMELINE_EVENT_KIND_UNSUPPORTED', message: `阶段 3 时间轴不支持 ${ev.event_kind} 事件`, conflictEventIds: [ev.id], warningConflictIds: [] };
+    if (ev.event_kind !== 'motion' && ev.event_kind !== 'expression' && ev.event_kind !== 'camera' && ev.event_kind !== 'text') {
+      return { ok: false, code: 'TIMELINE_EVENT_KIND_UNSUPPORTED', message: `时间轴不支持 ${ev.event_kind} 事件`, conflictEventIds: [ev.id], warningConflictIds: [] };
     }
     if (ev.anchor?.anchor_mode && ev.anchor.anchor_mode !== 'absolute') {
       return { ok: false, code: 'TIMELINE_EVENT_KIND_UNSUPPORTED', message: `阶段 3 时间轴不支持锚点 ${ev.anchor.anchor_mode}`, conflictEventIds: [ev.id], warningConflictIds: [] };
@@ -382,6 +387,14 @@ export function validateSceneTimelineClient(nodes: SceneNode[], events: EvalTime
     }
     if (ev.event_kind === 'camera' && ev.target_instance_id !== CAMERA_TARGET_ID) {
       return { ok: false, code: 'TIMELINE_TARGET_TYPE_MISMATCH', message: `camera 目标必须为 ${CAMERA_TARGET_ID}`, conflictEventIds: [ev.id], warningConflictIds: [] };
+    }
+    if (ev.event_kind === 'text') {
+      if (!kindById.has(ev.target_instance_id) || kindById.get(ev.target_instance_id) !== 'text') {
+        return { ok: false, code: 'TIMELINE_TARGET_TYPE_MISMATCH', message: `text 目标必须是已存在的文字节点：${ev.target_instance_id}`, conflictEventIds: [ev.id], warningConflictIds: [] };
+      }
+      if (ev.channel !== 'typewriter' && ev.channel !== 'highlight') {
+        return { ok: false, code: 'TIMELINE_TARGET_TYPE_MISMATCH', message: `text 事件通道必须为 typewriter 或 highlight：${ev.channel}`, conflictEventIds: [ev.id], warningConflictIds: [] };
+      }
     }
   }
   const conflicts = detectChannelOverlaps(

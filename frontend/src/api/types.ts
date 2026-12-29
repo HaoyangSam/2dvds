@@ -728,7 +728,7 @@ export interface CharacterSnapshotStatusResponse {
 
 // ==================== 阶段 3：场景资产、动作与表情 ====================
 
-export type SceneNodeKind = 'background_image' | 'prop_image' | 'character_instance';
+export type SceneNodeKind = 'background_image' | 'prop_image' | 'character_instance' | 'text';
 
 export interface ColorValueData {
   r: number;
@@ -771,6 +771,7 @@ export interface SceneNode {
   transform: Transform2D;
   layer: LayerState;
   opacity: number;
+  text?: TextNodeContent | null;
 }
 
 export interface SceneDefinition {
@@ -827,6 +828,7 @@ export interface SaveSceneRequest {
   camera: CameraState;
   nodes: SceneNode[];
   remove_orphan_timeline_events?: boolean;
+  remove_orphan_subtitle_cues?: boolean;
 }
 
 export interface SaveSceneResult {
@@ -837,6 +839,7 @@ export interface SaveSceneResult {
   scene: SceneDefinition;
   timeline_revision?: number | null;
   removed_timeline_event_count?: number;
+  removed_subtitle_cue_count?: number;
   warnings: ApiWarning[];
 }
 
@@ -978,7 +981,8 @@ export interface ActionPresetDeleteResult {
 export type TimelineEventData =
   | { id: string; target_instance_id: string; track_id: string; channel: string; span: TimeSpan; anchor: { anchor_mode: 'absolute' | 'audio_relative'; audio_clip_instance_id?: string | null; offset_us?: number }; priority: number; allow_overlap: boolean; easing: string; event_kind: 'motion'; params: TransformMotionParams }
   | { id: string; target_instance_id: string; track_id: string; channel: string; span: TimeSpan; anchor: { anchor_mode: 'absolute' | 'audio_relative'; audio_clip_instance_id?: string | null; offset_us?: number }; priority: number; allow_overlap: boolean; easing: string; event_kind: 'expression'; params: ExpressionEventParams }
-  | { id: string; target_instance_id: string; track_id: string; channel: string; span: TimeSpan; anchor: { anchor_mode: 'absolute' | 'audio_relative'; audio_clip_instance_id?: string | null; offset_us?: number }; priority: number; allow_overlap: boolean; easing: string; event_kind: 'camera'; params: CameraMotionParams };
+  | { id: string; target_instance_id: string; track_id: string; channel: string; span: TimeSpan; anchor: { anchor_mode: 'absolute' | 'audio_relative'; audio_clip_instance_id?: string | null; offset_us?: number }; priority: number; allow_overlap: boolean; easing: string; event_kind: 'camera'; params: CameraMotionParams }
+  | { id: string; target_instance_id: string; track_id: string; channel: string; span: TimeSpan; anchor: { anchor_mode: 'absolute' | 'audio_relative'; audio_clip_instance_id?: string | null; offset_us?: number }; priority: number; allow_overlap: boolean; easing: string; event_kind: 'text'; params: TextTypewriterParamsData | TextHighlightParamsData };
 
 export interface SceneTimelineView {
   scene_id: string;
@@ -1012,6 +1016,8 @@ export interface SceneTimelinePreviewRequest {
   time_us: number;
   frame_index?: number | null;
   seed?: number;
+  subtitle_cues?: SubtitleCueData[] | null;
+  audio_anchor_starts_us?: AudioAnchorOffsetItem[];
 }
 
 export interface RenderNodeData {
@@ -1033,4 +1039,307 @@ export interface RenderSceneSnapshotData {
   media: ProjectMediaSettings;
   seed: number;
   nodes: RenderNodeData[];
+}
+
+
+// ==================== 阶段 4：文字系统与字幕轨 ====================
+
+export type TextKind = 'subtitle' | 'title' | 'label' | 'dialogue';
+export type TextBoxMode = 'fixed' | 'auto';
+export type TextOverflowPolicy = 'warn' | 'ellipsis';
+
+export interface FontRefData {
+  font_id: string;
+  source_type: 'system' | 'project_imported';
+}
+
+export interface StrokeStyleData {
+  color: ColorValueData;
+  width_px: number;
+}
+
+export interface ShadowStyleData {
+  color: ColorValueData;
+  offset_x_px: number;
+  offset_y_px: number;
+  blur_px: number;
+}
+
+export interface TextStyleData {
+  font: FontRefData;
+  font_size_px: number;
+  font_weight: number;
+  italic: boolean;
+  fill_color: ColorValueData;
+  stroke: StrokeStyleData | null;
+  shadow: ShadowStyleData | null;
+  opacity: number;
+  letter_spacing_px: number;
+  line_height_ratio: number;
+  align_horizontal: 'left' | 'center' | 'right';
+  align_vertical: 'top' | 'middle' | 'bottom';
+  wrap: boolean;
+  overflow_policy: TextOverflowPolicy;
+}
+
+export interface TextNodeContent {
+  text_kind: TextKind;
+  content: string;
+  box_mode: TextBoxMode;
+  style: TextStyleData;
+}
+
+export interface TextEntityData {
+  id: string;
+  name: string;
+  type: 'text';
+  schema_version: number;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+  text_kind: TextKind;
+  content: string;
+  geometry: GeometrySize;
+  box_mode: TextBoxMode;
+  transform: Transform2D;
+  layer: LayerState;
+  style: TextStyleData;
+}
+
+export interface UnsupportedCharItem {
+  character: string;
+  codepoint: number;
+  codepoint_hex: string;
+}
+
+export interface TextLayoutSegmentData {
+  text: string;
+  x_offset: number;
+  width_px: number;
+  source_start_char: number;
+  source_end_char: number;
+  is_ellipsis: boolean;
+}
+
+export interface TextLayoutLineData {
+  line_index: number;
+  text: string;
+  source_start_char: number;
+  source_end_char: number;
+  x_offset: number;
+  y_offset: number;
+  width_px: number;
+  is_truncated: boolean;
+  segments: TextLayoutSegmentData[];
+}
+
+export interface TextLayoutResultData {
+  layout_width: number;
+  layout_height: number;
+  content_width_px: number;
+  content_height_px: number;
+  line_height_px: number;
+  line_count: number;
+  total_grapheme_count: number;
+  rendered_grapheme_count: number;
+  overflow_x: boolean;
+  overflow_y: boolean;
+  overflowed: boolean;
+  overflow_px_x: number;
+  overflow_px_y: number;
+  truncated: boolean;
+  truncated_graphemes: number;
+  lines: TextLayoutLineData[];
+}
+
+export interface TextFaceInfoData {
+  family_name: string;
+  subfamily_name: string;
+  postscript_name: string;
+  face_index: number;
+  registered_weight: number;
+  requested_weight: number;
+}
+
+export interface TextNodeLayoutItem {
+  id: string;
+  ok: boolean;
+  font_status: 'resolved' | 'missing' | 'version_mismatch';
+  font_face_info: TextFaceInfoData | null;
+  layout: TextLayoutResultData | null;
+  unsupported_characters: UnsupportedCharItem[];
+  unsupported_features: string[];
+  warnings: ApiWarning[];
+  error_code: string | null;
+  message: string;
+}
+
+export interface TextNodeLayoutBatchResponse {
+  items: TextNodeLayoutItem[];
+  elapsed_ms: number;
+}
+
+export interface TextRenderPreviewRequest {
+  entity: TextEntityData;
+  scale?: number;
+}
+
+export interface TextRenderPreviewPngResult {
+  blob: Blob;
+  fontStatus: string;
+  lineCount: number;
+}
+
+export interface AudioAnchorData {
+  anchor_mode: 'absolute' | 'audio_relative';
+  audio_clip_instance_id: string | null;
+  offset_us: number;
+}
+
+export interface SubtitleCueData {
+  cue_id: string;
+  scene_id: string;
+  text_node_id: string;
+  content: string;
+  span: TimeSpan;
+  anchor: AudioAnchorData;
+  priority: number;
+  allow_overlap: boolean;
+  enabled: boolean;
+  note: string;
+}
+
+export interface AudioAnchorOffsetItem {
+  audio_clip_instance_id: string;
+  start_us: number;
+}
+
+export interface SubtitleTrackView {
+  scene_id: string;
+  exists: boolean;
+  revision: number;
+  cues: SubtitleCueData[];
+  updated_at: string | null;
+  idempotent_replay: boolean;
+}
+
+export interface SaveSubtitleTrackRequest {
+  base_revision: number;
+  command_id: string;
+  cues: SubtitleCueData[];
+  audio_anchor_starts_us?: AudioAnchorOffsetItem[];
+}
+
+export interface SaveSubtitleTrackResult {
+  committed: boolean;
+  snapshot_synced: boolean;
+  idempotent_replay: boolean;
+  revision: number;
+  track: SubtitleTrackView;
+  warnings: ApiWarning[];
+}
+
+export interface SubtitleTrackSnapshotStatusResponse {
+  scene_id: string;
+  relative_path: string;
+  db_revision: number;
+  snapshot_revision: number | null;
+  file_revision: number | null;
+  status: 'pending_export' | 'synced' | 'export_failed';
+  content_sha256: string | null;
+  last_error: string | null;
+}
+
+export interface SubtitleShiftRequest {
+  base_revision: number;
+  timeline_base_revision?: number | null;
+  text_node_id?: string | null;
+  delta_us: number;
+  sync_timeline_events?: boolean;
+  command_id: string;
+}
+
+export interface SubtitleShiftResult {
+  track_revision: number;
+  timeline_revision: number | null;
+  shifted_cue_count: number;
+  shifted_event_count: number;
+  track_snapshot_synced: boolean;
+  timeline_snapshot_synced: boolean;
+}
+
+export interface SrtParsedCue {
+  index_label: string;
+  content: string;
+  start_us: number;
+  duration_us: number;
+}
+
+export interface SrtParseResponse {
+  items: SrtParsedCue[];
+  count: number;
+}
+
+export interface SrtExportRequest {
+  audio_anchor_starts_us?: AudioAnchorOffsetItem[];
+}
+
+export interface TextPreflightRequest {
+  scene?: SceneDefinition | null;
+  timeline_events?: TimelineEventData[] | null;
+  subtitle_cues?: SubtitleCueData[] | null;
+  audio_anchor_starts_us?: AudioAnchorOffsetItem[];
+  time_us?: number;
+}
+
+export interface TextPreflightFontIssue {
+  font_id: string;
+  family_name: string;
+  source_type: string;
+  text_node_ids: string[];
+  cue_ids: string[];
+  message: string;
+}
+
+export interface TextPreflightTextIssue {
+  target_kind: 'text_node' | 'subtitle_cue';
+  text_node_id: string;
+  cue_id: string | null;
+  font_id: string;
+  overflow_px_x: number;
+  overflow_px_y: number;
+  truncated_graphemes: number;
+  characters: string[];
+  codepoints: string[];
+  features: string[];
+  message: string;
+}
+
+export interface TextPreflightReport {
+  ready: boolean;
+  scene_id: string;
+  checked_text_node_count: number;
+  checked_subtitle_cue_count: number;
+  missing_fonts: TextPreflightFontIssue[];
+  version_mismatch_fonts: TextPreflightFontIssue[];
+  overflow_items: TextPreflightTextIssue[];
+  ellipsis_truncated_items: TextPreflightTextIssue[];
+  unsupported_char_items: TextPreflightTextIssue[];
+  unsupported_feature_items: TextPreflightTextIssue[];
+  unresolved_audio_anchor_cues: string[];
+  warnings: ApiWarning[];
+}
+
+
+export interface TextTypewriterParamsData {
+  kind: 'typewriter';
+  start_chars: number;
+  end_chars: number | null;
+}
+
+export interface TextHighlightParamsData {
+  kind: 'subtitle_highlight';
+  from_char: number;
+  to_char: number;
+  color: ColorValueData;
 }

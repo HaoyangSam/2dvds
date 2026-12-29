@@ -89,3 +89,7 @@ export class HistoryScopeManager<T extends object = Record<string, unknown>> {
     for (const st of this.stacks.values()) st.clear();
   }
 }
+
+export function subtitleTrackScope(sceneId: string): string {
+  return `subtitle_track:${sceneId}`;
+}

@@ -38,6 +38,7 @@ import type { CharacterEditorHandle } from './modules/character/CharacterAssembl
 import type { SceneEditorHandle } from './modules/scene/SceneAssemblyPage.tsx';
 import type { MotionEditorHandle } from './modules/motion/MotionExpressionPage.tsx';
 import type { ActionPresetDraft, ExpressionMapDraft, SceneAssemblyDraft, SceneTimelineDraft } from './modules/motion/stage3DraftModel.ts';
+import type { SubtitleTrackDraft } from './modules/text/subtitleDraftModel.ts';
 import {
   applyRecoveryContentToDraft,
   describeRecoveryDraft,
@@ -110,6 +111,7 @@ export default function App() {
   const sceneTimelineHistoryRef = useRef(new HistoryScopeManager<SceneTimelineDraft>({ max_steps: 100, merge_window_ms: 500 }));
   const actionPresetHistoryRef = useRef(new HistoryScopeManager<ActionPresetDraft>({ max_steps: 100, merge_window_ms: 500 }));
   const emHistoryRef = useRef(new HistoryScopeManager<ExpressionMapDraft>({ max_steps: 100, merge_window_ms: 500 }));
+  const subtitleHistoryRef = useRef(new HistoryScopeManager<SubtitleTrackDraft>({ max_steps: 100, merge_window_ms: 500 }));
   const [activeSceneHandle, setActiveSceneHandle] = useState<SceneEditorHandle | null>(null);
   const activeSceneHandleRef = useRef<SceneEditorHandle | null>(null);
   activeSceneHandleRef.current = activeSceneHandle;
@@ -131,6 +133,7 @@ export default function App() {
     sceneTimelineHistoryRef.current.clearAll();
     actionPresetHistoryRef.current.clearAll();
     emHistoryRef.current.clearAll();
+    subtitleHistoryRef.current.clearAll();
     setCharacterDirty(false);
     setSceneDirty(false);
     setMotionDirty(false);
@@ -1145,6 +1148,7 @@ export default function App() {
                     timelineHistory={sceneTimelineHistoryRef.current}
                     onRegisterActiveEditor={handleRegisterSceneEditor}
                     onDirtyChange={setSceneDirty}
+                    onOpenFontPanel={() => { setActiveNav('home'); setHomeTabKey('fonts'); }}
                     onOpenLibrary={() => { setActiveNav('library'); window.history.replaceState(null, '', '#library'); }}
                   />
                 </Suspense>
@@ -1161,6 +1165,7 @@ export default function App() {
                     timelineHistory={sceneTimelineHistoryRef.current}
                     presetHistory={actionPresetHistoryRef.current}
                     emHistory={emHistoryRef.current}
+                    subtitleHistory={subtitleHistoryRef.current}
                     onRegisterActiveEditor={handleRegisterMotionEditor}
                     onDirtyChange={setMotionDirty}
                     onOpenScenes={() => { setActiveNav('scenes'); window.history.replaceState(null, '', '#scenes'); }}

@@ -6,7 +6,7 @@ import type { ApiClient } from '../../api/client.ts';
 import { ApiClientError } from '../../api/client.ts';
 import type {
   ActionPreset, ActionPresetEvent, AssetLibraryItem, CharacterDefinition, CharacterListItem, ExpressionMapView,
-  ExpressionName, ProjectEntity, SceneDefinition, SceneListItem, SceneTimelineView,
+  ExpressionName, ProjectEntity, ProjectFontItem, SceneDefinition, SceneListItem, SceneTimelineView,
 } from '../../api/types.ts';
 import { EXPRESSION_OPTIONS } from '../../api/types.ts';
 import { frameIndexFromUsExplicit, frameTimeUsExact } from '../../core/timebase.ts';
@@ -21,6 +21,8 @@ import {
 } from './stage3DraftModel.ts';
 import { CAMERA_TARGET_ID, evaluateTimelineAt, applyExpressionOverrides, validateSceneTimelineClient, type EvalTimelineEvent } from './sceneEvalModel.ts';
 import ScenePreviewKonva from '../scene/ScenePreviewKonva.tsx';
+import SubtitleTrackTab from './SubtitleTrackTab.tsx';
+import type { SubtitleTrackDraft } from '../text/subtitleDraftModel.ts';
 
 export interface MotionEditorHandle {
   save: () => Promise<boolean>;
@@ -85,18 +87,19 @@ interface TimelineTabProps {
   onHandle: (h: SubEditorHandle | null) => void;
   onDirtyReport: (dirty: boolean) => void;
   onOpenScenes: () => void;
+  projectFonts: ProjectFontItem[];
 }
 
-function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onDirtyReport, onOpenScenes }: TimelineTabProps) {
+function TimelineTab({ api, project, isActive, isVisible, projectFonts, history, onHandle, onDirtyReport, onOpenScenes }: TimelineTabProps) {
   const [scenes, setScenes] = useState<SceneListItem[]>([]);
   const [scene, setScene] = useState<SceneDefinition | null>(null);
   const [tlView, setTlView] = useState<SceneTimelineView | null>(null);
   const [draft, setDraft] = useState<SceneTimelineDraft | null>(null);
   const [committed, setCommitted] = useState<SceneTimelineDraft | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [newKind, setNewKind] = useState<'motion' | 'expression' | 'camera'>('motion');
+  const [newKind, setNewKind] = useState<'motion' | 'expression' | 'camera' | 'text'>('motion');
   const [newTarget, setNewTarget] = useState<string>('');
-  const [newChannel, setNewChannel] = useState<'position' | 'rotation' | 'scale' | 'opacity'>('position');
+  const [newChannel, setNewChannel] = useState<'position' | 'rotation' | 'scale' | 'opacity' | 'typewriter' | 'highlight'>('position');
   const [saving, setSaving] = useState(false);
   const [snapshotFailed, setSnapshotFailed] = useState(false);
 
@@ -388,6 +391,22 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
       const res = addTimelineEventToDraft(draft, ev);
       applyDraft({ ...res.next, duration_us: Math.max(draft.duration_us, dur) }, null, '添加 expression 事件');
       setSelectedEventId(res.eventId);
+    } else if (newKind === 'text') {
+      const textNodes = scene.nodes.filter((n) => n.node_kind === 'text');
+      const targetId = newTarget && textNodes.some((n) => n.node_id === newTarget) ? newTarget : textNodes[0]?.node_id;
+      if (!targetId) { message.warning('文字事件目标必须是文字节点：请先在场景页添加文字节点'); return; }
+      const ch = newChannel === 'highlight' ? 'highlight' : 'typewriter';
+      const params = ch === 'typewriter'
+        ? { kind: 'typewriter', start_chars: 0, end_chars: null }
+        : { kind: 'subtitle_highlight', from_char: 0, to_char: 4, color: { r: 1, g: 0.92, b: 0.2, a: 1 } };
+      const ev: EvalTimelineEvent = {
+        id: makeEvtId(), target_instance_id: targetId, track_id: ch === 'typewriter' ? 'trk_typewriter' : 'trk_highlight',
+        channel: ch, span: { mode: 'microsecond', start_us: 0, duration_us: 2_000_000 }, anchor: { anchor_mode: 'absolute' },
+        priority: 0, allow_overlap: false, easing: 'linear', event_kind: 'text', params,
+      };
+      const res = addTimelineEventToDraft(draft, ev);
+      applyDraft({ ...res.next, duration_us: Math.max(draft.duration_us, 2_000_000) }, null, `添加文字${ch === 'typewriter' ? '逐字' : '高亮'}事件`);
+      setSelectedEventId(res.eventId);
     } else {
       const ev: EvalTimelineEvent = {
         id: makeEvtId(), target_instance_id: CAMERA_TARGET_ID, track_id: 'trk_camera', channel: 'camera',
@@ -399,7 +418,7 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
     }
   };
 
-  const colorForEv = (ev: EvalTimelineEvent) => ev.event_kind === 'motion' ? '#1677ff' : ev.event_kind === 'expression' ? '#52c41a' : '#722ed1';
+  const colorForEv = (ev: EvalTimelineEvent) => ev.event_kind === 'motion' ? '#1677ff' : ev.event_kind === 'expression' ? '#52c41a' : ev.event_kind === 'text' ? '#eb2f96' : '#722ed1';
 
   return (
     <div data-testid="timeline-subtab">
@@ -427,13 +446,22 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
             <Col span={17}>
               <Card size="small" title="轨道时间标尺与事件色块" extra={
                 <Space wrap size={6}>
-                  <Select size="small" value={newKind} style={{ width: 120 }} onChange={(v) => { setNewKind(v); if (v === 'camera') setNewTarget(CAMERA_TARGET_ID); else if (v === 'expression') setNewTarget(scene.nodes.find((n) => n.node_kind === 'character_instance')?.node_id ?? ''); }} options={[{ value: 'motion', label: 'motion 运动' }, { value: 'expression', label: 'expression 表情' }, { value: 'camera', label: 'camera 镜头' }]} data-testid="new-event-kind-select" />
+                  <Select size="small" value={newKind} style={{ width: 135 }} onChange={(v) => {
+                    setNewKind(v);
+                    if (v === 'camera') setNewTarget(CAMERA_TARGET_ID);
+                    else if (v === 'expression') setNewTarget(scene.nodes.find((n) => n.node_kind === 'character_instance')?.node_id ?? '');
+                    else if (v === 'text') { setNewTarget(scene.nodes.find((n) => n.node_kind === 'text')?.node_id ?? ''); setNewChannel('typewriter'); }
+                    else setNewChannel('position');
+                  }} options={[{ value: 'motion', label: 'motion 运动' }, { value: 'expression', label: 'expression 表情' }, { value: 'camera', label: 'camera 镜头' }, { value: 'text', label: 'text 文字' }]} data-testid="new-event-kind-select" />
                   {newKind === 'motion' && (
                     <Select size="small" value={newChannel} style={{ width: 110 }} onChange={setNewChannel} options={['position', 'rotation', 'scale', 'opacity'].map((c) => ({ value: c, label: c }))} data-testid="new-event-channel-select" />
                   )}
+                  {newKind === 'text' && (
+                    <Select size="small" value={newChannel} style={{ width: 150 }} onChange={setNewChannel} options={[{ value: 'typewriter', label: 'typewriter 逐字' }, { value: 'highlight', label: 'highlight 区间高亮' }]} data-testid="new-text-channel-select" />
+                  )}
                   {newKind !== 'camera' && (
                     <Select size="small" style={{ width: 180 }} value={newTarget || undefined} placeholder="选择目标" onChange={setNewTarget} data-testid="new-event-target-select"
-                      options={scene.nodes.filter((n) => newKind === 'motion' || n.node_kind === 'character_instance').map((n) => ({ value: n.node_id, label: `${n.name} (${n.node_kind})` }))} />
+                      options={scene.nodes.filter((n) => newKind === 'text' ? n.node_kind === 'text' : (newKind === 'motion' || n.node_kind === 'character_instance')).map((n) => ({ value: n.node_id, label: `${n.name} (${n.node_kind})` }))} />
                   )}
                   <Button size="small" type="primary" onClick={addEvent} data-testid="add-timeline-event-btn">添加事件</Button>
                 </Space>
@@ -561,6 +589,57 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
                     {selectedEv.event_kind === 'expression' && (
                       <Select size="small" style={{ width: 200 }} value={selectedEv.params.expression} onChange={(v) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({ ...ev, params: { kind: 'expression', expression: v } })), null, '改表情事件')} options={EXPRESSION_OPTIONS.map((e) => ({ value: e, label: e }))} data-testid="ev-param-expression" />
                     )}
+                    {selectedEv.event_kind === 'text' && (() => {
+                      const ch = selectedEv.channel === 'highlight' ? 'highlight' : 'typewriter';
+                      const p = selectedEv.params;
+                      const patchP = (patch: Record<string, unknown>, mk: string | null, label: string, chOverride?: string, kindOverride?: string) => {
+                        applyDraftChangeWrap(selectedEv.id, patch, mk, label, chOverride, kindOverride);
+                      };
+                      const applyDraftChangeWrap = (id: string, patch: Record<string, unknown>, mk: string | null, label: string, chOverride?: string, kindOverride?: string) => {
+                        applyDraft({
+                          ...draft,
+                          events: draft.events.map((e) => (e.id === id ? { ...e, channel: chOverride ?? e.channel, params: { ...e.params, ...patch, ...(kindOverride ? { kind: kindOverride } : {}) } } : e)),
+                        }, mk, label);
+                      };
+                      const hc = p.color ?? { r: 1, g: 0.92, b: 0.2, a: 1 };
+                      const to2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0');
+                      return (
+                        <Card size="small" style={{ background: '#fcfcff' }} data-testid="text-event-params-panel" data-event-id={selectedEv.id} data-channel={ch}>
+                          <Space direction="vertical" size={6} style={{ width: '100%' }}>
+                            <Select
+                              size="small" style={{ width: 200 }} value={ch} data-testid="ev-text-channel-select"
+                              onChange={(nc) => {
+                                if (nc === 'highlight') patchP({ from_char: 0, to_char: 4, color: { r: 1, g: 0.92, b: 0.2, a: 1 } }, null, '切换为高亮事件', 'highlight', 'subtitle_highlight');
+                                else patchP({ start_chars: 0, end_chars: null }, null, '切换为逐字事件', 'typewriter', 'typewriter');
+                              }}
+                              options={[{ value: 'typewriter', label: 'typewriter 逐字显现' }, { value: 'highlight', label: 'highlight 字幕高亮' }]}
+                            />
+                            {ch === 'typewriter' ? (
+                              <Space wrap size={4}>
+                                <NullableNumInput label="start_chars" value={p.start_chars ?? 0} testId="ev-param-start-chars" onChange={(v) => patchP({ start_chars: Math.max(0, v ?? 0) }, `tsc:${selectedEv.id}`, '改起始字')} />
+                                <InputNumber size="small" addonBefore="end_chars" value={p.end_chars ?? null} placeholder="null=全部" style={{ width: 170 }} onChange={(v) => patchP({ end_chars: v === null || v === undefined ? null : Math.max(0, v) }, `tec:${selectedEv.id}`, '改终止字')} data-testid="ev-param-end-chars" />
+                                <Button size="small" onClick={() => patchP({ start_chars: 0, end_chars: null }, null, '逐字全部显现')} data-testid="typewriter-preset-all-btn">0→全部</Button>
+                              </Space>
+                            ) : (
+                              <Space wrap size={4}>
+                                <NullableNumInput label="from_char" value={p.from_char ?? 0} testId="ev-param-from-char" onChange={(v) => patchP({ from_char: Math.max(0, v ?? 0) }, `hfc:${selectedEv.id}`, '改高亮起始字')} />
+                                <NullableNumInput label="to_char" value={p.to_char ?? 4} testId="ev-param-to-char" onChange={(v) => patchP({ to_char: Math.max(1, v ?? 1) }, `htc:${selectedEv.id}`, '改高亮结束字')} />
+                                <input
+                                  type="color" data-testid="ev-param-highlight-color"
+                                  value={`#${to2(hc.r)}${to2(hc.g)}${to2(hc.b)}`}
+                                  onChange={(e) => {
+                                    const h = e.target.value.replace('#', '');
+                                    patchP({ color: { r: parseInt(h.slice(0, 2), 16) / 255, g: parseInt(h.slice(2, 4), 16) / 255, b: parseInt(h.slice(4, 6), 16) / 255, a: 1 } }, null, '改高亮颜色');
+                                  }}
+                                  style={{ width: 40, height: 24, padding: 0, border: '1px solid #d9d9d9' }}
+                                />
+                              </Space>
+                            )}
+                            <div style={{ fontSize: 11, color: '#888' }}>目标 {selectedEv.target_instance_id}（必须指向 node_kind=text 的文字节点）；参数 kind={ch === 'typewriter' ? 'typewriter' : 'subtitle_highlight'}</div>
+                          </Space>
+                        </Card>
+                      );
+                    })()}
                     {selectedEv.event_kind === 'camera' && (
                       <Space wrap size={4}>
                         <Select size="small" style={{ width: 150 }} value={selectedEv.params.kind} onChange={(k) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({ ...ev, params: k === 'camera_zoom' ? { kind: 'camera_zoom', target_zoom: 1.3 } : k === 'camera_pan' ? { kind: 'camera_pan', target_x: 40 } : { kind: 'camera_shake', seed: 42 } })), null, '改镜头类型')} options={[{ value: 'camera_zoom', label: 'camera_zoom' }, { value: 'camera_pan', label: 'camera_pan' }, { value: 'camera_shake', label: 'camera_shake' }]} data-testid="ev-camera-kind" />
@@ -615,7 +694,7 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
                     width={scene.width} height={scene.height} bgColor={scene.background_color} camera={scene.camera}
                     nodes={scene.nodes} charactersById={charactersById} expressionMapsByChar={emByChar}
                     timelineEvents={draft.events} media={project.settings}
-                    previewTimeUs={previewTimeUs} useTimelinePreview={true}
+                    previewTimeUs={previewTimeUs} useTimelinePreview={true} projectFonts={projectFonts}
                     selectedNodeId={selectedEventId && draft.events.find((e) => e.id === selectedEventId)?.target_instance_id !== CAMERA_TARGET_ID ? draft.events.find((e) => e.id === selectedEventId)?.target_instance_id ?? null : null}
                     onSelectNode={(nid) => {
                       if (!nid) return;
@@ -1245,6 +1324,7 @@ interface MotionExpressionPageProps {
   timelineHistory: HistoryScopeManager<SceneTimelineDraft>;
   presetHistory: HistoryScopeManager<ActionPresetDraft>;
   emHistory: HistoryScopeManager<ExpressionMapDraft>;
+  subtitleHistory: HistoryScopeManager<SubtitleTrackDraft>;
   onRegisterActiveEditor: (h: MotionEditorHandle | null) => void;
   onDirtyChange: (dirty: boolean) => void;
   onOpenScenes: () => void;
@@ -1252,7 +1332,14 @@ interface MotionExpressionPageProps {
 
 export default function MotionExpressionPage(props: MotionExpressionPageProps) {
   const { project, isActive, onRegisterActiveEditor, onDirtyChange } = props;
-  const [tabKey, setTabKey] = useState<'timeline' | 'presets' | 'expressions'>('timeline');
+  const [tabKey, setTabKey] = useState<'timeline' | 'presets' | 'expressions' | 'subtitles'>('timeline');
+  const [projectFonts, setProjectFonts] = useState<ProjectFontItem[]>([]);
+  useEffect(() => {
+    if (!project) { setProjectFonts([]); return; }
+    let cancelled = false;
+    props.api.listProjectFonts(project.id, { limit: 200 }).then((p) => { if (!cancelled) setProjectFonts(p.items); }).catch(() => { if (!cancelled) setProjectFonts([]); });
+    return () => { cancelled = true; };
+  }, [props.api, project]);
   const tabKeyRef = useRef(tabKey);
   tabKeyRef.current = tabKey;
   const handlesRef = useRef<Record<string, SubEditorHandle | null>>({});
@@ -1262,7 +1349,7 @@ export default function MotionExpressionPage(props: MotionExpressionPageProps) {
     setDirtyMap((prev) => (prev[key] === d ? prev : { ...prev, [key]: d }));
   }, []);
 
-  const anyDirty = Boolean(dirtyMap.timeline || dirtyMap.presets || dirtyMap.expressions);
+  const anyDirty = Boolean(dirtyMap.timeline || dirtyMap.presets || dirtyMap.expressions || dirtyMap.subtitles);
   useEffect(() => { onDirtyChange(anyDirty); }, [anyDirty, onDirtyChange]);
 
   const masterHandle = useMemo<MotionEditorHandle>(() => ({
@@ -1292,17 +1379,18 @@ export default function MotionExpressionPage(props: MotionExpressionPageProps) {
     <div data-testid="motion-expression-page">
       <Tabs
         activeKey={tabKey}
-        onChange={(k) => setTabKey(k as 'timeline' | 'presets' | 'expressions')}
+        onChange={(k) => setTabKey(k as 'timeline' | 'presets' | 'expressions' | 'subtitles')}
         items={[
           { key: 'timeline', label: '场景时间轴' },
           { key: 'presets', label: '动作模板库' },
           { key: 'expressions', label: '角色表情映射' },
+          { key: 'subtitles', label: '字幕轨' },
         ]}
       />
       <div style={{ display: tabKey === 'timeline' ? 'block' : 'none' }} data-testid="tab-pane-timeline">
         {project && (
           <TimelineTab
-            api={props.api} project={project} isActive={isActive} isVisible={tabKey === 'timeline'}
+            api={props.api} project={project} isActive={isActive} isVisible={tabKey === 'timeline'} projectFonts={projectFonts}
             history={props.timelineHistory}
             onHandle={(h) => { handlesRef.current.timeline = h; }}
             onDirtyReport={(d) => setDirtyFor('timeline', d)}
@@ -1317,6 +1405,17 @@ export default function MotionExpressionPage(props: MotionExpressionPageProps) {
             history={props.presetHistory}
             onHandle={(h) => { handlesRef.current.presets = h; }}
             onDirtyReport={(d) => setDirtyFor('presets', d)}
+          />
+        )}
+      </div>
+      <div style={{ display: tabKey === 'subtitles' ? 'block' : 'none' }} data-testid="tab-pane-subtitles">
+        {project && (
+          <SubtitleTrackTab
+            api={props.api} project={project} isActive={isActive} isVisible={tabKey === 'subtitles'}
+            history={props.subtitleHistory}
+            onHandle={(h) => { handlesRef.current.subtitles = h; }}
+            onDirtyReport={(d) => setDirtyFor('subtitles', d)}
+            onOpenScenes={props.onOpenScenes}
           />
         )}
       </div>

@@ -82,6 +82,20 @@ import type {
   ActionPresetDeleteResult,
   CreateActionPresetRequest,
   SaveActionPresetRequest,
+  TextEntityData,
+  TextNodeLayoutBatchResponse,
+  TextRenderPreviewRequest,
+  TextRenderPreviewPngResult,
+  TextPreflightRequest,
+  TextPreflightReport,
+  SubtitleTrackView,
+  SaveSubtitleTrackRequest,
+  SaveSubtitleTrackResult,
+  SubtitleTrackSnapshotStatusResponse,
+  SubtitleShiftRequest,
+  SubtitleShiftResult,
+  SrtParseResponse,
+  SrtExportRequest,
 } from './types.ts';
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -670,5 +684,96 @@ export class ApiClient {
 
   deleteActionPreset(projectId: string, actionId: string): Promise<ActionPresetDeleteResult> {
     return this.request('DELETE', `/projects/${encodeURIComponent(projectId)}/action-presets/${encodeURIComponent(actionId)}`);
+  }
+
+  /* ---------------- 阶段 4：文字排版 / 样张 / 预检 API ---------------- */
+
+  batchTextLayout(projectId: string, entities: TextEntityData[]): Promise<TextNodeLayoutBatchResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/text-layout/batch`, { items: entities });
+  }
+
+  /** 后端真实字体 PNG 样张（二进制响应，返回 Blob 与响应头 X-Font-Status / X-Text-Layout-Lines）。 */
+  async renderTextPreviewPng(projectId: string, req: TextRenderPreviewRequest): Promise<TextRenderPreviewPngResult> {
+    const rid = generateRequestId();
+    const response = await this.fetchImpl(`${this.baseUrl}/projects/${encodeURIComponent(projectId)}/text-render/preview-png`, {
+      method: 'POST',
+      headers: { 'X-Request-ID': rid, 'Content-Type': 'application/json' },
+      body: JSON.stringify(req),
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      let payload: unknown = null;
+      try { payload = text ? JSON.parse(text) : null; } catch { payload = null; }
+      if (isErrorResponseShape(payload)) {
+        const e = payload.error;
+        throw new ApiClientError({
+          code: e.code, message: e.message, category: e.category, source: e.source, suggestion: e.suggestion,
+          requestId: e.request_id ?? response.headers.get('X-Request-ID') ?? rid, status: response.status,
+          details: Array.isArray(e.details) ? e.details : [],
+        });
+      }
+      throw new ApiClientError({ code: `HTTP_${response.status}`, message: `样张接口失败（HTTP ${response.status}）`, status: response.status, requestId: rid });
+    }
+    const blob = await response.blob();
+    const fontStatus = response.headers.get('X-Font-Status') ?? 'resolved';
+    const lineCount = Number(response.headers.get('X-Text-Layout-Lines') ?? '0') || 0;
+    return { blob, fontStatus, lineCount };
+  }
+
+  runTextPreflight(projectId: string, sceneId: string, req: TextPreflightRequest = {}): Promise<TextPreflightReport> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/text-preflight`, req);
+  }
+
+  /* ---------------- 阶段 4：字幕轨 API（独立 revision） ---------------- */
+
+  getSubtitleTrack(projectId: string, sceneId: string): Promise<SubtitleTrackView> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/subtitles`);
+  }
+
+  saveSubtitleTrack(projectId: string, sceneId: string, req: SaveSubtitleTrackRequest): Promise<SaveSubtitleTrackResult> {
+    return this.request('PUT', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/subtitles`, req);
+  }
+
+  getSubtitleSnapshotStatus(projectId: string, sceneId: string): Promise<SubtitleTrackSnapshotStatusResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/subtitles/snapshot-status`);
+  }
+
+  retrySubtitleSnapshot(projectId: string, sceneId: string): Promise<SubtitleTrackSnapshotStatusResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/subtitles/snapshot-retry`, {});
+  }
+
+  shiftSubtitleTrack(projectId: string, sceneId: string, req: SubtitleShiftRequest): Promise<SubtitleShiftResult> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/subtitles/shift`, req);
+  }
+
+  parseSubtitleSrt(projectId: string, sceneId: string, srtText: string): Promise<SrtParseResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/subtitles/parse-srt`, { srt_text: srtText });
+  }
+
+  /** 导出 SRT 为纯文本（非 JSON，不经 request 的 JSON.parse），供浏览器 Blob 下载。 */
+  async exportSubtitleTrackSrt(projectId: string, sceneId: string, req: SrtExportRequest = {}): Promise<{ text: string; filename: string }> {
+    const rid = generateRequestId();
+    const response = await this.fetchImpl(`${this.baseUrl}/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/subtitles/export-srt`, {
+      method: 'POST',
+      headers: { 'X-Request-ID': rid, 'Content-Type': 'application/json' },
+      body: JSON.stringify(req),
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      let payload: unknown = null;
+      try { payload = text ? JSON.parse(text) : null; } catch { payload = null; }
+      if (isErrorResponseShape(payload)) {
+        const e = payload.error;
+        throw new ApiClientError({
+          code: e.code, message: e.message, category: e.category, source: e.source, suggestion: e.suggestion,
+          requestId: e.request_id ?? response.headers.get('X-Request-ID') ?? rid, status: response.status,
+          details: Array.isArray(e.details) ? e.details : [],
+        });
+      }
+      throw new ApiClientError({ code: `HTTP_${response.status}`, message: `SRT 导出失败（HTTP ${response.status}）`, status: response.status, requestId: rid });
+    }
+    const cd = response.headers.get('Content-Disposition') ?? '';
+    const m = /filename="?([^";]+)"?/.exec(cd);
+    return { text, filename: m ? m[1] : `${sceneId}.srt` };
   }
 }
