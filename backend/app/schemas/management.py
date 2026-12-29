@@ -167,6 +167,11 @@ class FontLicenseUpdateRequest(BaseSchema):
     confirm_license_reviewed: bool = False
 
 
+class SetDefaultFontRequest(BaseSchema):
+    font_id: str | None = Field(default=None, max_length=200)
+    base_revision: int = Field(ge=1)
+
+
 class AssetReferenceItem(BaseSchema):
     ref_kind: Literal["default_font", "asset_reference"]
     source_type: str

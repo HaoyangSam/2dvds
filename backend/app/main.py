@@ -73,6 +73,19 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "UNSUPPORTED_PROJECT_SCHEMA": 409,
     "PROJECT_MIGRATION_REQUIRED": 409,
     "FONT_NOT_IN_PROJECT": 409,
+    "PROJECT_ID_MISMATCH": 409,
+    "FONT_IN_USE": 409,
+    "FONT_FILE_HASH_MISMATCH": 409,
+    "FONT_NOT_FOUND": 404,
+    "SYSTEM_FONT_NOT_FOUND": 404,
+    "FONT_ASSET_MISSING": 404,
+    "FONT_FILE_MISSING": 404,
+    "SYSTEM_FONT_NO_FILE": 400,
+    "FONT_FILE_TOO_LARGE": 413,
+    "FONT_FILE_INVALID": 422,
+    "FONT_EXTENSION_UNSUPPORTED": 422,
+    "FONT_COLLECTION_IMPORT_UNSUPPORTED": 422,
+    "FONT_FILENAME_INVALID": 422,
     "RESTORE_CONFIRMATION_REQUIRED": 409,
     "BACKUP_INTEGRITY_MISMATCH": 409,
     "BACKUP_INTEGRITY_FAILED": 409,
@@ -266,6 +279,12 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     @app.post("/api/v1/files/resolve-orphan", response_model=OrphanResolveResult)
     def api_resolve_orphan(req: OrphanResolveRequest) -> OrphanResolveResult:
         return resolve_orphan_file(service, req)
+
+    from app.api.v1 import fonts as fonts_routes
+    from app.api.v1 import system as system_routes
+
+    app.include_router(fonts_routes.router)
+    app.include_router(system_routes.router)
 
     return app
 
