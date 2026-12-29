@@ -147,6 +147,12 @@ export default function SceneAssemblyPage(props: Props) {
     void refreshAssetsAndChars();
   }, [project?.id, refreshList, refreshAssetsAndChars]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 切回场景页时刷新可选素材与角色下拉候选（仅刷新候选列表，不触碰未保存本地草稿）
+  useEffect(() => {
+    if (isActive && project) void refreshAssetsAndChars();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive, project?.id]);
+
   // 初次挂载且尚无打开场景时自动选中列表首个场景（打开项目/恢复备份后立即可见）
   const autoPickedRef = useRef(false);
   useEffect(() => {

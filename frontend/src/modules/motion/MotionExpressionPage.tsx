@@ -212,6 +212,7 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
     if (!isVisible) return;
     void (async () => {
       const items = await refreshScenes();
+      void refreshPresets();
       if (!sceneRef.current && items.length > 0) {
         await loadSceneTimeline(items[0].scene_id);
       }
