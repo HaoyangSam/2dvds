@@ -388,6 +388,13 @@ class ProjectService:
                 project_dir, project_dir / DB_FILENAME, self._config.sqlite_busy_timeout_ms
             )
             warnings.extend(char_warns)
+            # 阶段 3：场景与场景时间轴 JSON 快照对账（DB 版本 >=4 时生效，不改动 snapshots_repaired 原语义）
+            from app.services.scene_snapshot_service import reconcile_scene_snapshots
+
+            scene_repaired, scene_warns = reconcile_scene_snapshots(
+                project_dir, project_dir / DB_FILENAME, self._config.sqlite_busy_timeout_ms
+            )
+            warnings.extend(scene_warns)
             if pending_file_count > 0:
                 warnings.append(
                     ApiWarning(
@@ -410,6 +417,7 @@ class ProjectService:
                 db_schema_version=db_version,
                 migrated_from_db_version=migrated_from,
                 character_snapshots_repaired=char_repaired,
+                scene_snapshots_repaired=scene_repaired,
             )
 
     def save_project(self, req: SaveProjectRequest) -> SaveProjectResult:

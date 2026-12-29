@@ -222,6 +222,11 @@ def restore_backup(project_service: ProjectService, req: RestoreBackupRequest) -
         _char_repaired, char_warns = reconcile_character_snapshots(
             root, db_path, project_service._config.sqlite_busy_timeout_ms
         )
+        from app.services.scene_snapshot_service import reconcile_scene_snapshots
+
+        _scene_repaired, scene_warns = reconcile_scene_snapshots(
+            root, db_path, project_service._config.sqlite_busy_timeout_ms
+        )
 
         return RestoreBackupResult(
             restored=True,
@@ -236,6 +241,7 @@ def restore_backup(project_service: ProjectService, req: RestoreBackupRequest) -
                 ),
                 *sync_warnings,
                 *char_warns,
+                *scene_warns,
             ],
         )
 
@@ -310,7 +316,7 @@ def save_as_project(project_service: ProjectService, req: SaveAsRequest) -> Save
                 tx.execute("DELETE FROM recovery_snapshots")
                 tx.execute("DELETE FROM operation_journal")
                 tx.execute("UPDATE json_snapshots SET object_id=?, revision=1, status='pending_export' WHERE object_type='project'", (new_project_id,))
-                tx.execute("UPDATE json_snapshots SET status='pending_export' WHERE object_type='character'")
+                tx.execute("UPDATE json_snapshots SET status='pending_export' WHERE object_type IN ('character', 'scene', 'scene_timeline')")
             # 将新库切回独立 DELETE 模式并做完整性检查
             tconn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             tconn.execute("PRAGMA journal_mode=DELETE")

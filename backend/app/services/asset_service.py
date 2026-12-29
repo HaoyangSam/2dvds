@@ -246,6 +246,21 @@ def collect_asset_references(conn: sqlite3.Connection, asset_id: str) -> list[As
         for r in conn.execute("SELECT font_id, family_name FROM project_fonts WHERE font_asset_id=?", (asset_id,)).fetchall():
             font_map[str(r["font_id"])] = r
 
+    scene_node_map: dict[str, sqlite3.Row] = {}
+    expr_comp_map: dict[str, sqlite3.Row] = {}
+    if ver_db >= 4:
+        for r in conn.execute(
+            "SELECT n.node_id, n.node_kind, n.name AS node_name, s.name AS scene_name "
+            "FROM scene_nodes n JOIN scenes s ON s.scene_id=n.scene_id WHERE n.asset_id=?",
+            (asset_id,),
+        ).fetchall():
+            scene_node_map[str(r["node_id"])] = r
+        for r in conn.execute(
+            "SELECT cc.component_id, cc.character_id, cc.name AS comp_name, c.name AS char_name "
+            "FROM character_components cc JOIN characters c ON c.character_id=cc.character_id"
+        ).fetchall():
+            expr_comp_map[str(r["component_id"])] = r
+
     def _add(source_type: str, source_id: str, ref_role: str, target_rev: int) -> None:
         key = (source_type, source_id, target_rev, ref_role)
         if key in seen:
@@ -258,6 +273,20 @@ def collect_asset_references(conn: sqlite3.Connection, asset_id: str) -> list[As
                 label = f"角色「{cname}」部件「{comp_name}」"
             else:
                 label = f"角色部件 {source_id}"
+        elif source_type in ("scene_background", "scene_prop"):
+            sr = scene_node_map.get(source_id)
+            if sr is not None:
+                kind_txt = "背景" if str(sr["node_kind"]) == "background_image" else "道具"
+                label = f"场景「{sr['scene_name']}」{kind_txt}节点「{sr['node_name']}」"
+            else:
+                label = f"场景节点 {source_id}（{'背景' if source_type == 'scene_background' else '道具'}）"
+        elif source_type == "expression_part":
+            er = expr_comp_map.get(source_id)
+            if er is not None:
+                cid, cname, comp_id, comp_name = str(er["character_id"]), str(er["char_name"]), str(er["component_id"]), str(er["comp_name"])
+                label = f"角色「{cname}」部件「{comp_name}」（表情映射）"
+            else:
+                label = f"部件 {source_id}（表情映射）"
         elif source_type == "project_font":
             fr = font_map.get(source_id)
             label = f"项目字体绑定（{fr['family_name']}）" if fr is not None else f"字体绑定 {source_id}"

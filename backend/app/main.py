@@ -116,6 +116,24 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "CHARACTER_VARIANT_EXISTS": 409,
     "CHARACTER_SCHEMA_NOT_READY": 409,
     "ASSET_TYPE_NOT_IMAGE": 422,
+    "CHARACTER_IN_USE": 409,
+    "SCENE_NOT_FOUND": 404,
+    "SCENE_SCHEMA_NOT_READY": 409,
+    "SCENE_NODE_REFERENCED_BY_TIMELINE": 409,
+    "TIMELINE_NOT_FOUND": 404,
+    "TIMELINE_EVENT_KIND_UNSUPPORTED": 422,
+    "TIMELINE_TARGET_NOT_FOUND": 422,
+    "TIMELINE_TARGET_TYPE_MISMATCH": 422,
+    "TIMELINE_OVERLAP_CONFLICT": 409,
+    "UNSUPPORTED_EASING": 422,
+    "ACTION_PRESET_EVENT_OUT_OF_RANGE": 422,
+    "INVALID_ACTION_PRESET": 422,
+    "INVALID_TIME_SPAN": 422,
+    "INVALID_FRAME_RATE": 422,
+    "EMPTY_ACTION_PRESET_SELECTION": 422,
+    "UNALIGNED_FRAME_SPAN": 422,
+    "ACTION_PRESET_NOT_FOUND": 404,
+    "BUILTIN_PRESET_READONLY": 409,
 }
 
 
@@ -325,12 +343,14 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     from app.api.v1 import assets as assets_routes
     from app.api.v1 import characters as characters_routes
     from app.api.v1 import fonts as fonts_routes
+    from app.api.v1 import scenes as scenes_routes
     from app.api.v1 import system as system_routes
 
     app.include_router(fonts_routes.router)
     app.include_router(system_routes.router)
     app.include_router(assets_routes.router)
     app.include_router(characters_routes.router)
+    app.include_router(scenes_routes.router)
 
     # 1B 单端口生产部署：若前端已 npm run build 生成 frontend/dist，则由同一 Uvicorn 进程同时服务静态文件与 /api
     # 仅在 dist 目录已存在时挂载（绝不 mkdir、绝不产生文件系统副作用）；未打包 dist 时后端仍纯 API 模式独立可用

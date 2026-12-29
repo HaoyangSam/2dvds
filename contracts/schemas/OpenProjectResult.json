@@ -296,6 +296,12 @@
     "project": {
       "$ref": "#/$defs/ProjectEntity"
     },
+    "scene_snapshots_repaired": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Scene Snapshots Repaired",
+      "type": "integer"
+    },
     "session_id": {
       "title": "Session Id",
       "type": "string"

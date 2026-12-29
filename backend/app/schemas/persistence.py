@@ -70,6 +70,7 @@ class OpenProjectResult(BaseSchema):
     db_schema_version: int = Field(default=3, ge=1)
     migrated_from_db_version: int | None = None
     character_snapshots_repaired: int = Field(default=0, ge=0)
+    scene_snapshots_repaired: int = Field(default=0, ge=0)
 
 
 class CurrentProjectResponse(BaseSchema):

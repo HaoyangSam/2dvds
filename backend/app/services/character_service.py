@@ -369,9 +369,37 @@ def delete_character(service: ProjectService, character_id: str) -> CharacterDel
                 row = tx.execute("SELECT character_id FROM characters WHERE character_id=?", (character_id,)).fetchone()
                 if row is None:
                     raise DomainError("CHARACTER_NOT_FOUND", f"角色不存在：{character_id}", category="not_found", source="character_service")
+                if current_db_version(tx, PROJECT_MIGRATIONS_DIR) >= 4:
+                    ref_scenes = tx.execute(
+                        "SELECT s.scene_id, s.name AS scene_name, COUNT(n.node_id) AS cnt "
+                        "FROM scene_nodes n JOIN scenes s ON s.scene_id=n.scene_id "
+                        "WHERE n.character_id=? GROUP BY s.scene_id, s.name ORDER BY s.scene_id ASC",
+                        (character_id,),
+                    ).fetchall()
+                    if ref_scenes:
+                        desc = "、".join(f"「{r['scene_name']}」({r['cnt']} 个实例)" for r in ref_scenes)
+                        raise DomainError(
+                            "CHARACTER_IN_USE",
+                            f"角色仍被 {len(ref_scenes)} 个场景引用，无法删除：{desc}",
+                            category="conflict",
+                            source="character_service",
+                            suggestion="请先在场景中移除这些角色实例或删除对应场景后再删除角色",
+                            details={
+                                "character_id": character_id,
+                                "scenes": [f"{r['scene_id']}:{r['scene_name']}({r['cnt']})" for r in ref_scenes],
+                                "scene_count": len(ref_scenes),
+                            },
+                        )
                 old_crows = character_repo.list_component_rows(tx, character_id)
                 old_comps = [csnap.row_to_component(cr) for cr in old_crows]
                 old_topo_ids = [c.component_id for c in _topological_order(old_comps)]
+                if current_db_version(tx, PROJECT_MIGRATIONS_DIR) >= 4:
+                    tx.execute(
+                        "DELETE FROM asset_references WHERE source_type='expression_part' AND source_id IN "
+                        "(SELECT component_id FROM character_components WHERE character_id=?)",
+                        (character_id,),
+                    )
+                    tx.execute("DELETE FROM character_expression_maps WHERE character_id=?", (character_id,))
                 character_repo.delete_component_references_for_character(tx, character_id)
                 character_repo.delete_all_character_components(tx, character_id, old_topo_ids)
                 tx.execute("DELETE FROM json_snapshots WHERE object_type='character' AND object_id=?", (character_id,))
