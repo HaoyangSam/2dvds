@@ -2,6 +2,23 @@
 import type {
   AppRuntimeSettings,
   AppRuntimeSettingsPatch,
+  AssetImportResult,
+  AssetIntegrityReport,
+  AssetLibraryItem,
+  AssetLibraryPage,
+  AssetReferencesResponse,
+  AssetVersionListResponse,
+  CharacterDefinition,
+  CharacterDeleteResult,
+  CharacterPage,
+  CharacterSnapshotStatusResponse,
+  CreateCharacterRequest,
+  DeriveLodRequest,
+  RemoveAssetResult,
+  ReplaceAssetVersionResult,
+  SaveCharacterRequest,
+  SaveCharacterResult,
+  UpdateAssetMetaRequest,
   FontDependencyReport,
   FontImportResult,
   FontLicenseUpdateRequest,
@@ -443,5 +460,111 @@ export class ApiClient {
 
   checkFontDependencies(projectId: string): Promise<FontDependencyReport> {
     return this.request('GET', `/projects/${encodeURIComponent(projectId)}/fonts/missing-check`);
+  }
+
+  /* ---------------- 阶段 2：素材库 API ---------------- */
+
+  listAssets(
+    projectId: string,
+    params: { asset_type?: string; q?: string; tag?: string; offset?: number; limit?: number } = {},
+  ): Promise<AssetLibraryPage> {
+    const qs = new URLSearchParams();
+    if (params.asset_type) qs.set('asset_type', params.asset_type);
+    if (params.q) qs.set('q', params.q);
+    if (params.tag) qs.set('tag', params.tag);
+    qs.set('offset', String(params.offset ?? 0));
+    qs.set('limit', String(params.limit ?? 50));
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/assets?${qs.toString()}`);
+  }
+
+  importImageAsset(projectId: string, file: File, tags = '', containsText?: boolean | null): Promise<AssetImportResult> {
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    if (tags) fd.append('tags', tags);
+    if (containsText !== undefined && containsText !== null) fd.append('contains_text', String(containsText));
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/assets/import`, fd);
+  }
+
+  getAsset(projectId: string, assetId: string): Promise<AssetLibraryItem> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`);
+  }
+
+  listAssetVersions(projectId: string, assetId: string): Promise<AssetVersionListResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/versions`);
+  }
+
+  replaceAssetFile(projectId: string, assetId: string, file: File, expectedRevision?: number): Promise<ReplaceAssetVersionResult> {
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    if (expectedRevision !== undefined) fd.append('expected_asset_revision', String(expectedRevision));
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/replace`, fd);
+  }
+
+  updateAssetMeta(projectId: string, assetId: string, req: UpdateAssetMetaRequest): Promise<AssetLibraryItem> {
+    return this.request('PATCH', `/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`, req);
+  }
+
+  removeAssetRecord(projectId: string, assetId: string): Promise<RemoveAssetResult> {
+    return this.request('DELETE', `/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}`);
+  }
+
+  getAssetReferences(projectId: string, assetId: string): Promise<AssetReferencesResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/references`);
+  }
+
+  checkAssetsIntegrity(projectId: string, assetId?: string): Promise<AssetIntegrityReport> {
+    const qs = assetId ? `?asset_id=${encodeURIComponent(assetId)}` : '';
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/assets/integrity${qs}`);
+  }
+
+  assetContentUrl(projectId: string, assetId: string, assetRevision?: number): string {
+    const rev = assetRevision !== undefined ? `?asset_revision=${assetRevision}` : '';
+    return `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/assets/${encodeURIComponent(assetId)}/content${rev}`;
+  }
+
+  /* ---------------- 阶段 2：角色装配 API ---------------- */
+
+  listCharacters(
+    projectId: string,
+    params: { family_id?: string; q?: string; offset?: number; limit?: number } = {},
+  ): Promise<CharacterPage> {
+    const qs = new URLSearchParams();
+    if (params.family_id) qs.set('family_id', params.family_id);
+    if (params.q) qs.set('q', params.q);
+    qs.set('offset', String(params.offset ?? 0));
+    qs.set('limit', String(params.limit ?? 50));
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/characters?${qs.toString()}`);
+  }
+
+  createCharacter(projectId: string, req: CreateCharacterRequest): Promise<SaveCharacterResult> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/characters`, req);
+  }
+
+  getCharacter(projectId: string, characterId: string): Promise<CharacterDefinition> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/characters/${encodeURIComponent(characterId)}`);
+  }
+
+  saveCharacter(projectId: string, characterId: string, req: SaveCharacterRequest): Promise<SaveCharacterResult> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/characters/${encodeURIComponent(characterId)}/save`, req);
+  }
+
+  deriveCharacterLod(projectId: string, characterId: string, req: DeriveLodRequest): Promise<SaveCharacterResult> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/characters/${encodeURIComponent(characterId)}/derive-lod`, req);
+  }
+
+  deleteCharacter(projectId: string, characterId: string): Promise<CharacterDeleteResult> {
+    return this.request('DELETE', `/projects/${encodeURIComponent(projectId)}/characters/${encodeURIComponent(characterId)}`);
+  }
+
+  listCharacterSnapshotsStatus(projectId: string): Promise<CharacterSnapshotStatusResponse[]> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/characters/snapshots/status`);
+  }
+
+  getCharacterSnapshotStatus(projectId: string, characterId: string): Promise<CharacterSnapshotStatusResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/characters/${encodeURIComponent(characterId)}/snapshot-status`);
+  }
+
+  retryCharacterSnapshot(projectId: string, characterId: string): Promise<SaveCharacterResult> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/characters/${encodeURIComponent(characterId)}/snapshot-retry`);
   }
 }

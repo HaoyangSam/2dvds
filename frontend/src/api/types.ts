@@ -504,3 +504,221 @@ export interface FontDependencyReport {
   version_mismatch_count: number;
   items: FontDependencyItem[];
 }
+
+/* ---------------- 阶段 2：素材库 ---------------- */
+
+export interface AssetLibraryItem {
+  asset_id: string;
+  name: string;
+  original_filename: string | null;
+  asset_type: string;
+  current_revision: number;
+  sha256: string;
+  byte_size: number;
+  mime_type: string;
+  source: string;
+  owner_character_id: string | null;
+  contains_text: boolean | null;
+  tags: string[];
+  width: number | null;
+  height: number | null;
+  relative_path: string;
+  reference_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AssetLibraryPage {
+  items: AssetLibraryItem[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+export interface AssetVersionItem {
+  asset_id: string;
+  asset_revision: number;
+  relative_path: string;
+  sha256: string;
+  byte_size: number;
+  width: number | null;
+  height: number | null;
+  created_at: string;
+  is_current: boolean;
+}
+
+export interface AssetVersionListResponse {
+  asset_id: string;
+  current_revision: number;
+  items: AssetVersionItem[];
+}
+
+export interface AssetImportResult {
+  asset: AssetLibraryItem;
+  deduplicated: boolean;
+  message: string;
+}
+
+export interface ReplaceAssetVersionResult {
+  asset: AssetLibraryItem;
+  previous_revision: number;
+  new_revision: number;
+  reused_existing_version: boolean;
+  message: string;
+}
+
+export interface AssetLibraryReferenceItem {
+  source_type: string;
+  source_id: string;
+  ref_role: string;
+  target_asset_id: string;
+  target_asset_revision: number;
+  label: string;
+  character_id: string | null;
+  character_name: string | null;
+  component_id: string | null;
+  component_name: string | null;
+}
+
+export interface AssetReferencesResponse {
+  asset_id: string;
+  references: AssetLibraryReferenceItem[];
+  removable: boolean;
+}
+
+export interface RemoveAssetResult {
+  removed: boolean;
+  asset_id: string;
+  retained_relative_paths: string[];
+}
+
+export interface UpdateAssetMetaRequest {
+  name?: string | null;
+  tags?: string[] | null;
+  contains_text?: boolean | null;
+}
+
+export interface AssetIntegrityIssueItem {
+  asset_id: string;
+  asset_revision: number;
+  relative_path: string;
+  issue_kind: 'missing_file' | 'sha256_mismatch';
+  detail: string;
+}
+
+export interface AssetIntegrityReport {
+  scope: string;
+  checked_count: number;
+  issue_count: number;
+  issues: AssetIntegrityIssueItem[];
+}
+
+/* ---------------- 阶段 2：角色装配 ---------------- */
+
+export interface CharacterComponentData {
+  component_id: string;
+  part_type: string;
+  name: string;
+  parent_component_id: string | null;
+  asset_id: string;
+  asset_revision: number;
+  geometry: { base_width: number; base_height: number };
+  transform: {
+    x: number;
+    y: number;
+    scale_x: number;
+    scale_y: number;
+    rotation: number;
+    anchor_x: number;
+    anchor_y: number;
+    lock_aspect_ratio: boolean;
+  };
+  layer: { layer_order: number; visible: boolean; locked: boolean };
+  opacity: number;
+}
+
+export interface CharacterDefinition {
+  id: string;
+  type: 'character';
+  name: string;
+  family_id: string;
+  lod_label: string;
+  description: string;
+  view_key: string;
+  schema_version: number;
+  revision: number;
+  created_at: string;
+  updated_at: string;
+  components: CharacterComponentData[];
+}
+
+export interface CharacterListItem {
+  character_id: string;
+  family_id: string;
+  lod_label: string;
+  name: string;
+  description: string;
+  view_key: string;
+  schema_version: number;
+  revision: number;
+  component_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CharacterPage {
+  items: CharacterListItem[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+export interface CreateCharacterRequest {
+  name: string;
+  description?: string;
+  family_id?: string | null;
+  lod_label?: string;
+  view_key?: string;
+  components?: CharacterComponentData[];
+}
+
+export interface DeriveLodRequest {
+  name: string;
+  lod_label: string;
+  copy_components?: boolean;
+}
+
+export interface SaveCharacterRequest {
+  base_revision: number;
+  command_id: string;
+  name: string;
+  description?: string;
+  view_key?: string;
+  components: CharacterComponentData[];
+}
+
+export interface SaveCharacterResult {
+  committed: boolean;
+  snapshot_synced: boolean;
+  idempotent_replay: boolean;
+  revision: number;
+  character: CharacterDefinition;
+  warnings: Array<{ code: string; message: string; suggestion?: string | null }>;
+}
+
+export interface CharacterDeleteResult {
+  deleted: boolean;
+  character_id: string;
+  quarantined_snapshot: string | null;
+}
+
+export interface CharacterSnapshotStatusResponse {
+  character_id: string;
+  relative_path: string;
+  db_revision: number;
+  snapshot_revision: number | null;
+  file_revision: number | null;
+  status: 'pending_export' | 'synced' | 'export_failed';
+  content_sha256: string | null;
+  last_error: string | null;
+}

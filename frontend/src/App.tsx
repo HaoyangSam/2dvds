@@ -30,8 +30,11 @@ import type {
   RecoveryDraftInfo,
 } from './api/types.ts';
 import { HistoryStack } from './editor/history.ts';
+import { HistoryScopeManager } from './editor/scopeHistory.ts';
 import { cloneValue } from './editor/patch.ts';
-import { LEFT_NAV_ITEMS } from './workspace/navConfig.ts';
+import { WORKSPACE_NAV_ITEMS } from './workspace/navConfig.ts';
+import type { CharacterAssemblyDraft } from './modules/character/characterDraftModel.ts';
+import type { CharacterEditorHandle } from './modules/character/CharacterAssemblyPage.tsx';
 import {
   applyRecoveryContentToDraft,
   describeRecoveryDraft,
@@ -46,6 +49,8 @@ const OverviewSettingsTab = lazy(() => import('./modules/project/OverviewSetting
 const BackupAutosaveTab = lazy(() => import('./modules/project/BackupAutosaveTab.tsx'));
 const FontPanel = lazy(() => import('./modules/font/FontPanel.tsx'));
 const HealthHardwareTab = lazy(() => import('./modules/system/HealthHardwareTab.tsx'));
+const CharacterAssemblyPage = lazy(() => import('./modules/character/CharacterAssemblyPage.tsx'));
+const AssetLibraryPage = lazy(() => import('./modules/library/AssetLibraryPage.tsx'));
 
 function makeCommandId(): string {
   const bytes = new Uint8Array(12);
@@ -85,6 +90,21 @@ export default function App() {
   const [committedDraft, setCommittedDraft] = useState<WorkspaceDraft | null>(null);
   const [draft, setDraft] = useState<WorkspaceDraft | null>(null);
   const historyRef = useRef(new HistoryStack({ max_steps: 100, merge_window_ms: 500 }));
+  const charHistoryRef = useRef(new HistoryScopeManager<CharacterAssemblyDraft>({ max_steps: 100, merge_window_ms: 500 }));
+  const [activeCharHandle, setActiveCharHandle] = useState<CharacterEditorHandle | null>(null);
+  const activeCharHandleRef = useRef<CharacterEditorHandle | null>(null);
+  activeCharHandleRef.current = activeCharHandle;
+  const [characterDirty, setCharacterDirty] = useState(false);
+  const characterDirtyRef = useRef(false);
+  characterDirtyRef.current = characterDirty;
+  const [charLifecycleEpoch, setCharLifecycleEpoch] = useState(0);
+  const [charCloseGuardOpen, setCharCloseGuardOpen] = useState(false);
+  const [charCloseBusy, setCharCloseBusy] = useState(false);
+  const clearAllWorkspaceHistories = useCallback(() => {
+    charHistoryRef.current.clearAll();
+    setCharacterDirty(false);
+    setCharLifecycleEpoch((n) => n + 1);
+  }, []);
   const [historyTick, setHistoryTick] = useState(0);
   const [savingState, setSavingState] = useState(false);
 
@@ -114,8 +134,10 @@ export default function App() {
   // ---- 界面布局与导航 ----
   const initialHash = typeof window !== 'undefined' ? window.location.hash.replace('#', '') : '';
   const [activeNav, setActiveNav] = useState<string>(
-    LEFT_NAV_ITEMS.some((i) => i.key === initialHash) ? initialHash : 'home',
+    WORKSPACE_NAV_ITEMS.some((i) => i.key === initialHash) ? initialHash : 'home',
   );
+  const activeNavRef = useRef(activeNav);
+  activeNavRef.current = activeNav;
   const [homeTabKey, setHomeTabKey] = useState<string>('overview');
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
@@ -189,6 +211,7 @@ export default function App() {
       else setOpenDirectory(null);
       if ('db_schema_version' in res && res.db_schema_version) setDbSchemaVersion(res.db_schema_version);
       historyRef.current.clear();
+      clearAllWorkspaceHistories();
       setHistoryTick((n) => n + 1);
       setLastAutosavedAt(null);
       setSnapshotStatus(null);
@@ -250,6 +273,7 @@ export default function App() {
       setRecoveryItems([]);
       setRecoveryOpen(false);
       historyRef.current.clear();
+      clearAllWorkspaceHistories();
       setHistoryTick((n) => n + 1);
       setLastAutosavedAt(null);
       setCloseConfirmOpen(false);
@@ -271,6 +295,10 @@ export default function App() {
     const c = committedRef.current;
     const d = draftRef.current;
     if (!c || !d || draftEquals(c, d)) {
+      if (characterDirtyRef.current) {
+        setCharCloseGuardOpen(true);
+        return;
+      }
       void performCloseSession().then((ok) => {
         if (ok) message.success('项目已正常关闭（WAL 已 checkpoint，会话标记为正常关闭）');
       });
@@ -362,6 +390,11 @@ export default function App() {
   }, [api, refreshSnapshotStatus]);
 
   const handleUndo = useCallback(() => {
+    if (activeNavRef.current === 'characters' && activeCharHandleRef.current) {
+      activeCharHandleRef.current.undo();
+      setHistoryTick((n) => n + 1);
+      return;
+    }
     const cur = draftRef.current;
     if (!cur || !projectRef.current) {
       message.info('请先打开项目后再使用撤销功能');
@@ -379,6 +412,11 @@ export default function App() {
   }, []);
 
   const handleRedo = useCallback(() => {
+    if (activeNavRef.current === 'characters' && activeCharHandleRef.current) {
+      activeCharHandleRef.current.redo();
+      setHistoryTick((n) => n + 1);
+      return;
+    }
     const cur = draftRef.current;
     if (!cur || !projectRef.current) {
       message.info('请先打开项目后再使用重做功能');
@@ -409,7 +447,11 @@ export default function App() {
       const key = e.key.toLowerCase();
       if (key === 's') {
         e.preventDefault();
-        void saveRef.current(false);
+        if (activeNavRef.current === 'characters' && activeCharHandleRef.current) {
+          void activeCharHandleRef.current.save();
+        } else {
+          void saveRef.current(false);
+        }
       } else if (key === 'z' && !e.shiftKey) {
         e.preventDefault();
         undoRef.current();
@@ -527,6 +569,7 @@ export default function App() {
       heartbeatStopRef.current = false;
       autosaveConflictNotifiedRef.current = false;
       historyRef.current.clear();
+      clearAllWorkspaceHistories();
       setHistoryTick((n) => n + 1);
       setConflictInfo(null);
       setServerPreview(null);
@@ -690,7 +733,8 @@ export default function App() {
   const chooseLoadRecoveryDraft = () => {
     if (!selectedRecovery || !committedDraft) return;
     const merged = applyRecoveryContentToDraft(committedDraft, selectedRecovery.content);
-    historyRef.current.clear(); // 载入恢复草稿清空撤销栈，防止旧补丁错套
+    historyRef.current.clear();
+      clearAllWorkspaceHistories(); // 载入恢复草稿清空撤销栈，防止旧补丁错套
     draftRef.current = merged;
     setDraft(merged);
     setHistoryTick((n) => n + 1);
@@ -762,14 +806,18 @@ export default function App() {
       children: [
         {
           key: 'undo',
-          label: `撤销（Ctrl+Z）${historyRef.current.canUndo ? `：${historyRef.current.undoLabels().slice(-1)[0]}` : ''}`,
+          label:
+            activeNav === 'characters'
+              ? `撤销角色部件草稿（Ctrl+Z）${activeCharHandle?.canUndo() ? `：${activeCharHandle.undoLabel() ?? '部件编辑'}` : ''}`
+              : `撤销项目设置（Ctrl+Z）${historyRef.current.canUndo ? `：${historyRef.current.undoLabels().slice(-1)[0]}` : ''}`,
         },
         {
           key: 'redo',
-          label: `重做（Ctrl+Y）${historyRef.current.canRedo ? '' : ''}`,
+          label:
+            activeNav === 'characters'
+              ? `重做角色部件草稿（Ctrl+Y）${activeCharHandle?.canRedo() ? '' : ''}`
+              : `重做项目设置（Ctrl+Y）`,
         },
-        { type: 'divider' as const },
-        { key: 'future-character-history', label: `角色部件编辑历史（未实现 · 计划阶段 ${'2'}）` },
       ],
     },
     {
@@ -814,7 +862,8 @@ export default function App() {
         void openProjectDialog('open');
         break;
       case 'save':
-        void doSave(false);
+        if (activeNavRef.current === 'characters' && activeCharHandleRef.current) void activeCharHandleRef.current.save();
+        else void doSave(false);
         break;
       case 'save-as':
         if (!projectRef.current) message.info('请先打开项目后再执行另存为');
@@ -828,9 +877,6 @@ export default function App() {
         break;
       case 'redo':
         handleRedo();
-        break;
-      case 'future-character-history':
-        Modal.info({ title: '未实现（计划阶段 2）', content: '角色部件编辑与角色装配撤销历史将在阶段 2 开放。当前 1B 已开放“项目概览与设置”的撤销/重做。' });
         break;
       case 'future-ai-tools':
         Modal.info({ title: '未实现（计划阶段 6）', content: '外部模型与 AI 工具接入不在阶段 1B 范围内；当前软件不调用任何外部模型接口。' });
@@ -861,7 +907,11 @@ export default function App() {
     }
   };
 
-  const activeLeftItem = LEFT_NAV_ITEMS.find((i) => i.key === activeNav) ?? LEFT_NAV_ITEMS[0];
+  const activeLeftItem = WORKSPACE_NAV_ITEMS.find((i) => i.key === activeNav) ?? WORKSPACE_NAV_ITEMS[0];
+  const handleRegisterCharEditor = useCallback((h: CharacterEditorHandle | null) => {
+    activeCharHandleRef.current = h;
+    setActiveCharHandle(h);
+  }, []);
 
   const snapshotColor =
     snapshotStatus?.status === 'synced' ? 'green' : snapshotStatus?.status === 'export_failed' ? 'red' : snapshotStatus ? 'orange' : 'default';
@@ -953,7 +1003,7 @@ export default function App() {
               mode="inline"
               selectedKeys={[activeNav]}
               style={{ height: '100%', borderRight: 0, paddingTop: 8 }}
-              items={LEFT_NAV_ITEMS.map((it) => ({
+              items={WORKSPACE_NAV_ITEMS.map((it) => ({
                 key: it.key,
                 label: it.label,
                 title: it.stageLabel ?? '已开放',
@@ -966,13 +1016,33 @@ export default function App() {
             {!leftCollapsed && (
               <div style={{ padding: 12 }}>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  阶段 1B 仅开放「项目主页」基础管理；其余 5 项严格保留入口并标注计划阶段，不展示假功能。
+                  阶段 2 已开放「项目主页」「角色资产」「素材库」；场景资产、动作与表情、视频制作保留诚实占位并标注计划阶段。
+                  {characterDirty && activeNav !== 'characters' ? <div style={{ marginTop: 6 }}><Tag color="gold">角色有未保存草稿</Tag></div> : null}
                 </Typography.Text>
               </div>
             )}
           </Layout.Sider>
 
           <Layout.Content style={{ padding: 16, overflow: 'auto' }} data-testid="main-content">
+            {project && (
+              <div style={{ display: activeNav === 'characters' ? 'block' : 'none' }} data-testid="characters-mount-wrapper">
+                <Suspense fallback={<Spin />}>
+                  <CharacterAssemblyPage
+                    key={`${project.id}:${charLifecycleEpoch}`}
+                    api={api}
+                    project={project}
+                    isActive={activeNav === 'characters'}
+                    historyManager={charHistoryRef.current}
+                    onRegisterActiveEditor={handleRegisterCharEditor}
+                    onDirtyChange={setCharacterDirty}
+                    onOpenLibrary={() => {
+                      setActiveNav('library');
+                      window.history.replaceState(null, '', '#library');
+                    }}
+                  />
+                </Suspense>
+              </div>
+            )}
             {activeNav === 'home' ? (
               <TabsRouter
                 activeKey={homeTabKey}
@@ -1028,9 +1098,20 @@ export default function App() {
                   void openProjectDialog('open');
                 }}
               />
+            ) : activeNav === 'characters' ? null : activeNav === 'library' ? (
+              <Suspense fallback={<Spin />}>
+                <AssetLibraryPage api={api} project={project} />
+              </Suspense>
             ) : (
               <ModulePlaceholderPage
-                item={activeLeftItem}
+                item={{
+                  key: activeLeftItem.key,
+                  label: activeLeftItem.label,
+                  implementedIn1B: false,
+                  plannedStage: activeLeftItem.stageLabel?.match(/\d+/)?.[0] ?? null,
+                  stageLabel: activeLeftItem.stageLabel,
+                  description: activeLeftItem.description,
+                }}
                 onOpenHome={() => setActiveNav('home')}
                 onOpenHomeFonts={() => { setActiveNav('home'); setHomeTabKey('fonts'); }}
               />
@@ -1188,6 +1269,35 @@ export default function App() {
             </Card>
           )}
         </Space>
+      </Modal>
+
+      {/* 角色未保存草稿关闭项目三选守卫 */}
+      <Modal
+        title="当前角色有未保存草稿，关闭项目前请选择处理方式"
+        open={charCloseGuardOpen}
+        onCancel={() => setCharCloseGuardOpen(false)}
+        footer={[
+          <Button key="c" onClick={() => setCharCloseGuardOpen(false)}>取消关闭（继续编辑）</Button>,
+          <Button key="d" danger loading={charCloseBusy} onClick={async () => {
+            setCharCloseBusy(true);
+            const ok = await performCloseSession();
+            setCharCloseBusy(false);
+            setCharCloseGuardOpen(false);
+            if (ok) message.success('已放弃未保存角色草稿并关闭项目');
+          }} data-testid="char-close-discard-btn">放弃角色草稿并关闭</Button>,
+          <Button key="s" type="primary" loading={charCloseBusy} onClick={async () => {
+            setCharCloseBusy(true);
+            const saved = activeCharHandleRef.current ? await activeCharHandleRef.current.save() : false;
+            if (saved) {
+              const ok = await performCloseSession();
+              if (ok) message.success('角色已保存并正常关闭项目');
+            }
+            setCharCloseBusy(false);
+            setCharCloseGuardOpen(false);
+          }} data-testid="char-close-save-btn">保存角色并关闭</Button>,
+        ]}
+      >
+        <Alert type="warning" showIcon message="未保存的角色本地草稿尚未写入 SQLite，选择「保存角色并关闭」会先保存角色再关闭项目。" />
       </Modal>
 
       {/* 关闭项目未保存三选 */}
