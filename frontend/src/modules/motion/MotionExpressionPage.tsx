@@ -314,7 +314,7 @@ function TimelineTab({ api, project, isActive, isVisible, history, onHandle, onD
     setPlaying(false);
     const fpsNum = project.settings.fps_num;
     const fpsDen = project.settings.fps_den;
-    const curFrame = frameIndexFromUsExplicit(previewTimeUsRef.current, fpsNum, fpsDen, 'floor');
+    const curFrame = frameIndexFromUsExplicit(previewTimeUsRef.current, fpsNum, fpsDen, 'half_even');
     const targetFrame = Math.max(0, curFrame + delta);
     const r = frameTimeUsExact(targetFrame, fpsNum, fpsDen);
     const us = Number((r.n * 2n + r.d) / (2n * r.d));

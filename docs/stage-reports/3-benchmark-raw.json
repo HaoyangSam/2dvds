@@ -1,0 +1,61 @@
+{
+  "schema": "stage3-benchmark/v1",
+  "started_at_utc": "2026-12-29T08:55:23.009084+00:00",
+  "environment": {
+    "os": "Windows-10-10.0.19044-SP0",
+    "processor": "Intel64 Family 6 Model 165 Stepping 3, GenuineIntel",
+    "python_version": "3.11.18",
+    "cpu_count_logical": 12,
+    "gpu_note": "本基准为纯 CPU 内存计算测试；本机 GT 730 不满足 NVENC 条件，不做任何独显加速虚报"
+  },
+  "cleanup": {
+    "temp_root": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_bench3_gdartweo",
+    "temp_root_removed": true
+  },
+  "metrics": {
+    "timeline_overlap_100_mixed": {
+      "iterations": 200,
+      "mean_ms": 0.4666,
+      "p50_ms": 0.4491,
+      "p95_ms": 0.5194,
+      "max_ms": 0.8791,
+      "event_count": 100,
+      "frame_mode_count": 50,
+      "microsecond_mode_count": 50,
+      "fps": "30000/1001",
+      "note": "调用生产 validate_scene_timeline_events（含目标校验、混合 mode 精确分数重叠扫描与软重叠告警计算）；allow_overlap=True 使其完整扫描全部 100 条而不在中途抛硬冲突短路"
+    },
+    "scene_ir_50_instances_500_parts_200_events": {
+      "iterations": 50,
+      "mean_ms": 47.5148,
+      "p50_ms": 42.9906,
+      "p95_ms": 69.427,
+      "max_ms": 76.0393,
+      "character_instance_count": 50,
+      "parts_per_instance": 10,
+      "timeline_event_count": 200,
+      "compiled_output_node_count": 502,
+      "note": "纯内存 compile_scene_ir 编译（含 200 事件精确分数求值、表情映射应用与 502 个 RenderNode（1 底色 + 1 背景图 + 500 部件） 矩阵合成）"
+    },
+    "apply_expression_overrides_10k": {
+      "iterations": 10000,
+      "component_count": 10,
+      "override_count": 6,
+      "total_seconds": 2.5805,
+      "throughput_ops_per_sec": 3875.2,
+      "mean_ms_per_call": 0.258054,
+      "mean_us_per_call": 258.054,
+      "checksum": 120000.0
+    },
+    "instantiate_action_preset_20_events_10k": {
+      "iterations": 10000,
+      "preset_event_count": 20,
+      "total_seconds": 4.5319,
+      "throughput_ops_per_sec": 2206.6,
+      "mean_ms_per_call": 0.453187,
+      "mean_us_per_call": 453.187,
+      "checksum": 360000
+    }
+  },
+  "finished_at_utc": "2026-12-29T08:55:35.218240+00:00"
+}
