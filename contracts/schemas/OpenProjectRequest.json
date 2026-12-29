@@ -2,6 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "confirm_migration": {
+      "default": false,
+      "title": "Confirm Migration",
+      "type": "boolean"
+    },
     "directory": {
       "minLength": 1,
       "title": "Directory",

@@ -39,6 +39,8 @@ class CreateProjectRequest(BaseSchema):
 
 class OpenProjectRequest(BaseSchema):
     directory: str = Field(min_length=1)
+    # 旧版数据库结构升级（如 0001→0002）需用户显式确认；确认后先自动做在线保护备份再迁移
+    confirm_migration: bool = False
 
 
 class SaveProjectRequest(BaseSchema):
@@ -64,12 +66,17 @@ class OpenProjectResult(BaseSchema):
     session_id: str
     snapshots_repaired: bool = False
     warnings: list[ApiWarning] = Field(default_factory=list)
+    default_font_id: str | None = None
+    db_schema_version: int = Field(default=2, ge=1)
+    migrated_from_db_version: int | None = None
 
 
 class CurrentProjectResponse(BaseSchema):
     project: ProjectEntity
     open_directory: str
     session_id: str | None = None
+    default_font_id: str | None = None
+    db_schema_version: int = Field(default=2, ge=1)
 
 
 class CloseProjectResponse(BaseSchema):

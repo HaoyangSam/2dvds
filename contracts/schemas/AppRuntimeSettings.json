@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "autosave_enabled": {
+      "default": true,
+      "title": "Autosave Enabled",
+      "type": "boolean"
+    },
+    "autosave_interval_sec": {
+      "default": 60,
+      "maximum": 3600,
+      "minimum": 1,
+      "title": "Autosave Interval Sec",
+      "type": "integer"
+    },
+    "font_preview_cache_budget_mb": {
+      "default": 128,
+      "maximum": 1024,
+      "minimum": 16,
+      "title": "Font Preview Cache Budget Mb",
+      "type": "integer"
+    },
+    "include_imported_fonts_in_package": {
+      "default": false,
+      "title": "Include Imported Fonts In Package",
+      "type": "boolean"
+    },
+    "max_font_upload_mb": {
+      "default": 50,
+      "maximum": 500,
+      "minimum": 1,
+      "title": "Max Font Upload Mb",
+      "type": "integer"
+    }
+  },
+  "title": "AppRuntimeSettings",
+  "type": "object"
+}

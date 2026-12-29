@@ -14,9 +14,10 @@ from app.core.errors import DomainError
 from app.core.logging import request_id_var, setup_logging
 from app.core.paths import ensure_new_project_directory, validate_windows_segment
 from app.db.connection import DB_FILENAME, immediate_transaction, open_connection
-from app.db.migrator import apply_migrations
+from app.db.migrator import LATEST_PROJECT_DB_VERSION, PROJECT_MIGRATIONS_DIR, apply_migrations, current_db_version
 from app.schemas.api import ApiWarning
 from app.schemas.base import new_id, utc_now
+from app.schemas.management import ProjectInspectResult
 from app.schemas.persistence import (
     CloseProjectResponse,
     CreateProjectRequest,
@@ -26,6 +27,7 @@ from app.schemas.persistence import (
     SaveProjectResult,
 )
 from app.schemas.project import ProjectEntity, ProjectMediaSettings, ProjectProvenance
+from app.services.app_db_service import AppDbService
 from app.services.snapshot_service import (
     OBJECT_TYPE_PROJECT,
     PROJECT_SNAPSHOT_FILENAME,
@@ -113,6 +115,7 @@ class ProjectService:
         self._lock = threading.RLock()
         self._root: Path | None = None
         self._session_id: str | None = None
+        self.app_db = AppDbService(config)
 
     def require_open_paths(self) -> tuple[Path, Path]:
         with self._lock:
@@ -169,8 +172,43 @@ class ProjectService:
         with self._lock:
             root, db_path = self._require_open()
             with closing(open_connection(db_path, busy_timeout_ms=self._config.sqlite_busy_timeout_ms)) as conn:
-                entity, _ = self._read_entity_locked(conn)
-            return CurrentProjectResponse(project=entity, open_directory=str(root), session_id=self._session_id)
+                entity, font_id = self._read_entity_locked(conn)
+                db_ver = current_db_version(conn, PROJECT_MIGRATIONS_DIR)
+            return CurrentProjectResponse(
+                project=entity,
+                open_directory=str(root),
+                session_id=self._session_id,
+                default_font_id=font_id,
+                db_schema_version=db_ver,
+            )
+
+    def inspect_project(self, project_dir_arg: str | Path) -> ProjectInspectResult:
+        """只读预检项目目录与数据库结构版本（不迁移、不建表、不修改 WAL 内容）。"""
+        project_dir = Path(project_dir_arg).resolve()
+        db_path = project_dir / DB_FILENAME
+        if not project_dir.is_dir() or not db_path.is_file():
+            raise DomainError("DB_NOT_FOUND", f"未找到项目数据库文件 {DB_FILENAME}：{project_dir}", category="not_found", source="project_service")
+        raw = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
+        raw.row_factory = sqlite3.Row
+        try:
+            version = current_db_version(raw, PROJECT_MIGRATIONS_DIR)
+            if version < 1:
+                raise DomainError("DB_NOT_INITIALIZED", "项目数据库尚未初始化核心结构", category="database", source="project_service")
+            meta = raw.execute("SELECT project_id, name, revision, schema_version FROM project_meta WHERE id=1").fetchone()
+            if meta is None:
+                raise DomainError("DB_PROJECT_META_MISSING", "项目数据库缺少 project_meta 记录", category="database", source="project_service")
+            return ProjectInspectResult(
+                directory=str(project_dir),
+                project_id=meta["project_id"],
+                name=meta["name"],
+                revision=int(meta["revision"]),
+                schema_version=int(meta["schema_version"]),
+                db_schema_version=version,
+                target_db_schema_version=LATEST_PROJECT_DB_VERSION,
+                requires_migration=version < LATEST_PROJECT_DB_VERSION,
+            )
+        finally:
+            raw.close()
 
     def create_project(self, req: CreateProjectRequest) -> OpenProjectResult:
         with self._lock:
@@ -187,7 +225,7 @@ class ProjectService:
 
             try:
                 with closing(open_connection(db_path, busy_timeout_ms=self._config.sqlite_busy_timeout_ms)) as conn:
-                    apply_migrations(conn)
+                    apply_migrations(conn, PROJECT_MIGRATIONS_DIR)
                     with immediate_transaction(conn) as tx:
                         tx.execute(
                             "INSERT INTO project_meta (id, project_id, name, description, schema_version, revision, "
@@ -213,16 +251,30 @@ class ProjectService:
 
             self._root = project_dir
             self._session_id = session_id
+            for rel in ("assets/fonts", "characters/parts", "cache/.incoming", "scenes"):
+                (project_dir / rel).mkdir(parents=True, exist_ok=True)
             sync_warns = self._sync_snapshot(entity)
+            try:
+                self.app_db.register_project_opened(project_id, entity.name, project_dir)
+            except Exception as reg_exc:  # 注册表为便利缓存，失败不影响主库事实数据
+                self._logger.warning("写入 app.db 最近打开登记失败（不影响项目主库）：%s", reg_exc)
             self._logger.info("项目创建成功", extra={"project_id": project_id, "revision": entity.revision})
-            return OpenProjectResult(project=entity, session_id=session_id, snapshots_repaired=False, warnings=sync_warns)
+            return OpenProjectResult(
+                project=entity,
+                session_id=session_id,
+                snapshots_repaired=False,
+                warnings=sync_warns,
+                default_font_id=None,
+                db_schema_version=LATEST_PROJECT_DB_VERSION,
+            )
 
-    def open_project(self, project_dir_arg: str | Path) -> OpenProjectResult:
+    def open_project(self, project_dir_arg: str | Path, *, allow_migration: bool = True) -> OpenProjectResult:
         with self._lock:
             if self._root is not None:
                 raise DomainError("PROJECT_ALREADY_OPEN", "已有项目处于打开状态，请先关闭当前项目", source="project_service")
             project_dir = Path(project_dir_arg).resolve()
-            if not project_dir.is_dir() or not (project_dir / DB_FILENAME).is_file():
+            db_path = project_dir / DB_FILENAME
+            if not project_dir.is_dir() or not db_path.is_file():
                 raise DomainError(
                     "DB_NOT_FOUND",
                     f"指定目录不是有效的 2dvds 项目（未找到 {DB_FILENAME}）：{project_dir}",
@@ -230,10 +282,42 @@ class ProjectService:
                     source="project_service",
                 )
 
-            with closing(open_connection(project_dir / DB_FILENAME, busy_timeout_ms=self._config.sqlite_busy_timeout_ms)) as conn:
-                version = apply_migrations(conn)
-                if version < 1:
+            migrated_from: int | None = None
+            pre_backup_id: str | None = None
+            with closing(open_connection(db_path, busy_timeout_ms=self._config.sqlite_busy_timeout_ms)) as conn:
+                db_version = current_db_version(conn, PROJECT_MIGRATIONS_DIR)
+                if db_version < 1:
                     raise DomainError("DB_NOT_INITIALIZED", "项目数据库尚未初始化核心结构", source="project_service")
+                if db_version < LATEST_PROJECT_DB_VERSION:
+                    if not allow_migration:
+                        raise DomainError(
+                            "PROJECT_MIGRATION_REQUIRED",
+                            f"该项目为旧版数据库结构（迁移版本 {db_version}），当前软件使用结构版本 {LATEST_PROJECT_DB_VERSION}，需确认后升级打开",
+                            category="compatibility",
+                            source="project_service",
+                            suggestion="确认升级后软件会先自动创建可独立恢复的在线保护备份，再执行迁移；原数据 revision 与设置保持不变",
+                            details={"current_db_version": db_version, "target_db_version": LATEST_PROJECT_DB_VERSION},
+                        )
+                    # 迁移前先做在线保护备份（DELETE 单文件 + integrity_check），备份失败则绝不执行迁移
+                    from app.services.backup_service import _online_backup
+
+                    pre_bkp = _online_backup(self, project_dir, db_path, "pre_migrate")
+                    pre_backup_id = pre_bkp.backup_id
+                    migrated_from = db_version
+                    try:
+                        db_version = apply_migrations(conn, PROJECT_MIGRATIONS_DIR)
+                    except Exception as mig_exc:
+                        fk_check = conn.execute("PRAGMA integrity_check").fetchone()[0]
+                        raise DomainError(
+                            "MIGRATION_FAILED_ROLLED_BACK",
+                            f"数据库结构升级失败并已回滚（完整性检查：{fk_check}）：{mig_exc}",
+                            category="database",
+                            source="project_service",
+                            suggestion=f"迁移前保护备份已保存在 backups/（backup_id={pre_backup_id}），可用备份恢复功能还原",
+                            details={"pre_migrate_backup_id": pre_backup_id, "db_version_after_rollback": current_db_version(conn, PROJECT_MIGRATIONS_DIR)},
+                        ) from mig_exc
+                if db_version < LATEST_PROJECT_DB_VERSION:
+                    db_version = apply_migrations(conn, PROJECT_MIGRATIONS_DIR)
                 with immediate_transaction(conn) as tx:
                     now_dt = utc_now()
                     cutoff_iso = _iso(now_dt - timedelta(seconds=self._config.session_timeout_sec))
@@ -244,7 +328,7 @@ class ProjectService:
                         (_iso(now_dt), cutoff_iso),
                     )
                     tx.execute("UPDATE project_meta SET last_opened_at=?, closed_cleanly=0 WHERE id=1", (_iso(now_dt),))
-                    entity, _ = self._read_entity_locked(tx)
+                    entity, default_font_id = self._read_entity_locked(tx)
                     session_id = new_id("sess")
                     now_str = _iso(now_dt)
                     tx.execute(
@@ -253,12 +337,21 @@ class ProjectService:
                         (session_id, now_str, now_str),
                     )
 
+            (project_dir / "assets" / "fonts").mkdir(parents=True, exist_ok=True)
             self._root = project_dir
             self._session_id = session_id
 
             # 快照对账：以 SQLite 为事实源，校验 json_snapshots 状态与磁盘文件实际内容
             repaired = False
             warnings: list[ApiWarning] = []
+            if migrated_from is not None:
+                warnings.append(
+                    ApiWarning(
+                        code="DB_SCHEMA_MIGRATED",
+                        message=f"项目数据库结构已从版本 {migrated_from} 安全升级至 {db_version}（业务 schema_version 保持 1），升级前保护备份已生成",
+                        suggestion=f"如需回退到升级前状态，可在备份列表中找到 {pre_backup_id} 并确认恢复",
+                    )
+                )
             expected_sha = expected_project_content_sha(entity)
             consistent = is_snapshot_file_consistent(project_dir, entity.revision, expected_sha)
             row_state_ok = False
@@ -295,8 +388,20 @@ class ProjectService:
                         suggestion="软件不会自动删除或改名孤儿文件；可确认入库、移入隔离区或结束账本",
                     )
                 )
+            try:
+                self.app_db.register_project_opened(entity.id, entity.name, project_dir)
+            except Exception as reg_exc:
+                self._logger.warning("写入 app.db 最近打开登记失败（不影响项目主库）：%s", reg_exc)
             self._logger.info("项目已打开", extra={"project_id": entity.id, "revision": entity.revision})
-            return OpenProjectResult(project=entity, session_id=session_id, snapshots_repaired=repaired, warnings=warnings)
+            return OpenProjectResult(
+                project=entity,
+                session_id=session_id,
+                snapshots_repaired=repaired,
+                warnings=warnings,
+                default_font_id=default_font_id,
+                db_schema_version=db_version,
+                migrated_from_db_version=migrated_from,
+            )
 
     def save_project(self, req: SaveProjectRequest) -> SaveProjectResult:
         with self._lock:
@@ -358,6 +463,26 @@ class ProjectService:
                             (next_entity.name, next_entity.description, next_revision, now_str),
                         )
                         next_font_id = req.default_font_id if "default_font_id" in req.model_fields_set else current_font_id
+                        if current_db_version(tx, PROJECT_MIGRATIONS_DIR) >= 2:
+                            if next_font_id != current_font_id:
+                                # 同步 asset_references 中“项目默认字体”引用行（仅当 font_id 已登记且有导入资产时落 asset 外键）
+                                tx.execute(
+                                    "DELETE FROM asset_references WHERE source_type='project_font' AND source_id='project_settings'"
+                                )
+                                if next_font_id is not None:
+                                    f_asset = tx.execute(
+                                        "SELECT font_asset_id FROM project_fonts WHERE font_id=?", (next_font_id,)
+                                    ).fetchone()
+                                    if f_asset is not None and f_asset["font_asset_id"] is not None:
+                                        arev_row = tx.execute(
+                                            "SELECT current_revision FROM assets WHERE asset_id=?", (f_asset["font_asset_id"],)
+                                        ).fetchone()
+                                        arev = int(arev_row["current_revision"]) if arev_row else 1
+                                        tx.execute(
+                                            "INSERT INTO asset_references (source_type, source_id, target_asset_id, target_asset_revision, ref_role, created_at) "
+                                            "VALUES ('project_font', 'project_settings', ?, ?, 'font_file', ?)",
+                                            (f_asset["font_asset_id"], arev, now_str),
+                                        )
                         _upsert_settings_row(tx, next_entity.settings, next_font_id)
 
                         expected_sha = expected_project_content_sha(next_entity)
@@ -415,6 +540,10 @@ class ProjectService:
                 project=committed_entity,
                 warnings=warns,
             )
+            try:
+                self.app_db.touch_project_saved(committed_entity.id)
+            except Exception:
+                pass
             self._logger.info(
                 "项目保存事务已提交",
                 extra={"revision": result_out.revision, "snapshot_synced": result_out.snapshot_synced, "request_id": request_id_var.get()},
@@ -435,8 +564,18 @@ class ProjectService:
                             "WHERE session_id=? AND status='active'",
                             (now_str, now_str, self._session_id),
                         )
+                    # 正常关闭只更新会话状态标记，不改动用户数据内容 revision；
+                    # 未保存的恢复草稿按 5.3 规则标为 discarded（保留历史数据行但不作为崩溃恢复提示）
+                    tx.execute(
+                        "UPDATE recovery_snapshots SET status='discarded', resolved_at=? WHERE status='active'",
+                        (now_str,),
+                    )
                     # 正常关闭只更新会话状态标记，不改动用户数据内容 revision
                     tx.execute("UPDATE project_meta SET closed_cleanly=1 WHERE id=1")
+                try:
+                    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                except Exception:
+                    pass
             self._root = None
             self._session_id = None
             self._logger.info("项目正常关闭", extra={"project_root": str(root)})

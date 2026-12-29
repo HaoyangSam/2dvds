@@ -12,8 +12,15 @@ from app.core.errors import DomainError
 from app.db.connection import immediate_transaction
 
 _MIGRATION_FILE_RE = re.compile(r"^(\d{4})_[a-z0-9_]+\.sql$")
+# 1A 单测基线目录：保持仅 0001_core.sql（apply_migrations 默认参数与既有 1A 断言完全不变）
 DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+# 1B 完整项目库迁移目录：包含 0001_core.sql（字节一致）与 0002_assets_fonts.sql，由 ProjectService 显式传入
+PROJECT_MIGRATIONS_DIR = Path(__file__).resolve().parent / "project_migrations"
+# 应用级数据库 DVDS_HOME/app.db 迁移目录
+APP_MIGRATIONS_DIR = Path(__file__).resolve().parent / "app_migrations"
 LATEST_KNOWN_VERSION = 1
+LATEST_PROJECT_DB_VERSION = 2
+LATEST_APP_DB_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -95,6 +102,14 @@ def verify_applied_migrations(
                 source="migrator",
             )
     return max_version
+
+
+def current_db_version(conn: sqlite3.Connection, migrations_dir: Path = DEFAULT_MIGRATIONS_DIR) -> int:
+    """只读返回当前已应用迁移版本（不建表、不写库）；未知高版本或哈希篡改抛 DomainError。"""
+    row = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'").fetchone()
+    if row is None:
+        return 0
+    return verify_applied_migrations(conn, discover_migrations(migrations_dir))
 
 
 def apply_migrations(

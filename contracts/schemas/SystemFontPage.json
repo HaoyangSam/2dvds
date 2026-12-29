@@ -1,0 +1,223 @@
+{
+  "$defs": {
+    "SystemFontItem": {
+      "additionalProperties": false,
+      "properties": {
+        "embedded_license_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Embedded License Text"
+        },
+        "embedded_license_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Embedded License Url"
+        },
+        "face_index": {
+          "minimum": 0,
+          "title": "Face Index",
+          "type": "integer"
+        },
+        "family_name": {
+          "title": "Family Name",
+          "type": "string"
+        },
+        "file_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "File Sha256"
+        },
+        "file_size": {
+          "minimum": 0,
+          "title": "File Size",
+          "type": "integer"
+        },
+        "font_key": {
+          "title": "Font Key",
+          "type": "string"
+        },
+        "font_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Font Version"
+        },
+        "fs_type": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fs Type"
+        },
+        "fs_type_flags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Fs Type Flags",
+          "type": "array"
+        },
+        "full_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Full Name"
+        },
+        "is_variable": {
+          "default": false,
+          "title": "Is Variable",
+          "type": "boolean"
+        },
+        "italic": {
+          "default": false,
+          "title": "Italic",
+          "type": "boolean"
+        },
+        "postscript_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Postscript Name"
+        },
+        "subfamily_name": {
+          "title": "Subfamily Name",
+          "type": "string"
+        },
+        "supported": {
+          "default": true,
+          "title": "Supported",
+          "type": "boolean"
+        },
+        "unsupported_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unsupported Reason"
+        },
+        "weight": {
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Weight",
+          "type": "integer"
+        },
+        "wght_max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wght Max"
+        },
+        "wght_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wght Min"
+        }
+      },
+      "required": [
+        "font_key",
+        "family_name",
+        "subfamily_name",
+        "weight",
+        "face_index",
+        "file_size"
+      ],
+      "title": "SystemFontItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/SystemFontItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "limit": {
+      "maximum": 200,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+    },
+    "offset": {
+      "minimum": 0,
+      "title": "Offset",
+      "type": "integer"
+    },
+    "total": {
+      "minimum": 0,
+      "title": "Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "total",
+    "offset",
+    "limit"
+  ],
+  "title": "SystemFontPage",
+  "type": "object"
+}

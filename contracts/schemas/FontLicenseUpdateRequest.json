@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "confirm_license_reviewed": {
+      "default": false,
+      "title": "Confirm License Reviewed",
+      "type": "boolean"
+    },
+    "user_license_note": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "User License Note"
+    }
+  },
+  "title": "FontLicenseUpdateRequest",
+  "type": "object"
+}

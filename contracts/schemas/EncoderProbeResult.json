@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "encoder": {
+      "enum": [
+        "h264_nvenc",
+        "h264_qsv",
+        "h264_amf",
+        "libx264"
+      ],
+      "title": "Encoder",
+      "type": "string"
+    },
+    "listed_in_ffmpeg": {
+      "default": false,
+      "title": "Listed In Ffmpeg",
+      "type": "boolean"
+    },
+    "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+    },
+    "one_frame_self_check_passed": {
+      "default": false,
+      "title": "One Frame Self Check Passed",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "encoder"
+  ],
+  "title": "EncoderProbeResult",
+  "type": "object"
+}

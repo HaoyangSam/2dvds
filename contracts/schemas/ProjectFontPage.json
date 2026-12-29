@@ -1,0 +1,307 @@
+{
+  "$defs": {
+    "FontLicenseInfo": {
+      "additionalProperties": false,
+      "description": "只记录许可信息与用户自行核对状态，绝不输出商业/分发授权结论。",
+      "properties": {
+        "embedded_license_text": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Embedded License Text"
+        },
+        "embedded_license_url": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Embedded License Url"
+        },
+        "fs_type": {
+          "anyOf": [
+            {
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fs Type"
+        },
+        "fs_type_flags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Fs Type Flags",
+          "type": "array"
+        },
+        "user_license_note": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "User License Note",
+          "type": "string"
+        },
+        "user_reviewed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "User Reviewed At"
+        }
+      },
+      "title": "FontLicenseInfo",
+      "type": "object"
+    },
+    "ProjectFontItem": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_revision": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asset Revision"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "expected_sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expected Sha256"
+        },
+        "face_index": {
+          "minimum": 0,
+          "title": "Face Index",
+          "type": "integer"
+        },
+        "family_name": {
+          "title": "Family Name",
+          "type": "string"
+        },
+        "font_asset_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Font Asset Id"
+        },
+        "font_id": {
+          "title": "Font Id",
+          "type": "string"
+        },
+        "font_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Font Version"
+        },
+        "is_default": {
+          "default": false,
+          "title": "Is Default",
+          "type": "boolean"
+        },
+        "is_variable": {
+          "default": false,
+          "title": "Is Variable",
+          "type": "boolean"
+        },
+        "italic": {
+          "default": false,
+          "title": "Italic",
+          "type": "boolean"
+        },
+        "license": {
+          "$ref": "#/$defs/FontLicenseInfo"
+        },
+        "original_filename": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Original Filename"
+        },
+        "postscript_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Postscript Name"
+        },
+        "relative_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Relative Path"
+        },
+        "source_type": {
+          "enum": [
+            "system",
+            "project_imported"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        },
+        "subfamily_name": {
+          "default": "",
+          "title": "Subfamily Name",
+          "type": "string"
+        },
+        "system_font_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "System Font Key"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "string"
+        },
+        "weight": {
+          "maximum": 1000,
+          "minimum": 1,
+          "title": "Weight",
+          "type": "integer"
+        },
+        "wght_max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wght Max"
+        },
+        "wght_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Wght Min"
+        }
+      },
+      "required": [
+        "font_id",
+        "source_type",
+        "family_name",
+        "weight",
+        "face_index",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "ProjectFontItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/ProjectFontItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "limit": {
+      "maximum": 200,
+      "minimum": 1,
+      "title": "Limit",
+      "type": "integer"
+    },
+    "offset": {
+      "minimum": 0,
+      "title": "Offset",
+      "type": "integer"
+    },
+    "total": {
+      "minimum": 0,
+      "title": "Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "total",
+    "offset",
+    "limit"
+  ],
+  "title": "ProjectFontPage",
+  "type": "object"
+}

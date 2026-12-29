@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "HardwareAccelerationSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "browser_render_mode": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "gpu",
+            "cpu"
+          ],
+          "title": "Browser Render Mode",
+          "type": "string"
+        },
+        "frame_buffer_count": {
+          "default": 8,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Frame Buffer Count",
+          "type": "integer"
+        },
+        "max_parallel_frame_workers": {
+          "default": 4,
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Max Parallel Frame Workers",
+          "type": "integer"
+        },
+        "preferred_encoder": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "libx264",
+            "h264_nvenc",
+            "h264_qsv",
+            "h264_amf"
+          ],
+          "title": "Preferred Encoder",
+          "type": "string"
+        },
+        "video_encoder_mode": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "cpu",
+            "hardware"
+          ],
+          "title": "Video Encoder Mode",
+          "type": "string"
+        }
+      },
+      "title": "HardwareAccelerationSettings",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "color_matrix": {
+      "const": "bt709",
+      "default": "bt709",
+      "title": "Color Matrix",
+      "type": "string"
+    },
+    "color_primaries": {
+      "const": "bt709",
+      "default": "bt709",
+      "title": "Color Primaries",
+      "type": "string"
+    },
+    "hardware_settings_used": {
+      "$ref": "#/$defs/HardwareAccelerationSettings"
+    },
+    "pixel_format": {
+      "const": "yuv420p",
+      "default": "yuv420p",
+      "title": "Pixel Format",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "selected_encoder": {
+      "enum": [
+        "h264_nvenc",
+        "h264_qsv",
+        "h264_amf",
+        "libx264"
+      ],
+      "title": "Selected Encoder",
+      "type": "string"
+    },
+    "used_fallback": {
+      "default": false,
+      "title": "Used Fallback",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "selected_encoder",
+    "reason",
+    "hardware_settings_used"
+  ],
+  "title": "EncoderSelectionDecision",
+  "type": "object"
+}

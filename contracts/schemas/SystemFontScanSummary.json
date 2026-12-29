@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "cached_font_files_reused": {
+      "minimum": 0,
+      "title": "Cached Font Files Reused",
+      "type": "integer"
+    },
+    "duration_ms": {
+      "minimum": 0,
+      "title": "Duration Ms",
+      "type": "number"
+    },
+    "parsed_font_files": {
+      "minimum": 0,
+      "title": "Parsed Font Files",
+      "type": "integer"
+    },
+    "scanned_files": {
+      "minimum": 0,
+      "title": "Scanned Files",
+      "type": "integer"
+    },
+    "skipped_unsupported_files": {
+      "minimum": 0,
+      "title": "Skipped Unsupported Files",
+      "type": "integer"
+    },
+    "supported_faces": {
+      "minimum": 0,
+      "title": "Supported Faces",
+      "type": "integer"
+    },
+    "total_faces": {
+      "minimum": 0,
+      "title": "Total Faces",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "scanned_files",
+    "parsed_font_files",
+    "cached_font_files_reused",
+    "skipped_unsupported_files",
+    "total_faces",
+    "supported_faces",
+    "duration_ms"
+  ],
+  "title": "SystemFontScanSummary",
+  "type": "object"
+}

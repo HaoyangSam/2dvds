@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "ref_kind": {
+      "enum": [
+        "default_font",
+        "asset_reference"
+      ],
+      "title": "Ref Kind",
+      "type": "string"
+    },
+    "source_id": {
+      "title": "Source Id",
+      "type": "string"
+    },
+    "source_type": {
+      "title": "Source Type",
+      "type": "string"
+    },
+    "target_asset_id": {
+      "title": "Target Asset Id",
+      "type": "string"
+    },
+    "target_asset_revision": {
+      "minimum": 1,
+      "title": "Target Asset Revision",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "ref_kind",
+    "source_type",
+    "source_id",
+    "label",
+    "target_asset_id",
+    "target_asset_revision"
+  ],
+  "title": "AssetReferenceItem",
+  "type": "object"
+}

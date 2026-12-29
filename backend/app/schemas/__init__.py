@@ -50,6 +50,29 @@ from .persistence import (
     SaveProjectResult,
 )
 from .project import ProjectEntity, ProjectMediaSettings, ProjectProvenance, VideoColorSettings
+from .management import (
+    AppRuntimeSettings,
+    AppRuntimeSettingsPatch,
+    AssetReferenceItem,
+    EncoderProbeResult,
+    EncoderSelectionDecision,
+    FontImportResult,
+    FontLicenseUpdateRequest,
+    FontReferencesResponse,
+    FontRegisterSystemRequest,
+    FontRemoveResult,
+    ProjectFontItem,
+    ProjectFontPage,
+    ProjectHealthCheckItem,
+    ProjectHealthCheckResult,
+    ProjectInspectRequest,
+    ProjectInspectResult,
+    RecentProjectItem,
+    RecentProjectListResponse,
+    SystemFontItem,
+    SystemFontPage,
+    SystemFontScanSummary,
+)
 from .system import GpuDeviceInfo, HardwareAccelerationSettings, HardwareProfile, PluginInfo
 from .text import ColorValue, ShadowStyle, StrokeStyle, TextEntity, TextStyle
 from .time import (
@@ -160,6 +183,27 @@ SCHEMA_EXPORTS: dict[str, Any] = {
     "OrphanScanResponse": OrphanScanResponse,
     "OrphanResolveRequest": OrphanResolveRequest,
     "OrphanResolveResult": OrphanResolveResult,
+    "AppRuntimeSettings": AppRuntimeSettings,
+    "AppRuntimeSettingsPatch": AppRuntimeSettingsPatch,
+    "AssetReferenceItem": AssetReferenceItem,
+    "EncoderProbeResult": EncoderProbeResult,
+    "EncoderSelectionDecision": EncoderSelectionDecision,
+    "FontImportResult": FontImportResult,
+    "FontLicenseUpdateRequest": FontLicenseUpdateRequest,
+    "FontReferencesResponse": FontReferencesResponse,
+    "FontRegisterSystemRequest": FontRegisterSystemRequest,
+    "FontRemoveResult": FontRemoveResult,
+    "ProjectFontItem": ProjectFontItem,
+    "ProjectFontPage": ProjectFontPage,
+    "ProjectHealthCheckItem": ProjectHealthCheckItem,
+    "ProjectHealthCheckResult": ProjectHealthCheckResult,
+    "ProjectInspectRequest": ProjectInspectRequest,
+    "ProjectInspectResult": ProjectInspectResult,
+    "RecentProjectItem": RecentProjectItem,
+    "RecentProjectListResponse": RecentProjectListResponse,
+    "SystemFontItem": SystemFontItem,
+    "SystemFontPage": SystemFontPage,
+    "SystemFontScanSummary": SystemFontScanSummary,
 }
 
 

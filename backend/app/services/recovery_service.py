@@ -244,6 +244,37 @@ def export_recovery_draft_copy(project_service: ProjectService, snapshot_id: str
     )
 
 
+def discard_recovery_draft(project_service: ProjectService, snapshot_id: str) -> RecoveryDraftInfo:
+    """用户显式选择“放弃草稿”：仅将状态标记为 discarded，不物理删除数据行。"""
+    with project_service.operation_lock:
+        _, db_path = project_service.require_open_paths()
+        with closing(open_connection(db_path)) as conn:
+            with immediate_transaction(conn) as tx:
+                row = tx.execute("SELECT * FROM recovery_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
+                if row is None:
+                    raise DomainError("RECOVERY_DRAFT_NOT_FOUND", f"未找到恢复草稿 {snapshot_id}", category="not_found", source="recovery_service")
+                now_str = _now_iso()
+                if row["status"] == "active":
+                    tx.execute(
+                        "UPDATE recovery_snapshots SET status='discarded', resolved_at=? WHERE snapshot_id=?",
+                        (now_str, snapshot_id),
+                    )
+            updated = conn.execute("SELECT * FROM recovery_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
+            current_rev = int(conn.execute("SELECT revision FROM project_meta WHERE id=1").fetchone()[0])
+    from app.schemas.reliability import AutosaveDraftContent
+
+    return RecoveryDraftInfo(
+        snapshot_id=updated["snapshot_id"],
+        base_revision=int(updated["base_revision"]),
+        current_revision=current_rev,
+        classification="clean_recovery" if int(updated["base_revision"]) == current_rev else "stale_recovery_candidate",
+        status=updated["status"],
+        label=updated["label"],
+        created_at=updated["created_at"],
+        content=AutosaveDraftContent.model_validate_json(updated["payload_json"]),
+    )
+
+
 def session_heartbeat(project_service: ProjectService, req: HeartbeatRequest) -> SessionStatusResponse:
     """更新活跃会话心跳；若会话已被 superseded/closed/expired 则报错并告知客户端重新接管。"""
     _, db_path = project_service.require_open_paths()

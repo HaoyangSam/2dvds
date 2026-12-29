@@ -16,7 +16,7 @@ class BackupManifestData(BaseSchema):
     project_id: str
     revision: int = Field(ge=1)
     created_at: str
-    kind: Literal["manual", "pre_restore"] = "manual"
+    kind: Literal["manual", "pre_restore", "pre_migrate"] = "manual"
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     size_bytes: int = Field(ge=0)
     integrity_check_ok: bool
@@ -28,7 +28,7 @@ class BackupResult(BaseSchema):
     project_id: str
     revision: int = Field(ge=1)
     created_at: str
-    kind: Literal["manual", "pre_restore"] = "manual"
+    kind: Literal["manual", "pre_restore", "pre_migrate"] = "manual"
     size_bytes: int = Field(ge=0)
     sha256: str
     integrity_check_ok: bool

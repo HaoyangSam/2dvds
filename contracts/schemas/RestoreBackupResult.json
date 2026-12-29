@@ -43,7 +43,8 @@
           "default": "manual",
           "enum": [
             "manual",
-            "pre_restore"
+            "pre_restore",
+            "pre_migrate"
           ],
           "title": "Kind",
           "type": "string"

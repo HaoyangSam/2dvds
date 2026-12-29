@@ -257,6 +257,36 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "db_schema_version": {
+      "default": 2,
+      "minimum": 1,
+      "title": "Db Schema Version",
+      "type": "integer"
+    },
+    "default_font_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Default Font Id"
+    },
+    "migrated_from_db_version": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Migrated From Db Version"
+    },
     "project": {
       "$ref": "#/$defs/ProjectEntity"
     },

@@ -51,3 +51,27 @@ def immediate_transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connecti
         raise
     else:
         conn.execute("COMMIT")
+
+
+def online_backup_sqlite_file(src_db: Path, dst_db: Path) -> None:
+    """使用 SQLite 官方在线备份 API 将 src_db 一致备份到 dst_db（DELETE 单文件模式 + integrity_check）。"""
+    dst_db.parent.mkdir(parents=True, exist_ok=True)
+    src = sqlite3.connect(str(src_db), isolation_level=None)
+    raw_target = sqlite3.connect(str(dst_db), isolation_level=None)
+    try:
+        src.backup(raw_target)
+    finally:
+        raw_target.close()
+        src.close()
+    standalone = sqlite3.connect(str(dst_db), isolation_level=None)
+    try:
+        standalone.execute("PRAGMA journal_mode=DELETE")
+        check = standalone.execute("PRAGMA integrity_check").fetchone()[0]
+        if check != "ok":
+            raise RuntimeError(f"在线备份 integrity_check 未通过：{check}")
+    finally:
+        standalone.close()
+    for suffix in ("-wal", "-shm"):
+        side = Path(str(dst_db) + suffix)
+        if side.exists():
+            side.unlink()

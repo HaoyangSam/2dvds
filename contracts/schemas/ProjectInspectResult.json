@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "db_schema_version": {
+      "minimum": 0,
+      "title": "Db Schema Version",
+      "type": "integer"
+    },
+    "directory": {
+      "title": "Directory",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "requires_migration": {
+      "title": "Requires Migration",
+      "type": "boolean"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "schema_version": {
+      "minimum": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "target_db_schema_version": {
+      "minimum": 1,
+      "title": "Target Db Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "directory",
+    "project_id",
+    "name",
+    "revision",
+    "schema_version",
+    "db_schema_version",
+    "target_db_schema_version",
+    "requires_migration"
+  ],
+  "title": "ProjectInspectResult",
+  "type": "object"
+}

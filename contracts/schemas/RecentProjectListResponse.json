@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "RecentProjectItem": {
+      "additionalProperties": false,
+      "properties": {
+        "last_known_valid": {
+          "default": true,
+          "title": "Last Known Valid",
+          "type": "boolean"
+        },
+        "last_opened_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Opened At"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "root_path": {
+          "title": "Root Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "name",
+        "root_path"
+      ],
+      "title": "RecentProjectItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/RecentProjectItem"
+      },
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "title": "RecentProjectListResponse",
+  "type": "object"
+}

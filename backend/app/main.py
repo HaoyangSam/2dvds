@@ -24,6 +24,7 @@ from app.schemas.persistence import (
     SaveProjectRequest,
     SaveProjectResult,
 )
+from app.schemas.management import ProjectInspectRequest, ProjectInspectResult
 from app.schemas.reliability import (
     AutosaveDraftRequest,
     BackupListResponse,
@@ -48,6 +49,7 @@ from app.services.backup_service import create_backup, list_backups, restore_bac
 from app.services.file_journal_service import resolve_orphan_file, scan_orphan_files
 from app.services.project_service import ProjectService
 from app.services.recovery_service import (
+    discard_recovery_draft,
     export_recovery_draft_copy,
     list_recovery_candidates,
     preview_recovery_merge,
@@ -69,6 +71,8 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "COMMAND_CONFLICT": 409,
     "UNSUPPORTED_PROJECT_VERSION": 409,
     "UNSUPPORTED_PROJECT_SCHEMA": 409,
+    "PROJECT_MIGRATION_REQUIRED": 409,
+    "FONT_NOT_IN_PROJECT": 409,
     "RESTORE_CONFIRMATION_REQUIRED": 409,
     "BACKUP_INTEGRITY_MISMATCH": 409,
     "BACKUP_INTEGRITY_FAILED": 409,
@@ -193,7 +197,11 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
 
     @app.post("/api/v1/projects/open", response_model=OpenProjectResult)
     def open_project(req: OpenProjectRequest) -> OpenProjectResult:
-        return service.open_project(req.directory)
+        return service.open_project(req.directory, allow_migration=req.confirm_migration)
+
+    @app.post("/api/v1/projects/inspect", response_model=ProjectInspectResult)
+    def inspect_project(req: ProjectInspectRequest) -> ProjectInspectResult:
+        return service.inspect_project(req.directory)
 
     @app.get("/api/v1/projects/current", response_model=CurrentProjectResponse)
     def get_current_project() -> CurrentProjectResponse:
@@ -238,6 +246,10 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     @app.post("/api/v1/projects/recovery/drafts/{snapshot_id}/export", response_model=ExportDraftCopyResult)
     def api_recovery_export(snapshot_id: str) -> ExportDraftCopyResult:
         return export_recovery_draft_copy(service, snapshot_id)
+
+    @app.post("/api/v1/projects/recovery/drafts/{snapshot_id}/discard", response_model=RecoveryDraftInfo)
+    def api_recovery_discard(snapshot_id: str) -> RecoveryDraftInfo:
+        return discard_recovery_draft(service, snapshot_id)
 
     @app.post("/api/v1/sessions/heartbeat", response_model=SessionStatusResponse)
     def api_heartbeat(req: HeartbeatRequest) -> SessionStatusResponse:

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "font_keys": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 200,
+      "minItems": 1,
+      "title": "Font Keys",
+      "type": "array"
+    }
+  },
+  "required": [
+    "font_keys"
+  ],
+  "title": "FontRegisterSystemRequest",
+  "type": "object"
+}
