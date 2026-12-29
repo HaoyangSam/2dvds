@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "content_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Content Sha256"
+    },
+    "db_revision": {
+      "minimum": 0,
+      "title": "Db Revision",
+      "type": "integer"
+    },
+    "file_revision": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "File Revision"
+    },
+    "last_error": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Error"
+    },
+    "relative_path": {
+      "default": "",
+      "title": "Relative Path",
+      "type": "string"
+    },
+    "scene_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Scene Id",
+      "type": "string"
+    },
+    "snapshot_revision": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Snapshot Revision"
+    },
+    "status": {
+      "enum": [
+        "pending_export",
+        "synced",
+        "export_failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "scene_id",
+    "db_revision",
+    "status"
+  ],
+  "title": "AudioTrackSnapshotStatusResponse",
+  "type": "object"
+}

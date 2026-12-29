@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "audio_relative_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Audio Relative Path"
+    },
+    "channels": {
+      "default": 2,
+      "enum": [
+        1,
+        2
+      ],
+      "title": "Channels",
+      "type": "integer"
+    },
+    "duration_us": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Duration Us"
+    },
+    "message": {
+      "default": "",
+      "title": "Message",
+      "type": "string"
+    },
+    "mock": {
+      "default": false,
+      "title": "Mock",
+      "type": "boolean"
+    },
+    "sample_rate": {
+      "default": 48000,
+      "enum": [
+        44100,
+        48000
+      ],
+      "title": "Sample Rate",
+      "type": "integer"
+    }
+  },
+  "title": "TTSResponse",
+  "type": "object"
+}

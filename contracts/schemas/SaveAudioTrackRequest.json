@@ -1,0 +1,138 @@
+{
+  "$defs": {
+    "AudioClipInput": {
+      "additionalProperties": false,
+      "description": "音频轨保存输入：clip_instance_id 省略时由服务端生成，duration_us 由服务端按采样数精确重算。",
+      "properties": {
+        "asset_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "asset_revision": {
+          "minimum": 1,
+          "title": "Asset Revision",
+          "type": "integer"
+        },
+        "clip_instance_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clip Instance Id"
+        },
+        "duration_us": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Us"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Label",
+          "type": "string"
+        },
+        "muted": {
+          "default": false,
+          "title": "Muted",
+          "type": "boolean"
+        },
+        "sample_count": {
+          "exclusiveMinimum": 0,
+          "title": "Sample Count",
+          "type": "integer"
+        },
+        "sample_rate": {
+          "exclusiveMinimum": 0,
+          "title": "Sample Rate",
+          "type": "integer"
+        },
+        "source_offset_sample": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Source Offset Sample",
+          "type": "integer"
+        },
+        "start_us": {
+          "minimum": 0,
+          "title": "Start Us",
+          "type": "integer"
+        },
+        "track_lane": {
+          "default": 0,
+          "maximum": 15,
+          "minimum": 0,
+          "title": "Track Lane",
+          "type": "integer"
+        },
+        "volume": {
+          "default": 1.0,
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Volume",
+          "type": "number"
+        }
+      },
+      "required": [
+        "asset_id",
+        "asset_revision",
+        "start_us",
+        "sample_rate",
+        "sample_count"
+      ],
+      "title": "AudioClipInput",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "base_revision": {
+      "minimum": 0,
+      "title": "Base Revision",
+      "type": "integer"
+    },
+    "clips": {
+      "items": {
+        "$ref": "#/$defs/AudioClipInput"
+      },
+      "maxItems": 5000,
+      "title": "Clips",
+      "type": "array"
+    },
+    "command_id": {
+      "pattern": "^[A-Za-z0-9_-]{8,128}$",
+      "title": "Command Id",
+      "type": "string"
+    },
+    "on_remove_anchor": {
+      "default": "reject",
+      "enum": [
+        "reject",
+        "unanchor_to_absolute"
+      ],
+      "title": "On Remove Anchor",
+      "type": "string"
+    }
+  },
+  "required": [
+    "base_revision",
+    "command_id"
+  ],
+  "title": "SaveAudioTrackRequest",
+  "type": "object"
+}

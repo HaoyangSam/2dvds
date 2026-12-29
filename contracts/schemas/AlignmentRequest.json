@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "audio_asset_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Audio Asset Id",
+      "type": "string"
+    },
+    "language": {
+      "default": "zh",
+      "maxLength": 32,
+      "minLength": 1,
+      "title": "Language",
+      "type": "string"
+    },
+    "text": {
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "audio_asset_id",
+    "text"
+  ],
+  "title": "AlignmentRequest",
+  "type": "object"
+}

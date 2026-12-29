@@ -275,7 +275,7 @@ def test_text_node_save_reopen_and_font_schema_guards(tmp_path: Path) -> None:
         snap_json = json.loads((proj_dir / "scenes" / f"{sid}.json").read_text(encoding="utf-8"))
         assert snap_json["_snapshot"]["object_type"] == "scene"
         assert any(n["node_kind"] == "text" for n in snap_json["data"]["nodes"])
-        assert current_db_version(snap_conn := open_connection(_db_path(proj_dir)), PROJECT_MIGRATIONS_DIR) == 5
+        assert current_db_version(snap_conn := open_connection(_db_path(proj_dir)), PROJECT_MIGRATIONS_DIR) == 6
         snap_conn.close()
 
         # 循环父/自环/跨场景父拒绝
@@ -1016,7 +1016,7 @@ def test_backup_restore_save_as_and_v4_backup_upgrade(tmp_path: Path, monkeypatc
     rr4 = backup_service.restore_backup(svc5, RestoreBackupRequest(backup_id=bk4.backup_id, confirm=True))
     assert rr4.restored is True
     with closing(open_connection(v4_proj_dir / DB_FILENAME)) as conn:
-        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 5
+        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 6
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         assert conn.execute("SELECT COUNT(*) FROM subtitle_cues").fetchone()[0] == 0

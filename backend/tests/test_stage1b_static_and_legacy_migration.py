@@ -123,9 +123,9 @@ def test_legacy_0001_upgrade_requires_confirm_preserves_revision_and_rolls_back(
     svc2 = ProjectService(AppConfig(dvds_home=str(tmp_path / "home_fail"), enable_file_logging=False))
     import app.services.project_service as ps_module
 
-    bad_migs_dir = tmp_path / "migs_with_bad_0006"
+    bad_migs_dir = tmp_path / "migs_with_bad_0007"
     shutil.copytree(PROJECT_MIGRATIONS_DIR, bad_migs_dir)
-    (bad_migs_dir / "0006_fault_injection.sql").write_text(
+    (bad_migs_dir / "0007_fault_injection.sql").write_text(
         "CREATE TABLE partial_junk_table (id INTEGER NOT NULL);\n"
         "INSERT INTO table_that_does_not_exist_xyz VALUES (1);\n",
         encoding="utf-8",
@@ -133,7 +133,7 @@ def test_legacy_0001_upgrade_requires_confirm_preserves_revision_and_rolls_back(
 
     monkeypatch = pytest.MonkeyPatch()
     monkeypatch.setattr(ps_module, "PROJECT_MIGRATIONS_DIR", bad_migs_dir)
-    # open_project 内部按 LATEST_PROJECT_DB_VERSION 判断 v1 需要迁移；从 v1 直升批处理至注入的 0006 失败
+    # open_project 内部按 LATEST_PROJECT_DB_VERSION 判断 v1 需要迁移；从 v1 直升批处理至注入的 0007 失败
     with pytest.raises(Exception):
         svc2.open_project(proj_fail, allow_migration=True)
     monkeypatch.undo()
@@ -141,9 +141,10 @@ def test_legacy_0001_upgrade_requires_confirm_preserves_revision_and_rolls_back(
     with closing(sqlite3.connect(proj_fail / DB_FILENAME)) as raw_conn:
         assert raw_conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         tables = {r[0] for r in raw_conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        assert "partial_junk_table" not in tables, "0006 第一条建表语句未被回滚"
-        assert "scenes" not in tables, "0004 新建场景表未随 0006 失败整体回滚"
-        assert "subtitle_cues" not in tables, "0005 新建字幕表未随 0006 失败整体回滚"
+        assert "partial_junk_table" not in tables, "0007 第一条建表语句未被回滚"
+        assert "scenes" not in tables, "0004 新建场景表未随 0007 失败整体回滚"
+        assert "subtitle_cues" not in tables, "0005 新建字幕表未随 0007 失败整体回滚"
+        assert "scene_audio_tracks" not in tables and "scene_audio_clips" not in tables, "0006 新建音频轨表未随 0007 失败整体回滚"
         # 阶段 2 起项目库迁移采用 atomic_batch=True：0002/0003/0004 整批原子回滚，DB 仍停留在 v1
         assert "asset_references" not in tables and "characters" not in tables, "批内前序迁移未随失败整体回滚"
         assert raw_conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 1

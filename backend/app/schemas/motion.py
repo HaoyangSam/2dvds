@@ -1,4 +1,4 @@
-"""表情映射、动作模板与场景时间轴强类型 Schema（不含音频/lip_sync 时间轴事件）。"""
+"""表情映射、动作模板与场景时间轴强类型 Schema（阶段 5 起场景时间轴含 lip_sync 与音频锚点）。"""
 from __future__ import annotations
 
 from datetime import datetime
@@ -25,13 +25,17 @@ from .timeline import (
 STAGE3_TIMELINE_EVENT_KINDS = ("motion", "expression", "camera", "text")
 
 
+SCENE_TIMELINE_EVENT_KINDS = ("motion", "expression", "camera", "text", "lip_sync")
+
+
 def _validate_stage3_timeline_event_list(events: list[TimelineEventEntity]) -> list[TimelineEventEntity]:
+    """场景时间轴事件列表校验（自阶段 5 起开放 lip_sync 与 absolute/audio_relative 锚点）。"""
     ids: set[str] = set()
     for ev in events:
-        if ev.event_kind not in STAGE3_TIMELINE_EVENT_KINDS:
-            raise ValueError(f"场景时间轴不支持 event_kind={ev.event_kind}（lip_sync 留待阶段 5）")
-        if ev.anchor.anchor_mode != "absolute":
-            raise ValueError("场景时间轴事件仅支持 absolute 锚点（audio_relative 仅用于字幕轨，留待音频阶段）")
+        if ev.event_kind not in SCENE_TIMELINE_EVENT_KINDS:
+            raise ValueError(f"场景时间轴不支持 event_kind={ev.event_kind}")
+        if ev.anchor.anchor_mode not in ("absolute", "audio_relative"):
+            raise ValueError(f"场景时间轴事件不支持锚点模式 {ev.anchor.anchor_mode}")
         if ev.id in ids:
             raise ValueError(f"时间轴事件 id 重复：{ev.id}")
         ids.add(ev.id)

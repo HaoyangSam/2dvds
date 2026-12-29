@@ -138,10 +138,10 @@ def test_b1_fresh_project_db_v4_tables_and_check_constraints(tmp_path: Path) -> 
     svc = ProjectService(cfg)
     proj = tmp_path / "p_v4"
     opened = svc.create_project(_create_req(proj, "场景测试项目"))
-    assert opened.db_schema_version == 5 and opened.project.schema_version == 1
-    assert LATEST_PROJECT_DB_VERSION == 5
+    assert opened.db_schema_version == 6 and opened.project.schema_version == 1
+    assert LATEST_PROJECT_DB_VERSION == 6
     with closing(open_connection(proj / DB_FILENAME)) as conn:
-        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 5
+        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 6
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
         assert {"scenes", "scene_nodes", "scene_timelines", "character_expression_maps", "action_presets"} <= tables
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -175,7 +175,7 @@ def test_b2_b3_v3_upgrade_to_v4_preserves_asset_references_and_rejects_unconfirm
         r1 = client.post("/api/v1/projects/open", json={"directory": str(proj), "confirm_migration": True})
         assert r1.status_code == 200, r1.text
         body = r1.json()
-        assert body["db_schema_version"] == 5 and body["migrated_from_db_version"] == 3
+        assert body["db_schema_version"] == 6 and body["migrated_from_db_version"] == 3
         assert body["project"]["schema_version"] == 1 and body["project"]["revision"] == 5
         client.post("/api/v1/projects/close")
 
@@ -225,7 +225,7 @@ def test_b4_0004_rebuild_failure_rolls_back_asset_references_and_tables(tmp_path
             assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         # 移除注入故障后正式 0004 可正常升级（不消耗 command 或残留脏行）
         with closing(open_connection(db)) as conn:
-            assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR, atomic_batch=True) == 5
+            assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR, atomic_batch=True) == 6
 
 
 # ---------- C/F/G. Schema 强类型校验 ----------
@@ -269,12 +269,19 @@ def test_g_timeline_schema_rejects_lipsync_audio_anchor_and_duplicate_ids() -> N
         "span": {"mode": "microsecond", "start_us": 0, "duration_us": 1000},
         "params": {"kind": "lip_sync", "viseme": "A"},
     })
+    ok_lip = SaveSceneTimelineRequest(base_revision=0, command_id="cmd_stage3_2", duration_us=2_000_000, events=[lip])
+    assert len(ok_lip.events) == 1 and ok_lip.events[0].event_kind == "lip_sync"
+    bad_lip_ch = dict(lip.model_dump(mode="json"), channel="position")
     with pytest.raises(ValidationError):
-        SaveSceneTimelineRequest(base_revision=0, command_id="cmd_stage3_2", duration_us=2_000_000, events=[lip])
+        SaveSceneTimelineRequest(base_revision=0, command_id="cmd_stage3_2b", duration_us=2_000_000, events=[bad_lip_ch])
     rel = _ev_us("evt_" + "3" * 32, target, "position", 0, 1000, {"kind": "transform", "target_x": 1})
     rel.anchor = AudioAnchor(anchor_mode="audio_relative", audio_clip_instance_id="acl_1")
+    ok_rel = SaveSceneTimelineRequest(base_revision=0, command_id="cmd_stage3_3", duration_us=2000, events=[rel])
+    assert ok_rel.events[0].anchor.anchor_mode == "audio_relative"
+    rel_no_clip = _ev_us("evt_" + "4" * 32, target, "position", 0, 1000, {"kind": "transform", "target_x": 1}).model_dump(mode="json")
+    rel_no_clip["anchor"] = {"anchor_mode": "audio_relative", "audio_clip_instance_id": None, "offset_us": 0}
     with pytest.raises(ValidationError):
-        SaveSceneTimelineRequest(base_revision=0, command_id="cmd_stage3_3", duration_us=2000, events=[rel])
+        SaveSceneTimelineRequest(base_revision=0, command_id="cmd_stage3_3b", duration_us=2000, events=[rel_no_clip])
     with pytest.raises(ValidationError):
         SaveSceneTimelineRequest(base_revision=0, command_id="cmd_stage3_4", duration_us=2000, events=[good, good.model_copy(deep=True)])
 

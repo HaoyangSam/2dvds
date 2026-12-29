@@ -1,0 +1,80 @@
+{
+  "$defs": {
+    "AudioAdapterInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter_name": {
+          "title": "Adapter Name",
+          "type": "string"
+        },
+        "device": {
+          "default": "cpu",
+          "enum": [
+            "cpu",
+            "cuda",
+            "auto"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "interface_methods": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Interface Methods",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "tts",
+            "alignment"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "title": "Notes",
+          "type": "string"
+        },
+        "status_message": {
+          "title": "Status Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "adapter_name",
+        "status_message"
+      ],
+      "title": "AudioAdapterInfo",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "adapters": {
+      "items": {
+        "$ref": "#/$defs/AudioAdapterInfo"
+      },
+      "title": "Adapters",
+      "type": "array"
+    },
+    "status_message": {
+      "default": "模型功能尚未配置",
+      "title": "Status Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "adapters"
+  ],
+  "title": "AudioAdaptersStatusResponse",
+  "type": "object"
+}

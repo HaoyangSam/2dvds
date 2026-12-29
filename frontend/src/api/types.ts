@@ -637,7 +637,7 @@ export interface CharacterComponentData {
     lock_aspect_ratio: boolean;
   };
   layer: { layer_order: number; visible: boolean; locked: boolean };
-  opacity: number;
+  opacity: number;  viseme?: string | null;
 }
 
 export interface CharacterDefinition {

@@ -1,0 +1,149 @@
+{
+  "$defs": {
+    "AudioClip": {
+      "additionalProperties": false,
+      "description": "音频轨中一个已持久化的音频片段实例（钉住素材不可变版本，采样裁剪事实数据）。",
+      "properties": {
+        "asset_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "asset_revision": {
+          "minimum": 1,
+          "title": "Asset Revision",
+          "type": "integer"
+        },
+        "clip_instance_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Clip Instance Id",
+          "type": "string"
+        },
+        "duration_us": {
+          "exclusiveMinimum": 0,
+          "title": "Duration Us",
+          "type": "integer"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Label",
+          "type": "string"
+        },
+        "muted": {
+          "default": false,
+          "title": "Muted",
+          "type": "boolean"
+        },
+        "sample_count": {
+          "exclusiveMinimum": 0,
+          "title": "Sample Count",
+          "type": "integer"
+        },
+        "sample_rate": {
+          "exclusiveMinimum": 0,
+          "title": "Sample Rate",
+          "type": "integer"
+        },
+        "scene_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "source_offset_sample": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Source Offset Sample",
+          "type": "integer"
+        },
+        "start_us": {
+          "minimum": 0,
+          "title": "Start Us",
+          "type": "integer"
+        },
+        "track_lane": {
+          "default": 0,
+          "maximum": 15,
+          "minimum": 0,
+          "title": "Track Lane",
+          "type": "integer"
+        },
+        "volume": {
+          "default": 1.0,
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Volume",
+          "type": "number"
+        }
+      },
+      "required": [
+        "clip_instance_id",
+        "scene_id",
+        "asset_id",
+        "asset_revision",
+        "start_us",
+        "duration_us",
+        "sample_rate",
+        "sample_count"
+      ],
+      "title": "AudioClip",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "clips": {
+      "items": {
+        "$ref": "#/$defs/AudioClip"
+      },
+      "title": "Clips",
+      "type": "array"
+    },
+    "duration_hint_us": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Duration Hint Us",
+      "type": "integer"
+    },
+    "exists": {
+      "title": "Exists",
+      "type": "boolean"
+    },
+    "idempotent_replay": {
+      "default": false,
+      "title": "Idempotent Replay",
+      "type": "boolean"
+    },
+    "revision": {
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "scene_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Scene Id",
+      "type": "string"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Updated At"
+    }
+  },
+  "required": [
+    "scene_id",
+    "exists",
+    "revision"
+  ],
+  "title": "AudioTrackView",
+  "type": "object"
+}

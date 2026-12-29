@@ -19,7 +19,7 @@ PROJECT_MIGRATIONS_DIR = Path(__file__).resolve().parent / "project_migrations"
 # 应用级数据库 DVDS_HOME/app.db 迁移目录
 APP_MIGRATIONS_DIR = Path(__file__).resolve().parent / "app_migrations"
 LATEST_KNOWN_VERSION = 1
-LATEST_PROJECT_DB_VERSION = 5
+LATEST_PROJECT_DB_VERSION = 6
 LATEST_APP_DB_VERSION = 2
 
 # 迁移文件头部注释标记：需要在事务外临时关闭 PRAGMA foreign_keys 以执行官方 12 步表重建

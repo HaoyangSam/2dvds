@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from fractions import Fraction
 
 from pydantic import Field
@@ -23,7 +23,7 @@ from app.schemas.motion import (
 )
 from app.schemas.scene import CameraState, SceneNode
 from app.schemas.text import ColorValue
-from app.schemas.time import TimelineOverlapItem
+from app.schemas.time import OverlapConflict, RationalValue, TimelineOverlapItem
 from app.schemas.timeline import (
     CameraMotionParams,
     EasingName,
@@ -66,6 +66,11 @@ class EvaluatedCameraState(BaseSchema):
     rotation_deg: float
 
 
+class EvaluatedVisemeState(BaseSchema):
+    node_id: str
+    viseme: str
+
+
 class TimelineEvaluationResult(BaseSchema):
     time_us: int
     t_numerator: int
@@ -73,6 +78,7 @@ class TimelineEvaluationResult(BaseSchema):
     motions: list[EvaluatedMotionState]
     expressions: list[EvaluatedExpressionState]
     camera: EvaluatedCameraState
+    visemes: list[EvaluatedVisemeState] = Field(default_factory=list)
 
 
 def exact_time_us(time_us: int, fps_num: int, fps_den: int, frame_index: int | None = None) -> Fraction:
@@ -108,6 +114,59 @@ def span_exact_bounds_us(span, fps_num: int, fps_den: int) -> tuple[Fraction, Fr
         span_start_us_exact(span, fps_num, fps_den),
         span_end_us_exact(span, fps_num, fps_den),
     )
+
+
+def resolve_event_bounds_us(
+    ev: TimelineEventEntity,
+    fps_num: int,
+    fps_den: int,
+    audio_anchor_starts_us: Mapping[str, int] | None = None,
+) -> tuple[Fraction, Fraction]:
+    """解析场景时间轴事件的绝对时间区间（精确微秒分数）。
+
+    audio_relative 模式：start = anchor_starts_us[clip_id] + anchor.offset_us（绝不叠加 span.start_us），
+    时长取 span.duration_us 或帧跨度精确微秒差；映射缺失或解析后 start < 0 抛 409 AUDIO_ANCHOR_UNRESOLVED，
+    时长 <= 0 抛 422 INVALID_TIME_SPAN。absolute 模式与原有 span_exact_bounds_us 完全一致。
+    """
+    if ev.anchor.anchor_mode == "audio_relative":
+        mapping = audio_anchor_starts_us or {}
+        clip_id = ev.anchor.audio_clip_instance_id or ""
+        if not clip_id or clip_id not in mapping:
+            raise DomainError(
+                "AUDIO_ANCHOR_UNRESOLVED",
+                f"时间轴事件 {ev.id} 的音频锚点 {clip_id or '(空)'} 未提供当前绝对起点，不能静默按 0 处理",
+                category="conflict",
+                source="timeline_eval",
+                details={"event_id": ev.id, "audio_clip_instance_id": clip_id, "reason": "missing_anchor_mapping"},
+            )
+        start = Fraction(int(mapping[clip_id]), 1) + Fraction(int(ev.anchor.offset_us), 1)
+        s_f, e_f = span_exact_bounds_us(ev.span, fps_num, fps_den)
+        dur = e_f - s_f
+        end = start + dur
+        if start < 0:
+            raise DomainError(
+                "AUDIO_ANCHOR_UNRESOLVED",
+                f"时间轴事件 {ev.id} 音频锚点解析后绝对起点为负（{start}µs）",
+                category="conflict",
+                source="timeline_eval",
+                details={"event_id": ev.id, "audio_clip_instance_id": clip_id, "reason": "negative_resolved_start", "start_us": str(start)},
+            )
+        if end <= start:
+            raise DomainError(
+                "INVALID_TIME_SPAN",
+                f"时间轴事件 {ev.id} 音频锚点解析后时长非正（start={start}us，end={end}us）",
+                source="timeline_eval",
+                details={"event_id": ev.id, "start_num": start.numerator, "start_den": start.denominator},
+            )
+        return start, end
+    if ev.anchor.anchor_mode != "absolute":
+        raise DomainError(
+            "TIMELINE_EVENT_KIND_UNSUPPORTED",
+            f"场景时间轴事件不支持锚点模式 {ev.anchor.anchor_mode}",
+            source="timeline_eval",
+            details={"event_id": ev.id},
+        )
+    return span_exact_bounds_us(ev.span, fps_num, fps_den)
 
 
 def _event_sort_min_key(item: tuple[object, Fraction, Fraction]):
@@ -190,6 +249,7 @@ def evaluate_timeline_at(
     fps_den: int,
     frame_index: int | None = None,
     seed: int = 0,
+    audio_anchor_starts_us: Mapping[str, int] | None = None,
 ) -> TimelineEvaluationResult:
     """纯函数：计算给定时刻（或帧号）全部场景节点变换、角色实例表情与相机状态，不修改输入。"""
     t = exact_time_us(time_us, fps_num, fps_den, frame_index)
@@ -197,12 +257,13 @@ def evaluate_timeline_at(
 
     motion_by_target: dict[str, list[tuple[object, Fraction, Fraction]]] = {}
     expr_by_target: dict[str, list[tuple[object, Fraction, Fraction]]] = {}
+    viseme_by_target: dict[str, list[tuple[object, Fraction, Fraction]]] = {}
     pan_prepared: list[tuple[object, Fraction, Fraction]] = []
     zoom_prepared: list[tuple[object, Fraction, Fraction]] = []
     shake_active: list[tuple[object, Fraction, Fraction]] = []
 
     for ev in timeline_events:
-        s, e = span_exact_bounds_us(ev.span, fps_num, fps_den)
+        s, e = resolve_event_bounds_us(ev, fps_num, fps_den, audio_anchor_starts_us)
         if ev.event_kind == "motion":
             motion_by_target.setdefault(ev.target_instance_id, []).append((ev, s, e))
         elif ev.event_kind == "expression":
@@ -217,6 +278,8 @@ def evaluate_timeline_at(
                 zoom_prepared.append((ev, s, e))
             elif kind == "camera_shake" and s <= t < e:
                 shake_active.append((ev, s, e))
+        elif ev.event_kind == "lip_sync":
+            viseme_by_target.setdefault(ev.target_instance_id, []).append((ev, s, e))
 
     motions: list[EvaluatedMotionState] = []
     expressions: list[EvaluatedExpressionState] = []
@@ -246,6 +309,17 @@ def evaluate_timeline_at(
     cam_zoom = evaluate_param_field(zoom_prepared, "target_zoom", camera_base.zoom, t)
     shake_dx, shake_dy = _shake_offset(shake_active, t, seed)
 
+    visemes: list[EvaluatedVisemeState] = []
+    for node in scene_nodes:
+        if node.node_kind != "character_instance":
+            continue
+        v_items = viseme_by_target.get(node.node_id)
+        if not v_items:
+            continue
+        v_active = [item for item in v_items if item[1] <= t < item[2]]
+        v_val = str(min(v_active, key=_event_sort_min_key)[0].params.viseme) if v_active else "REST"  # type: ignore[union-attr]
+        visemes.append(EvaluatedVisemeState(node_id=node.node_id, viseme=v_val))
+
     return TimelineEvaluationResult(
         time_us=t_int,
         t_numerator=t.numerator,
@@ -258,6 +332,7 @@ def evaluate_timeline_at(
             zoom=cam_zoom,
             rotation_deg=camera_base.rotation_deg,
         ),
+        visemes=visemes,
     )
 
 
@@ -304,6 +379,39 @@ def find_overrides_for_expression(
     return []
 
 
+def apply_viseme_overrides(
+    components: Sequence[CharacterComponent],
+    viseme: str | None,
+) -> list[CharacterComponent]:
+    """纯函数：按 8 视素标签切换嘴型部件显隐（在表情覆盖之后叠加），绝不修改输入。
+
+    - viseme=None 或角色未标记任何 viseme 部件：原样深拷贝返回；
+    - 有标记部件且存在与目标视素相等者：匹配项 layer.visible=True，其余标记项 layer.visible=False；
+    - 无直接匹配但存在 REST 标记部件：回落显示 REST（其余标记项隐藏）；
+    - 连 REST 也未标记：保持各标记部件原有 layer.visible 不变。
+    """
+    if viseme is None:
+        return [c.model_copy(deep=True) for c in components]
+    tagged = [c for c in components if c.viseme is not None]
+    if not tagged:
+        return [c.model_copy(deep=True) for c in components]
+    target_tag: str | None = str(viseme)
+    has_match = any(str(c.viseme) == target_tag for c in tagged)
+    has_rest = any(str(c.viseme) == "REST" for c in tagged)
+    result: list[CharacterComponent] = []
+    for c in components:
+        clone = c.model_copy(deep=True)
+        if clone.viseme is not None:
+            tag = str(clone.viseme)
+            if has_match:
+                clone.layer.visible = tag == target_tag
+            elif has_rest:
+                clone.layer.visible = tag == "REST"
+            # 无匹配且无 REST：保持原 layer.visible 不变
+        result.append(clone)
+    return result
+
+
 def scene_hierarchy_nodes(nodes: Sequence[SceneNode]) -> list:
     from app.schemas.geometry import HierarchyNode
 
@@ -326,31 +434,87 @@ def validate_scene_tree(nodes: Sequence[SceneNode]) -> None:
     tf.evaluate_hierarchy(scene_hierarchy_nodes(nodes))
 
 
+SCENE_TIMELINE_EVENT_KINDS = ("motion", "expression", "camera", "text", "lip_sync")
+
+
+def _detect_events_overlap(
+    events: Sequence[TimelineEventEntity],
+    fps_num: int,
+    fps_den: int,
+    audio_anchor_starts_us: Mapping[str, int] | None,
+) -> list[OverlapConflict]:
+    """与 timebase.detect_channel_overlaps 完全一致的整数刻度（1/fps_num 微秒）重叠检测。
+
+    由于 absolute 的 MicrosecondSpan 与 FrameSpan 以及 audio_relative 的锚点起点+偏移均为整数微秒，
+    s_us * fps_num 与 e_us * fps_num 恒为精确整数（FrameSpan 的 e_us*fps_num 同样为整数）。
+    """
+    groups: dict[tuple[str, str], list[tuple[str, int, int, bool]]] = {}
+    for ev in events:
+        s, e = resolve_event_bounds_us(ev, fps_num, fps_den, audio_anchor_starts_us)
+        s_tick = int(s * fps_num)
+        e_tick = int(e * fps_num)
+        groups.setdefault((ev.target_instance_id, ev.channel), []).append((ev.id, s_tick, e_tick, ev.allow_overlap))
+
+    conflicts: list[OverlapConflict] = []
+    for (target_id, channel), group in sorted(groups.items()):
+        prepared = sorted(group, key=lambda x: x[0])
+        count = len(prepared)
+        for i in range(count):
+            id1, s1, e1, al1 = prepared[i]
+            for j in range(i + 1, count):
+                id2, s2, e2, al2 = prepared[j]
+                start_tick = s1 if s1 >= s2 else s2
+                end_tick = e1 if e1 <= e2 else e2
+                if start_tick >= end_tick:
+                    continue
+                conflicts.append(
+                    OverlapConflict(
+                        target_instance_id=target_id,
+                        channel=channel,
+                        event_a_id=id1,
+                        event_b_id=id2,
+                        overlap_start_us=RationalValue.from_fraction(Fraction(start_tick, fps_num)),
+                        overlap_end_us=RationalValue.from_fraction(Fraction(end_tick, fps_num)),
+                        warning_only=bool(al1 and al2),
+                    )
+                )
+    conflicts.sort(key=lambda c: (c.target_instance_id, c.channel, c.event_a_id, c.event_b_id))
+    return conflicts
+
+
 def validate_scene_timeline_events(
     scene: SceneNode | object,
     nodes: Sequence[SceneNode],
     events: Sequence[TimelineEventEntity],
     fps_num: int,
     fps_den: int,
+    audio_anchor_starts_us: Mapping[str, int] | None = None,
 ) -> None:
-    """校验场景时间轴事件：类型白名单、absolute 锚点、目标存在与类型匹配、硬重叠冲突。
+    """校验场景时间轴事件：类型白名单、absolute/audio_relative 锚点、目标存在与类型匹配、硬重叠冲突。
 
-    抛出 DomainError（TIMELINE_EVENT_KIND_UNSUPPORTED / TIMELINE_TARGET_NOT_FOUND /
-    TIMELINE_TARGET_TYPE_MISMATCH / TIMELINE_OVERLAP_CONFLICT），调用方零写入处理。
+    audio_relative 事件通过 audio_anchor_starts_us（通常来自当前场景真实音频片段实例起点）解析；
+    未提供该 clip 映射时抛 409 AUDIO_ANCHOR_UNRESOLVED，绝不静默当 t=0 处理。
     """
     node_kind_by_id = {n.node_id: n.node_kind for n in nodes}
     for ev in events:
-        if ev.event_kind not in ("motion", "expression", "camera", "text"):
+        if ev.event_kind not in SCENE_TIMELINE_EVENT_KINDS:
             raise DomainError(
                 "TIMELINE_EVENT_KIND_UNSUPPORTED",
-                f"场景时间轴不支持 {ev.event_kind} 事件（口型与音频留待后续阶段）",
+                f"场景时间轴不支持 {ev.event_kind} 事件",
                 source="timeline_eval",
                 details={"event_id": ev.id},
             )
-        if ev.anchor.anchor_mode != "absolute":
+        if ev.anchor.anchor_mode not in ("absolute", "audio_relative"):
             raise DomainError(
                 "TIMELINE_EVENT_KIND_UNSUPPORTED",
-                f"场景时间轴事件仅支持 absolute 锚点，不支持 {ev.anchor.anchor_mode}",
+                f"场景时间轴事件不支持锚点模式 {ev.anchor.anchor_mode}",
+                source="timeline_eval",
+                details={"event_id": ev.id},
+            )
+        if ev.event_kind == "lip_sync" and ev.channel != "lip_sync":
+            raise DomainError(
+                "TIMELINE_EVENT_KIND_UNSUPPORTED",
+                f"lip_sync 事件 channel 必须为 'lip_sync'，当前为 {ev.channel}",
                 source="timeline_eval",
                 details={"event_id": ev.id},
             )
@@ -378,6 +542,21 @@ def validate_scene_timeline_events(
                     source="timeline_eval",
                     details={"event_id": ev.id, "target_instance_id": tid, "node_kind": node_kind_by_id[tid]},
                 )
+        elif ev.event_kind == "lip_sync":
+            if tid not in node_kind_by_id:
+                raise DomainError(
+                    "TIMELINE_TARGET_NOT_FOUND",
+                    f"lip_sync 事件目标角色实例不存在：{tid}",
+                    source="timeline_eval",
+                    details={"event_id": ev.id, "target_instance_id": tid},
+                )
+            if node_kind_by_id[tid] != "character_instance":
+                raise DomainError(
+                    "TIMELINE_TARGET_TYPE_MISMATCH",
+                    f"lip_sync 事件目标必须是角色实例（character_instance），当前为 {node_kind_by_id[tid]}",
+                    source="timeline_eval",
+                    details={"event_id": ev.id, "target_instance_id": tid, "node_kind": node_kind_by_id[tid]},
+                )
         elif ev.event_kind == "text":
             if tid not in node_kind_by_id:
                 raise DomainError(
@@ -402,18 +581,7 @@ def validate_scene_timeline_events(
                     details={"event_id": ev.id, "target_instance_id": tid},
                 )
 
-    overlap_items = [
-        TimelineOverlapItem(
-            event_id=ev.id,
-            target_instance_id=ev.target_instance_id,
-            channel=ev.channel,
-            span=ev.span,
-            allow_overlap=ev.allow_overlap,
-            priority=ev.priority,
-        )
-        for ev in events
-    ]
-    conflicts = detect_channel_overlaps(overlap_items, fps_num, fps_den)
+    conflicts = _detect_events_overlap(events, fps_num, fps_den, audio_anchor_starts_us)
     hard = [c for c in conflicts if not c.warning_only]
     if hard:
         pair_ids = sorted({pid for c in hard for pid in (c.event_a_id, c.event_b_id)})
@@ -433,21 +601,14 @@ def validate_scene_timeline_events(
         )
 
 
-def soft_overlap_conflicts(events: Sequence[TimelineEventEntity], fps_num: int, fps_den: int) -> list:
+def soft_overlap_conflicts(
+    events: Sequence[TimelineEventEntity],
+    fps_num: int,
+    fps_den: int,
+    audio_anchor_starts_us: Mapping[str, int] | None = None,
+) -> list[OverlapConflict]:
     """返回 warning_only=True 的软重叠冲突列表（供服务层转 ApiWarning）。"""
-    overlap_items = [
-        TimelineOverlapItem(
-            event_id=ev.id,
-            target_instance_id=ev.target_instance_id,
-            channel=ev.channel,
-            span=ev.span,
-            allow_overlap=ev.allow_overlap,
-            priority=ev.priority,
-        )
-        for ev in events
-    ]
-    return [c for c in detect_channel_overlaps(overlap_items, fps_num, fps_den) if c.warning_only]
-
+    return [c for c in _detect_events_overlap(events, fps_num, fps_den, audio_anchor_starts_us) if c.warning_only]
 
 class EvaluatedHighlight(BaseSchema):
     from_char: int = Field(ge=0)
@@ -488,6 +649,7 @@ def evaluate_text_events_at(
     fps_num: int,
     fps_den: int,
     frame_index: int | None = None,
+    audio_anchor_starts_us: Mapping[str, int] | None = None,
 ) -> EvaluatedTextAnimation:
     """纯函数求值某文字节点在时刻 t 的逐字显示数量与字幕高亮范围。
 
@@ -501,7 +663,7 @@ def evaluate_text_events_at(
     for ev in timeline_events:
         if ev.event_kind != "text" or ev.target_instance_id != target_node_id:
             continue
-        s, e = span_exact_bounds_us(ev.span, fps_num, fps_den)
+        s, e = resolve_event_bounds_us(ev, fps_num, fps_den, audio_anchor_starts_us)
         if ev.channel == "typewriter":
             tw_items.append((ev, s, e))
         elif ev.channel == "highlight" and s <= t < e:
@@ -558,7 +720,9 @@ __all__ = [
     "EvaluatedMotionState",
     "EvaluatedExpressionState",
     "EvaluatedCameraState",
+    "EvaluatedVisemeState",
     "TimelineEvaluationResult",
+    "resolve_event_bounds_us",
     "exact_time_us",
     "fraction_half_up_int",
     "easing_factor",
@@ -566,6 +730,7 @@ __all__ = [
     "evaluate_param_field",
     "evaluate_timeline_at",
     "apply_expression_overrides",
+    "apply_viseme_overrides",
     "find_overrides_for_expression",
     "validate_scene_tree",
     "validate_scene_timeline_events",

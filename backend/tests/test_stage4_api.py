@@ -850,28 +850,28 @@ def test_t5_migration_integrity_untagged_fk_on_and_non_atomic_commit(tmp_path):
     conn = open_connection(tmp_path / "mig_semantics.db")
     try:
         assert apply_migrations(conn, mig_v4, atomic_batch=True) == 4
-        assert apply_migrations(conn, mig_root, atomic_batch=True) == 5
-        assert current_db_version(conn, mig_root) == 5
+        assert apply_migrations(conn, mig_root, atomic_batch=True) == 6
+        assert current_db_version(conn, mig_root) == 6
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert list(conn.execute("PRAGMA foreign_key_check")) == []
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
-        # 未标记迁移：进入时保持 foreign_keys=ON，atomic_batch=False 各文件独立提交（0006 提交、0007 自身回滚）
+        # 未标记迁移：进入时保持 foreign_keys=ON，atomic_batch=False 各文件独立提交（0007 提交、0008 自身回滚）
         un_dir = tmp_path / "migs_untagged"
         un_dir.mkdir()
         for f in sorted(mig_root.glob("*.sql")):
             (un_dir / f.name).write_bytes(f.read_bytes())
-        (un_dir / "0006_untagged_ok.sql").write_text("CREATE TABLE un_ok_t (id TEXT PRIMARY KEY);\n", encoding="utf-8")
-        (un_dir / "0007_untagged_bad.sql").write_text("CREATE TABLE un_bad_partial (id TEXT);\nINSERT INTO no_such_tbl VALUES (1);\n", encoding="utf-8")
+        (un_dir / "0007_untagged_ok.sql").write_text("CREATE TABLE un_ok_t (id TEXT PRIMARY KEY);\n", encoding="utf-8")
+        (un_dir / "0008_untagged_bad.sql").write_text("CREATE TABLE un_bad_partial (id TEXT);\nINSERT INTO no_such_tbl VALUES (1);\n", encoding="utf-8")
         with pytest.raises(Exception):
             apply_migrations(conn, un_dir, atomic_batch=False)
-        assert current_db_version(conn, un_dir) == 6
+        assert current_db_version(conn, un_dir) == 7
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "un_ok_t" in tables and "un_bad_partial" not in tables
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     finally:
         conn.close()
-    assert LATEST_PROJECT_DB_VERSION == 5
+    assert LATEST_PROJECT_DB_VERSION == 6
 
 
 def test_t5_gap_closure_schema_style_c1_real_system_ttc_d5_e1_e2_e3_e5(env, tmp_path, monkeypatch):
@@ -895,7 +895,7 @@ def test_t5_gap_closure_schema_style_c1_real_system_ttc_d5_e1_e2_e3_e5(env, tmp_
     c1 = open_connection(tmp_path / "v1_direct.db")
     try:
         assert _am(c1, v1_dir, atomic_batch=True) == 1
-        assert _am(c1, migs_root, atomic_batch=True) == 5  # v1 直升 v5
+        assert _am(c1, migs_root, atomic_batch=True) == 6  # v1 直升 v6
         assert c1.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert list(c1.execute("PRAGMA foreign_key_check")) == []
     finally:
@@ -1006,7 +1006,7 @@ def test_t5_gap_closure_schema_style_c1_real_system_ttc_d5_e1_e2_e3_e5(env, tmp_
     it3 = next(i for i in client.get(mc_url).json()["items"] if i["font_id"] == font1["font_id"])
     assert all(n_d5.node_id not in u for u in it3["used_by"])
 
-    # E.1 文字时间轴保存 + timeline.json + lip_sync/audio_relative 422
+    # E.1 文字时间轴保存 + timeline.json + lip_sync 类型边界 422 / 未解析 audio_relative 409
     ev_tw_http = {
         "id": new_id("evt"), "event_kind": "text", "target_instance_id": n_d5.node_id, "track_id": "trk_tw_gap",
         "channel": "typewriter", "span": {"mode": "microsecond", "start_us": 0, "duration_us": 2_000_000},
@@ -1028,10 +1028,13 @@ def test_t5_gap_closure_schema_style_c1_real_system_ttc_d5_e1_e2_e3_e5(env, tmp_
     tl_snap_json = json.loads((root / "scenes" / f"{d5_sid}.timeline.json").read_text(encoding="utf-8"))
     assert tl_snap_json["_snapshot"]["object_type"] == "scene_timeline" and tl_snap_json["_snapshot"]["revision"] == 1
     ev_lip = {**ev_tw_http, "id": new_id("evt"), "event_kind": "lip_sync", "channel": "lip_sync", "params": {"kind": "lip_sync", "viseme": "A"}}
-    assert client.put(tl_url2, json={"base_revision": 1, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_lip]}).status_code == 422
+    r_lip_bad_t = client.put(tl_url2, json={"base_revision": 1, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_lip]})
+    assert r_lip_bad_t.status_code == 422 and r_lip_bad_t.json()["error"]["code"] == "TIMELINE_TARGET_TYPE_MISMATCH", r_lip_bad_t.text
     ev_ar = copy.deepcopy(ev_tw_http)
     ev_ar["anchor"] = {"anchor_mode": "audio_relative", "audio_clip_instance_id": "clip_x", "offset_us": 0}
-    assert client.put(tl_url2, json={"base_revision": 1, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_ar]}).status_code == 422
+    r_ar_bad = client.put(tl_url2, json={"base_revision": 1, "command_id": _cmd(), "duration_us": 10_000_000, "events": [ev_ar]})
+    assert r_ar_bad.status_code == 409 and r_ar_bad.json()["error"]["code"] == "AUDIO_ANCHOR_UNRESOLVED", r_ar_bad.text
+    assert client.get(tl_url2).json()["revision"] == 1
 
     # E.2 motion scale 反映 IR local_matrix + 硬重叠 409 + 软重叠 200 警告
     ev_sc1 = {

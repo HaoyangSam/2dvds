@@ -8,6 +8,25 @@ from pydantic import TypeAdapter
 from app.renderers.ir import RenderNode, RenderSceneSnapshot
 
 from .asset import AssetEntity, AssetReference, AssetVersion, ResourceRef
+from .audio import (
+    AlignmentItem,
+    AlignmentRequest,
+    AlignmentResponse,
+    AudioAdapterConfig,
+    AudioAdapterInfo,
+    AudioAdaptersStatusResponse,
+    AudioClip,
+    AudioClipInput,
+    AudioMetaView,
+    AudioTrackSnapshotData,
+    AudioTrackSnapshotFile,
+    AudioTrackSnapshotStatusResponse,
+    AudioTrackView,
+    SaveAudioTrackRequest,
+    SaveAudioTrackResult,
+    TTSRequest,
+    TTSResponse,
+)
 from .asset_library import (
     AssetImportResult,
     AssetIntegrityIssueItem,
@@ -400,6 +419,23 @@ SCHEMA_EXPORTS: dict[str, Any] = {
     "TextPreflightFontIssue": TextPreflightFontIssue,
     "TextPreflightTextIssue": TextPreflightTextIssue,
     "TextPreflightReport": TextPreflightReport,
+    "AudioClip": AudioClip,
+    "AudioClipInput": AudioClipInput,
+    "AudioTrackView": AudioTrackView,
+    "SaveAudioTrackRequest": SaveAudioTrackRequest,
+    "SaveAudioTrackResult": SaveAudioTrackResult,
+    "AudioTrackSnapshotData": AudioTrackSnapshotData,
+    "AudioTrackSnapshotFile": AudioTrackSnapshotFile,
+    "AudioTrackSnapshotStatusResponse": AudioTrackSnapshotStatusResponse,
+    "AudioMetaView": AudioMetaView,
+    "TTSRequest": TTSRequest,
+    "TTSResponse": TTSResponse,
+    "AlignmentItem": AlignmentItem,
+    "AlignmentRequest": AlignmentRequest,
+    "AlignmentResponse": AlignmentResponse,
+    "AudioAdapterConfig": AudioAdapterConfig,
+    "AudioAdapterInfo": AudioAdapterInfo,
+    "AudioAdaptersStatusResponse": AudioAdaptersStatusResponse,
 }
 
 

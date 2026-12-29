@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "end_us": {
+      "exclusiveMinimum": 0,
+      "title": "End Us",
+      "type": "integer"
+    },
+    "start_us": {
+      "minimum": 0,
+      "title": "Start Us",
+      "type": "integer"
+    },
+    "token": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Token",
+      "type": "string"
+    }
+  },
+  "required": [
+    "token",
+    "start_us",
+    "end_us"
+  ],
+  "title": "AlignmentItem",
+  "type": "object"
+}

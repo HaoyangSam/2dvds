@@ -4,7 +4,7 @@
  */
 import type { CameraState, CharacterComponentData, CharacterDefinition, ExpressionMapping, ExpressionName, ExpressionPartOverride, ProjectMediaSettings, SceneDefinition, SceneNode } from '../../api/types.ts';
 import type { TimeSpan, Transform2D } from '../../types/core.ts';
-import { detectChannelOverlaps, spanEndUsExact, spanStartUsExact, type Rat } from '../../core/timebase.ts';
+import { spanEndUsExact, spanStartUsExact, type Rat } from '../../core/timebase.ts';
 import { compose, evaluateHierarchy, layeredDepthFirstOrder, localMatrix, multiply, rotationDeg, scale, translation, type Matrix6 } from '../../core/transform.ts';
 import { DomainError } from '../../core/errors.ts';
 
@@ -22,7 +22,7 @@ export interface EvalTimelineEvent {
   allow_overlap?: boolean;
   easing?: string;
   event_kind: string;
-  anchor?: { anchor_mode?: string };
+  anchor?: { anchor_mode?: string; audio_clip_instance_id?: string | null; offset_us?: number };
   params: {
     kind?: string;
     target_x?: number | null;
@@ -39,6 +39,7 @@ export interface EvalTimelineEvent {
     from_char?: number;
     to_char?: number;
     color?: import('../../api/types.ts').ColorValueData;
+    viseme?: string;
   };
 }
 
@@ -57,6 +58,11 @@ export interface EvaluatedExpressionState {
   expression: ExpressionName;
 }
 
+export interface EvaluatedVisemeState {
+  node_id: string;
+  viseme: string;
+}
+
 export interface TimelineEvaluationResult {
   time_us: number;
   t_numerator: number;
@@ -64,6 +70,53 @@ export interface TimelineEvaluationResult {
   motions: EvaluatedMotionState[];
   expressions: EvaluatedExpressionState[];
   camera: CameraState;
+  visemes: EvaluatedVisemeState[];
+}
+
+function makeRat(n: bigint, d: bigint): Rat {
+  const sign = d < 0n ? -1n : 1n;
+  const nn = n * sign;
+  const dd = d * sign;
+  const g = gcd2(nn, dd);
+  return { n: nn / g, d: dd / g };
+}
+
+function addRat(a: Rat, b: Rat): Rat {
+  return makeRat(a.n * b.d + b.n * a.d, a.d * b.d);
+}
+
+function subRat(a: Rat, b: Rat): Rat {
+  return makeRat(a.n * b.d - b.n * a.d, a.d * b.d);
+}
+
+export function resolveEventBoundsRat(
+  ev: EvalTimelineEvent,
+  fpsNum: number,
+  fpsDen: number,
+  audioAnchorStartsUs?: Record<string, number>,
+): { s: Rat; e: Rat } {
+  const mode = ev.anchor?.anchor_mode ?? 'absolute';
+  if (mode === 'audio_relative') {
+    const clipId = ev.anchor?.audio_clip_instance_id ?? '';
+    const mapping = audioAnchorStartsUs ?? {};
+    if (!clipId || !Object.prototype.hasOwnProperty.call(mapping, clipId)) {
+      throw new DomainError('AUDIO_ANCHOR_UNRESOLVED', `时间轴事件 ${ev.id} 的音频锚点 ${clipId || '(空)'} 未提供当前绝对起点`, { category: 'conflict', source: 'scene_eval' });
+    }
+    const anchorUs = BigInt(Math.trunc(mapping[clipId])) + BigInt(Math.trunc(ev.anchor?.offset_us ?? 0));
+    const sBase = spanStartUsExact(ev.span, fpsNum, fpsDen);
+    const eBase = spanEndUsExact(ev.span, fpsNum, fpsDen);
+    const dur = subRat(eBase, sBase);
+    const s: Rat = makeRat(anchorUs, 1n);
+    const e = addRat(s, dur);
+    if (cmpRat(s, { n: 0n, d: 1n }) < 0) {
+      throw new DomainError('AUDIO_ANCHOR_UNRESOLVED', `时间轴事件 ${ev.id} 音频锚点解析后起点为负`, { category: 'conflict', source: 'scene_eval' });
+    }
+    if (cmpRat(e, s) <= 0) {
+      throw new DomainError('INVALID_TIME_SPAN', `时间轴事件 ${ev.id} 音频锚点解析后时长非正`, { category: 'time', source: 'scene_eval' });
+    }
+    return { s, e };
+  }
+  return { s: spanStartUsExact(ev.span, fpsNum, fpsDen), e: spanEndUsExact(ev.span, fpsNum, fpsDen) };
 }
 
 function cmpRat(a: Rat, b: Rat): number {
@@ -248,7 +301,7 @@ export function evaluateTimelineAt(
   timelineEvents: EvalTimelineEvent[],
   sceneNodes: SceneNode[],
   cameraBase: CameraState,
-  opts: { timeUs?: number; fpsNum: number; fpsDen: number; frameIndex?: number | null; seed?: number },
+  opts: { timeUs?: number; fpsNum: number; fpsDen: number; frameIndex?: number | null; seed?: number; audioAnchorStartsUs?: Record<string, number> },
 ): TimelineEvaluationResult {
   const { fpsNum, fpsDen } = opts;
   const t = exactTimeRat(opts.timeUs ?? 0, fpsNum, fpsDen, opts.frameIndex ?? null);
@@ -260,10 +313,10 @@ export function evaluateTimelineAt(
   const panPrepared: Prepared[] = [];
   const zoomPrepared: Prepared[] = [];
   const shakeActive: Prepared[] = [];
+  const visemeByTarget = new Map<string, Prepared[]>();
 
   for (const ev of timelineEvents) {
-    const s = spanStartUsExact(ev.span, fpsNum, fpsDen);
-    const e = spanEndUsExact(ev.span, fpsNum, fpsDen);
+    const { s, e } = resolveEventBoundsRat(ev, fpsNum, fpsDen, opts.audioAnchorStartsUs);
     const item: Prepared = { ev, s, e };
     if (ev.event_kind === 'motion') {
       const arr = motionByTarget.get(ev.target_instance_id) ?? [];
@@ -277,6 +330,10 @@ export function evaluateTimelineAt(
       if (ev.params.kind === 'camera_pan') panPrepared.push(item);
       else if (ev.params.kind === 'camera_zoom') zoomPrepared.push(item);
       else if (ev.params.kind === 'camera_shake' && cmpRat(s, t) <= 0 && cmpRat(t, e) < 0) shakeActive.push(item);
+    } else if (ev.event_kind === 'lip_sync') {
+      const arr = visemeByTarget.get(ev.target_instance_id) ?? [];
+      arr.push(item);
+      visemeByTarget.set(ev.target_instance_id, arr);
     }
   }
 
@@ -305,12 +362,23 @@ export function evaluateTimelineAt(
   const camZoom = evalParamField(zoomPrepared, (e) => e.params.target_zoom, cameraBase.zoom, t);
   const [shakeDx, shakeDy] = shakeOffset(shakeActive, t, seed);
 
+  const visemes: EvaluatedVisemeState[] = [];
+  for (const node of sceneNodes) {
+    if (node.node_kind !== 'character_instance') continue;
+    const vItems = visemeByTarget.get(node.node_id);
+    if (!vItems || vItems.length === 0) continue;
+    const vActive = vItems.filter((it) => cmpRat(it.s, t) <= 0 && cmpRat(t, it.e) < 0);
+    const vVal = vActive.length > 0 ? (minBy(vActive, isMinEventWinner).ev.params.viseme ?? 'REST') : 'REST';
+    visemes.push({ node_id: node.node_id, viseme: vVal });
+  }
+
   return {
     time_us: tInt,
     t_numerator: Number(t.n),
     t_denominator: Number(t.d),
     motions,
     expressions,
+    visemes,
     camera: { x: camX + shakeDx, y: camY + shakeDy, zoom: camZoom, rotation_deg: cameraBase.rotation_deg },
   };
 }
@@ -343,6 +411,24 @@ export function applyExpressionOverrides(
   });
 }
 
+export function applyVisemeOverrides(components: CharacterComponentData[], viseme: string | null | undefined): CharacterComponentData[] {
+  if (viseme == null) return components.map((c) => structuredClone(c));
+  const tagged = components.filter((c) => c.viseme != null);
+  if (tagged.length === 0) return components.map((c) => structuredClone(c));
+  const targetTag = String(viseme);
+  const hasMatch = tagged.some((c) => String(c.viseme) === targetTag);
+  const hasRest = tagged.some((c) => String(c.viseme) === 'REST');
+  return components.map((c) => {
+    const clone = structuredClone(c);
+    if (clone.viseme != null) {
+      const tag = String(clone.viseme);
+      if (hasMatch) clone.layer.visible = tag === targetTag;
+      else if (hasRest) clone.layer.visible = tag === 'REST';
+    }
+    return clone;
+  });
+}
+
 export function findOverridesForExpression(mappings: ExpressionMapping[], expression: string): ExpressionPartOverride[] {
   for (const m of mappings) if (m.expression === expression) return m.overrides;
   return [];
@@ -370,20 +456,26 @@ export interface TimelineClientValidationResult {
   warningConflictIds: string[];
 }
 
-export function validateSceneTimelineClient(nodes: SceneNode[], events: EvalTimelineEvent[], fpsNum: number, fpsDen: number): TimelineClientValidationResult {
+export function validateSceneTimelineClient(nodes: SceneNode[], events: EvalTimelineEvent[], fpsNum: number, fpsDen: number, audioAnchorStartsUs?: Record<string, number>): TimelineClientValidationResult {
   const kindById = new Map(nodes.map((n) => [n.node_id, n.node_kind]));
   for (const ev of events) {
-    if (ev.event_kind !== 'motion' && ev.event_kind !== 'expression' && ev.event_kind !== 'camera' && ev.event_kind !== 'text') {
+    if (ev.event_kind !== 'motion' && ev.event_kind !== 'expression' && ev.event_kind !== 'camera' && ev.event_kind !== 'text' && ev.event_kind !== 'lip_sync') {
       return { ok: false, code: 'TIMELINE_EVENT_KIND_UNSUPPORTED', message: `时间轴不支持 ${ev.event_kind} 事件`, conflictEventIds: [ev.id], warningConflictIds: [] };
     }
-    if (ev.anchor?.anchor_mode && ev.anchor.anchor_mode !== 'absolute') {
-      return { ok: false, code: 'TIMELINE_EVENT_KIND_UNSUPPORTED', message: `阶段 3 时间轴不支持锚点 ${ev.anchor.anchor_mode}`, conflictEventIds: [ev.id], warningConflictIds: [] };
+    if (ev.anchor?.anchor_mode && ev.anchor.anchor_mode !== 'absolute' && ev.anchor.anchor_mode !== 'audio_relative') {
+      return { ok: false, code: 'TIMELINE_EVENT_KIND_UNSUPPORTED', message: `时间轴不支持锚点 ${ev.anchor.anchor_mode}`, conflictEventIds: [ev.id], warningConflictIds: [] };
+    }
+    if (ev.event_kind === 'lip_sync' && ev.channel !== 'lip_sync') {
+      return { ok: false, code: 'TIMELINE_EVENT_KIND_UNSUPPORTED', message: `lip_sync 事件通道必须为 lip_sync：${ev.channel}`, conflictEventIds: [ev.id], warningConflictIds: [] };
     }
     if (ev.event_kind === 'motion' && !kindById.has(ev.target_instance_id)) {
       return { ok: false, code: 'TIMELINE_TARGET_NOT_FOUND', message: `motion 目标节点不存在：${ev.target_instance_id}`, conflictEventIds: [ev.id], warningConflictIds: [] };
     }
     if (ev.event_kind === 'expression' && (!kindById.has(ev.target_instance_id) || kindById.get(ev.target_instance_id) !== 'character_instance')) {
       return { ok: false, code: 'TIMELINE_TARGET_TYPE_MISMATCH', message: `expression 目标必须是已存在的角色实例：${ev.target_instance_id}`, conflictEventIds: [ev.id], warningConflictIds: [] };
+    }
+    if (ev.event_kind === 'lip_sync' && (!kindById.has(ev.target_instance_id) || kindById.get(ev.target_instance_id) !== 'character_instance')) {
+      return { ok: false, code: 'TIMELINE_TARGET_TYPE_MISMATCH', message: `lip_sync 目标必须是已存在的角色实例：${ev.target_instance_id}`, conflictEventIds: [ev.id], warningConflictIds: [] };
     }
     if (ev.event_kind === 'camera' && ev.target_instance_id !== CAMERA_TARGET_ID) {
       return { ok: false, code: 'TIMELINE_TARGET_TYPE_MISMATCH', message: `camera 目标必须为 ${CAMERA_TARGET_ID}`, conflictEventIds: [ev.id], warningConflictIds: [] };
@@ -397,11 +489,41 @@ export function validateSceneTimelineClient(nodes: SceneNode[], events: EvalTime
       }
     }
   }
-  const conflicts = detectChannelOverlaps(
-    events.map((e) => ({ event_id: e.id, target_instance_id: e.target_instance_id, channel: e.channel, span: e.span, allow_overlap: Boolean(e.allow_overlap), priority: e.priority ?? 0 })),
-    fpsNum,
-    fpsDen,
-  );
+  const okItems: Array<{ ev: EvalTimelineEvent; s: Rat; e: Rat }> = [];
+  for (const ev of events) {
+    try {
+      const { s, e } = resolveEventBoundsRat(ev, fpsNum, fpsDen, audioAnchorStartsUs);
+      okItems.push({ ev, s, e });
+    } catch (err) {
+      if (err instanceof DomainError) {
+        return { ok: false, code: err.code, message: err.message, conflictEventIds: [err.code === 'AUDIO_ANCHOR_UNRESOLVED' ? 'anchor' : 'span'], warningConflictIds: [] };
+      }
+      throw err;
+    }
+  }
+  type TickItem = { id: string; target: string; channel: string; sTick: bigint; eTick: bigint; allow: boolean };
+  const groups = new Map<string, TickItem[]>();
+  for (const it of okItems) {
+    const sNum = it.s.n * BigInt(fpsNum);
+    const eNum = it.e.n * BigInt(fpsNum);
+    const sTick = sNum / it.s.d;
+    const eTick = eNum / it.e.d;
+    const key = `${it.ev.target_instance_id}\u0000${it.ev.channel}`;
+    const arr = groups.get(key) ?? [];
+    arr.push({ id: it.ev.id, target: it.ev.target_instance_id, channel: it.ev.channel, sTick, eTick, allow: Boolean(it.ev.allow_overlap) });
+    groups.set(key, arr);
+  }
+  const conflicts: Array<{ event_a_id: string; event_b_id: string; warning_only: boolean }> = [];
+  for (const key of Array.from(groups.keys()).sort()) {
+    const g = groups.get(key)!.slice().sort((a, b) => cmpStr(a.id, b.id));
+    for (let i = 0; i < g.length; i++) {
+      for (let j = i + 1; j < g.length; j++) {
+        const sMax = g[i].sTick >= g[j].sTick ? g[i].sTick : g[j].sTick;
+        const eMin = g[i].eTick <= g[j].eTick ? g[i].eTick : g[j].eTick;
+        if (sMax < eMin) conflicts.push({ event_a_id: g[i].id, event_b_id: g[j].id, warning_only: g[i].allow && g[j].allow });
+      }
+    }
+  }
   const hard = conflicts.filter((c) => !c.warning_only);
   const soft = conflicts.filter((c) => c.warning_only);
   if (hard.length > 0) {
@@ -462,18 +584,19 @@ export function compileSceneIr(
   timelineEvents: EvalTimelineEvent[],
   expressionMapsByChar: Map<string, ExpressionMapping[]> | Record<string, ExpressionMapping[]>,
   media: ProjectMediaSettings,
-  opts: { timeUs?: number; frameIndex?: number | null; seed?: number } = {},
+  opts: { timeUs?: number; frameIndex?: number | null; seed?: number; audioAnchorStartsUs?: Record<string, number> } = {},
 ): SceneIrResultTs {
   validateSceneTree(scene.nodes);
   const timeUs = opts.timeUs ?? 0;
   const frameIndex = opts.frameIndex ?? null;
   const seed = opts.seed ?? 0;
   const evaluated = evaluateTimelineAt(timelineEvents, scene.nodes, scene.camera, {
-    timeUs, fpsNum: media.fps_num, fpsDen: media.fps_den, frameIndex, seed,
+    timeUs, fpsNum: media.fps_num, fpsDen: media.fps_den, frameIndex, seed, audioAnchorStartsUs: opts.audioAnchorStartsUs,
   });
   const motionMap = new Map(evaluated.motions.map((m) => [m.node_id, m]));
   const opacityMap = new Map(evaluated.motions.map((m) => [m.node_id, m.opacity]));
   const exprMap = new Map(evaluated.expressions.map((e) => [e.node_id, e.expression]));
+  const visemeMap = new Map((evaluated.visemes ?? []).map((v) => [v.node_id, v.viseme]));
 
   const effTransforms = new Map<string, Transform2D>();
   for (const n of scene.nodes) {
@@ -561,7 +684,8 @@ export function compileSceneIr(
       if (!character) throw new DomainError('CHARACTER_NOT_FOUND', `角色 ${node.character_id} 不存在`, { category: 'validation', source: 'scene_ir' });
       const currentExpr = exprMap.get(node.node_id) ?? node.base_expression;
       const overrides = findOverridesForExpression(getMaps(character.id), currentExpr);
-      const overridden = applyExpressionOverrides(character.components, overrides);
+      let overridden = applyExpressionOverrides(character.components, overrides);
+      if (visemeMap.has(node.node_id)) overridden = applyVisemeOverrides(overridden, visemeMap.get(node.node_id));
       const compWorlds = evaluateHierarchy(overridden.map((c) => ({
         id: c.component_id, parent_id: c.parent_component_id, transform: c.transform, geometry: c.geometry, layer_order: c.layer.layer_order,
       })));

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "适配器启用配置：默认关闭；device 默认 cpu，可选 cuda/auto 但阶段 5 不执行推理。",
+  "properties": {
+    "device": {
+      "default": "cpu",
+      "enum": [
+        "cpu",
+        "cuda",
+        "auto"
+      ],
+      "title": "Device",
+      "type": "string"
+    },
+    "enabled": {
+      "default": false,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "model_dir": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model Dir"
+    },
+    "provider": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Provider",
+      "type": "string"
+    }
+  },
+  "required": [
+    "provider"
+  ],
+  "title": "AudioAdapterConfig",
+  "type": "object"
+}

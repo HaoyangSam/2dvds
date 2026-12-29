@@ -58,6 +58,28 @@
         },
         "transform": {
           "$ref": "#/$defs/Transform2D"
+        },
+        "viseme": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "E",
+                "I",
+                "O",
+                "U",
+                "MBP",
+                "FV",
+                "REST"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Viseme"
         }
       },
       "required": [

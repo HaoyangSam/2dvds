@@ -9,6 +9,7 @@ from app.core.subtitle_eval import evaluate_subtitles_at
 from app.core.text_graphemes import grapheme_clusters, slice_graphemes
 from app.core.timeline_eval import (
     apply_expression_overrides,
+    apply_viseme_overrides,
     evaluate_text_events_at,
     evaluate_timeline_at,
     exact_time_us,
@@ -88,7 +89,9 @@ def compile_scene_ir(
     - 角色实例内部部件先平移 (-cx, -cy) 使部件群围绕实例原点，再应用实例（及父链）变换与相机矩阵。
     """
     validate_scene_tree(scene.nodes)
-    validate_scene_timeline_events(scene, scene.nodes, timeline_events, media.fps_num, media.fps_den)
+    validate_scene_timeline_events(
+        scene, scene.nodes, timeline_events, media.fps_num, media.fps_den, audio_anchor_starts_us=audio_anchor_starts_us
+    )
 
     evaluated = evaluate_timeline_at(
         timeline_events,
@@ -99,10 +102,12 @@ def compile_scene_ir(
         fps_den=media.fps_den,
         frame_index=frame_index,
         seed=seed,
+        audio_anchor_starts_us=audio_anchor_starts_us,
     )
     motion_map = {m.node_id: m for m in evaluated.motions}
     opacity_map = {m.node_id: m.opacity for m in evaluated.motions}
     expr_map = {e.node_id: e.expression for e in evaluated.expressions}
+    viseme_map = {v.node_id: v.viseme for v in evaluated.visemes}
 
     sub_cues = list(subtitle_cues) if subtitle_cues is not None else None
     active_sub_by_node: dict[str, str] = {}
@@ -244,6 +249,7 @@ def compile_scene_ir(
                 fps_num=media.fps_num,
                 fps_den=media.fps_den,
                 frame_index=frame_index,
+                audio_anchor_starts_us=audio_anchor_starts_us,
             )
             vis_count = text_anim.visible_grapheme_count
             rendered_text = slice_graphemes(full_text, vis_count) if vis_count is not None else full_text
@@ -293,6 +299,8 @@ def compile_scene_ir(
             mappings = expression_maps_by_char.get(character.id, [])
             overrides = find_overrides_for_expression(mappings, current_expr)
             overridden = apply_expression_overrides(character.components, overrides)
+            if node.node_id in viseme_map:
+                overridden = apply_viseme_overrides(overridden, viseme_map[node.node_id])
             comp_worlds = tf.evaluate_hierarchy(component_hierarchy_nodes(overridden))
             cx, cy = character_content_offset(character.components)
             inst_inner = tf.compose(m_view, worlds[nid], tf.translation(-cx, -cy))

@@ -7,14 +7,13 @@ from pydantic import Field, model_validator
 
 from .base import BaseSchema, ID_PATTERN
 from .text import ColorValue
-from .time import AudioAnchor, TimeSpan
+from .time import AudioAnchor, TimeSpan, Viseme
 
 ExpressionName = Literal[
     "normal", "happy", "sad", "angry",
     "surprised", "hesitant", "afraid", "embarrassed",
 ]
 EasingName = Literal["linear", "ease_in_out", "ease_out"]
-Viseme = Literal["A", "E", "I", "O", "U", "MBP", "FV", "REST"]
 
 
 class TransformMotionParams(BaseSchema):

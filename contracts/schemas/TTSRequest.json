@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "audio_format": {
+      "const": "wav",
+      "default": "wav",
+      "title": "Audio Format",
+      "type": "string"
+    },
+    "language": {
+      "default": "zh",
+      "maxLength": 32,
+      "minLength": 1,
+      "title": "Language",
+      "type": "string"
+    },
+    "sample_rate": {
+      "default": 48000,
+      "enum": [
+        44100,
+        48000
+      ],
+      "title": "Sample Rate",
+      "type": "integer"
+    },
+    "speed": {
+      "default": 1.0,
+      "exclusiveMinimum": 0.0,
+      "maximum": 4.0,
+      "title": "Speed",
+      "type": "number"
+    },
+    "text": {
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+    },
+    "voice": {
+      "default": "default",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Voice",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "title": "TTSRequest",
+  "type": "object"
+}

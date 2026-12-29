@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "钉住素材版本的真实音频元数据（WAV 后端 PCM 波形；MP3 波形由浏览器解码 PCM 生成）。",
+  "properties": {
+    "asset_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "asset_revision": {
+      "minimum": 1,
+      "title": "Asset Revision",
+      "type": "integer"
+    },
+    "bit_rate": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Bit Rate"
+    },
+    "channels": {
+      "exclusiveMinimum": 0,
+      "title": "Channels",
+      "type": "integer"
+    },
+    "duration_den": {
+      "exclusiveMinimum": 0,
+      "title": "Duration Den",
+      "type": "integer"
+    },
+    "duration_num": {
+      "exclusiveMinimum": 0,
+      "title": "Duration Num",
+      "type": "integer"
+    },
+    "duration_us": {
+      "exclusiveMinimum": 0,
+      "title": "Duration Us",
+      "type": "integer"
+    },
+    "format": {
+      "enum": [
+        "wav",
+        "mp3"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "mime_type": {
+      "title": "Mime Type",
+      "type": "string"
+    },
+    "sample_rate": {
+      "exclusiveMinimum": 0,
+      "title": "Sample Rate",
+      "type": "integer"
+    },
+    "total_samples": {
+      "exclusiveMinimum": 0,
+      "title": "Total Samples",
+      "type": "integer"
+    },
+    "waveform_peaks": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Waveform Peaks"
+    },
+    "waveform_source": {
+      "enum": [
+        "backend_pcm",
+        "browser_decode"
+      ],
+      "title": "Waveform Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "asset_id",
+    "asset_revision",
+    "format",
+    "mime_type",
+    "duration_us",
+    "duration_num",
+    "duration_den",
+    "total_samples",
+    "sample_rate",
+    "channels",
+    "waveform_source"
+  ],
+  "title": "AudioMetaView",
+  "type": "object"
+}

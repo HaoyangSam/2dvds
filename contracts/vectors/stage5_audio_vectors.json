@@ -1,0 +1,707 @@
+{
+  "schema_version_note": "stage5 audio/lip_sync pure core shared vectors (expected values hand-specified, inputs validated by Pydantic)",
+  "sample_durations": [
+    {
+      "sample_count": 72000,
+      "sample_rate": 48000,
+      "expected_duration_us": 1500000,
+      "expected_num": 1500000,
+      "expected_den": 1
+    },
+    {
+      "sample_count": 800,
+      "sample_rate": 48000,
+      "expected_duration_us": 16667,
+      "expected_num": 50000,
+      "expected_den": 3
+    },
+    {
+      "sample_count": 441,
+      "sample_rate": 44100,
+      "expected_duration_us": 10000,
+      "expected_num": 10000,
+      "expected_den": 1
+    },
+    {
+      "sample_count": 11025,
+      "sample_rate": 44100,
+      "expected_duration_us": 250000,
+      "expected_num": 250000,
+      "expected_den": 1
+    },
+    {
+      "sample_count": 1,
+      "sample_rate": 44100,
+      "expected_duration_us": 23,
+      "expected_num": 10000,
+      "expected_den": 441
+    }
+  ],
+  "resolve_bounds": [
+    {
+      "name": "audio_relative_us_span_ignores_span_start_us",
+      "ev": {
+        "id": "evt_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "event_kind": "motion",
+        "target_instance_id": "sno_22222222222222222222222222222222",
+        "track_id": "trk_pos",
+        "channel": "position",
+        "span": {
+          "mode": "microsecond",
+          "start_us": 777777,
+          "duration_us": 250000
+        },
+        "anchor": {
+          "anchor_mode": "audio_relative",
+          "audio_clip_instance_id": "acl_fixed",
+          "offset_us": 50000
+        },
+        "priority": 0,
+        "allow_overlap": false,
+        "easing": "linear",
+        "params": {
+          "kind": "transform",
+          "target_x": 100.0
+        }
+      },
+      "map": {
+        "acl_fixed": 1000000
+      },
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected": {
+        "s_num": 1050000,
+        "s_den": 1,
+        "e_num": 1300000,
+        "e_den": 1
+      }
+    },
+    {
+      "name": "audio_relative_frame_span_ntsc_exact",
+      "ev": {
+        "id": "evt_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "event_kind": "motion",
+        "target_instance_id": "sno_22222222222222222222222222222222",
+        "track_id": "trk_pos",
+        "channel": "position",
+        "span": {
+          "mode": "frame",
+          "start_frame": 20,
+          "duration_frames": 6
+        },
+        "anchor": {
+          "anchor_mode": "audio_relative",
+          "audio_clip_instance_id": "acl_ntsc",
+          "offset_us": -100000
+        },
+        "priority": 0,
+        "allow_overlap": false,
+        "easing": "linear",
+        "params": {
+          "kind": "transform",
+          "target_x": 100.0
+        }
+      },
+      "map": {
+        "acl_ntsc": 2000000
+      },
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected": {
+        "s_num": 1900000,
+        "s_den": 1,
+        "e_num": 2100200,
+        "e_den": 1
+      }
+    },
+    {
+      "name": "absolute_ignores_mapping",
+      "ev": {
+        "id": "evt_cccccccccccccccccccccccccccccccc",
+        "event_kind": "motion",
+        "target_instance_id": "sno_22222222222222222222222222222222",
+        "track_id": "trk_pos",
+        "channel": "position",
+        "span": {
+          "mode": "microsecond",
+          "start_us": 500000,
+          "duration_us": 1000000
+        },
+        "anchor": {
+          "anchor_mode": "absolute",
+          "audio_clip_instance_id": null,
+          "offset_us": 0
+        },
+        "priority": 0,
+        "allow_overlap": false,
+        "easing": "linear",
+        "params": {
+          "kind": "transform",
+          "target_x": 100.0
+        }
+      },
+      "map": {},
+      "fps_num": 30000,
+      "fps_den": 1001,
+      "expected": {
+        "s_num": 500000,
+        "s_den": 1,
+        "e_num": 1500000,
+        "e_den": 1
+      }
+    },
+    {
+      "name": "audio_relative_missing_mapping",
+      "ev": {
+        "id": "evt_dddddddddddddddddddddddddddddddd",
+        "event_kind": "motion",
+        "target_instance_id": "sno_22222222222222222222222222222222",
+        "track_id": "trk_pos",
+        "channel": "position",
+        "span": {
+          "mode": "microsecond",
+          "start_us": 0,
+          "duration_us": 1000
+        },
+        "anchor": {
+          "anchor_mode": "audio_relative",
+          "audio_clip_instance_id": "acl_missing",
+          "offset_us": 0
+        },
+        "priority": 0,
+        "allow_overlap": false,
+        "easing": "linear",
+        "params": {
+          "kind": "transform",
+          "target_x": 100.0
+        }
+      },
+      "map": {
+        "acl_other": 0
+      },
+      "fps_num": 30,
+      "fps_den": 1,
+      "error_code": "AUDIO_ANCHOR_UNRESOLVED"
+    },
+    {
+      "name": "audio_relative_negative_start",
+      "ev": {
+        "id": "evt_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "event_kind": "motion",
+        "target_instance_id": "sno_22222222222222222222222222222222",
+        "track_id": "trk_pos",
+        "channel": "position",
+        "span": {
+          "mode": "microsecond",
+          "start_us": 0,
+          "duration_us": 1000
+        },
+        "anchor": {
+          "anchor_mode": "audio_relative",
+          "audio_clip_instance_id": "acl_x",
+          "offset_us": -500000
+        },
+        "priority": 0,
+        "allow_overlap": false,
+        "easing": "linear",
+        "params": {
+          "kind": "transform",
+          "target_x": 100.0
+        }
+      },
+      "map": {
+        "acl_x": 100000
+      },
+      "fps_num": 30,
+      "fps_den": 1,
+      "error_code": "AUDIO_ANCHOR_UNRESOLVED"
+    },
+    {
+      "name": "audio_relative_zero_duration",
+      "ev": {
+        "id": "evt_ffffffffffffffffffffffffffffffff",
+        "event_kind": "motion",
+        "target_instance_id": "sno_22222222222222222222222222222222",
+        "track_id": "trk_pos",
+        "channel": "position",
+        "span": {
+          "mode": "microsecond",
+          "start_us": 0,
+          "duration_us": 0
+        },
+        "anchor": {
+          "anchor_mode": "audio_relative",
+          "audio_clip_instance_id": "acl_z",
+          "offset_us": 0
+        },
+        "priority": 0,
+        "allow_overlap": false,
+        "easing": "linear",
+        "params": {
+          "kind": "transform",
+          "target_x": 100.0
+        }
+      },
+      "map": {
+        "acl_z": 100000
+      },
+      "fps_num": 30,
+      "fps_den": 1,
+      "error_code": "INVALID_TIME_SPAN"
+    }
+  ],
+  "lip_sync_eval": {
+    "nodes": [
+      {
+        "node_id": "sno_11111111111111111111111111111111",
+        "node_kind": "character_instance",
+        "name": "角色A",
+        "parent_node_id": null,
+        "asset_id": null,
+        "asset_revision": null,
+        "character_id": "chr_11111111111111111111111111111111",
+        "base_expression": "normal",
+        "geometry": {
+          "base_width": 200.0,
+          "base_height": 200.0
+        },
+        "transform": {
+          "x": 0.0,
+          "y": 0.0,
+          "scale_x": 1.0,
+          "scale_y": 1.0,
+          "rotation": 0.0,
+          "anchor_x": 0.5,
+          "anchor_y": 0.5,
+          "lock_aspect_ratio": false
+        },
+        "layer": {
+          "layer_order": 0,
+          "visible": true,
+          "locked": false
+        },
+        "opacity": 1.0,
+        "text": null
+      },
+      {
+        "node_id": "sno_22222222222222222222222222222222",
+        "node_kind": "prop_image",
+        "name": "道具",
+        "parent_node_id": null,
+        "asset_id": "ast_11111111111111111111111111111111",
+        "asset_revision": 1,
+        "character_id": null,
+        "base_expression": "normal",
+        "geometry": {
+          "base_width": 50.0,
+          "base_height": 50.0
+        },
+        "transform": {
+          "x": 0.0,
+          "y": 0.0,
+          "scale_x": 1.0,
+          "scale_y": 1.0,
+          "rotation": 0.0,
+          "anchor_x": 0.5,
+          "anchor_y": 0.5,
+          "lock_aspect_ratio": false
+        },
+        "layer": {
+          "layer_order": 0,
+          "visible": true,
+          "locked": false
+        },
+        "opacity": 1.0,
+        "text": null
+      }
+    ],
+    "camera": {
+      "x": 0.0,
+      "y": 0.0,
+      "zoom": 1.0,
+      "rotation_deg": 0.0
+    },
+    "fps_num": 30000,
+    "fps_den": 1001,
+    "events": [
+      {
+        "id": "evt_11111111111111111111111111111111",
+        "event_kind": "lip_sync",
+        "target_instance_id": "sno_11111111111111111111111111111111",
+        "track_id": "trk_lip",
+        "channel": "lip_sync",
+        "span": {
+          "mode": "microsecond",
+          "start_us": 100000,
+          "duration_us": 200000
+        },
+        "anchor": {
+          "anchor_mode": "absolute",
+          "audio_clip_instance_id": null,
+          "offset_us": 0
+        },
+        "priority": 0,
+        "allow_overlap": false,
+        "easing": "linear",
+        "params": {
+          "kind": "lip_sync",
+          "viseme": "A"
+        }
+      },
+      {
+        "id": "evt_22222222222222222222222222222222",
+        "event_kind": "lip_sync",
+        "target_instance_id": "sno_11111111111111111111111111111111",
+        "track_id": "trk_lip",
+        "channel": "lip_sync",
+        "span": {
+          "mode": "microsecond",
+          "start_us": 300000,
+          "duration_us": 300000
+        },
+        "anchor": {
+          "anchor_mode": "absolute",
+          "audio_clip_instance_id": null,
+          "offset_us": 0
+        },
+        "priority": 0,
+        "allow_overlap": false,
+        "easing": "linear",
+        "params": {
+          "kind": "lip_sync",
+          "viseme": "E"
+        }
+      },
+      {
+        "id": "evt_33333333333333333333333333333333",
+        "event_kind": "lip_sync",
+        "target_instance_id": "sno_11111111111111111111111111111111",
+        "track_id": "trk_lip",
+        "channel": "lip_sync",
+        "span": {
+          "mode": "microsecond",
+          "start_us": 800000,
+          "duration_us": 100000
+        },
+        "anchor": {
+          "anchor_mode": "audio_relative",
+          "audio_clip_instance_id": "acl_voice",
+          "offset_us": 0
+        },
+        "priority": 0,
+        "allow_overlap": false,
+        "easing": "linear",
+        "params": {
+          "kind": "lip_sync",
+          "viseme": "O"
+        }
+      }
+    ],
+    "cases": [
+      {
+        "time_us": 0,
+        "map": {
+          "acl_voice": 2000000
+        },
+        "expected_char_viseme": "REST"
+      },
+      {
+        "time_us": 100000,
+        "map": {
+          "acl_voice": 2000000
+        },
+        "expected_char_viseme": "A"
+      },
+      {
+        "time_us": 299999,
+        "map": {
+          "acl_voice": 2000000
+        },
+        "expected_char_viseme": "A"
+      },
+      {
+        "time_us": 300000,
+        "map": {
+          "acl_voice": 2000000
+        },
+        "expected_char_viseme": "E"
+      },
+      {
+        "time_us": 599999,
+        "map": {
+          "acl_voice": 2000000
+        },
+        "expected_char_viseme": "E"
+      },
+      {
+        "time_us": 600000,
+        "map": {
+          "acl_voice": 2000000
+        },
+        "expected_char_viseme": "REST"
+      },
+      {
+        "time_us": 2050000,
+        "map": {
+          "acl_voice": 2000000
+        },
+        "expected_char_viseme": "O"
+      },
+      {
+        "time_us": 2500000,
+        "map": {
+          "acl_voice": 2000000
+        },
+        "expected_char_viseme": "REST"
+      }
+    ]
+  },
+  "viseme_overrides": {
+    "components": [
+      {
+        "component_id": "cmp_11111111111111111111111111111111",
+        "part_type": "mouth",
+        "name": "嘴1",
+        "parent_component_id": null,
+        "asset_id": "ast_11111111111111111111111111111111",
+        "asset_revision": 1,
+        "geometry": {
+          "base_width": 80.0,
+          "base_height": 40.0
+        },
+        "transform": {
+          "x": 0.0,
+          "y": 0.0,
+          "scale_x": 1.0,
+          "scale_y": 1.0,
+          "rotation": 0.0,
+          "anchor_x": 0.5,
+          "anchor_y": 0.5,
+          "lock_aspect_ratio": false
+        },
+        "layer": {
+          "layer_order": 0,
+          "visible": true,
+          "locked": false
+        },
+        "opacity": 1.0,
+        "viseme": "REST"
+      },
+      {
+        "component_id": "cmp_22222222222222222222222222222222",
+        "part_type": "mouth",
+        "name": "嘴2",
+        "parent_component_id": null,
+        "asset_id": "ast_22222222222222222222222222222222",
+        "asset_revision": 1,
+        "geometry": {
+          "base_width": 80.0,
+          "base_height": 40.0
+        },
+        "transform": {
+          "x": 0.0,
+          "y": 0.0,
+          "scale_x": 1.0,
+          "scale_y": 1.0,
+          "rotation": 0.0,
+          "anchor_x": 0.5,
+          "anchor_y": 0.5,
+          "lock_aspect_ratio": false
+        },
+        "layer": {
+          "layer_order": 1,
+          "visible": false,
+          "locked": false
+        },
+        "opacity": 1.0,
+        "viseme": "A"
+      },
+      {
+        "component_id": "cmp_33333333333333333333333333333333",
+        "part_type": "mouth",
+        "name": "嘴3",
+        "parent_component_id": null,
+        "asset_id": "ast_33333333333333333333333333333333",
+        "asset_revision": 1,
+        "geometry": {
+          "base_width": 80.0,
+          "base_height": 40.0
+        },
+        "transform": {
+          "x": 0.0,
+          "y": 0.0,
+          "scale_x": 1.0,
+          "scale_y": 1.0,
+          "rotation": 0.0,
+          "anchor_x": 0.5,
+          "anchor_y": 0.5,
+          "lock_aspect_ratio": false
+        },
+        "layer": {
+          "layer_order": 2,
+          "visible": true,
+          "locked": false
+        },
+        "opacity": 1.0,
+        "viseme": "E"
+      },
+      {
+        "component_id": "cmp_44444444444444444444444444444444",
+        "part_type": "mouth",
+        "name": "嘴4",
+        "parent_component_id": null,
+        "asset_id": "ast_44444444444444444444444444444444",
+        "asset_revision": 1,
+        "geometry": {
+          "base_width": 80.0,
+          "base_height": 40.0
+        },
+        "transform": {
+          "x": 0.0,
+          "y": 0.0,
+          "scale_x": 1.0,
+          "scale_y": 1.0,
+          "rotation": 0.0,
+          "anchor_x": 0.5,
+          "anchor_y": 0.5,
+          "lock_aspect_ratio": false
+        },
+        "layer": {
+          "layer_order": 3,
+          "visible": true,
+          "locked": false
+        },
+        "opacity": 1.0,
+        "viseme": null
+      }
+    ],
+    "cases": [
+      {
+        "viseme": "A",
+        "expected_visible_by_id": {
+          "cmp_11111111111111111111111111111111": false,
+          "cmp_22222222222222222222222222222222": true,
+          "cmp_33333333333333333333333333333333": false,
+          "cmp_44444444444444444444444444444444": true
+        }
+      },
+      {
+        "viseme": "O",
+        "expected_visible_by_id": {
+          "cmp_11111111111111111111111111111111": true,
+          "cmp_22222222222222222222222222222222": false,
+          "cmp_33333333333333333333333333333333": false,
+          "cmp_44444444444444444444444444444444": true
+        }
+      },
+      {
+        "viseme": null,
+        "expected_visible_by_id": {
+          "cmp_11111111111111111111111111111111": true,
+          "cmp_22222222222222222222222222222222": false,
+          "cmp_33333333333333333333333333333333": true,
+          "cmp_44444444444444444444444444444444": true
+        }
+      }
+    ],
+    "no_rest_case": {
+      "components": [
+        {
+          "component_id": "cmp_55555555555555555555555555555555",
+          "part_type": "mouth",
+          "name": "嘴5",
+          "parent_component_id": null,
+          "asset_id": "ast_55555555555555555555555555555555",
+          "asset_revision": 1,
+          "geometry": {
+            "base_width": 80.0,
+            "base_height": 40.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 0,
+            "visible": true,
+            "locked": false
+          },
+          "opacity": 1.0,
+          "viseme": "A"
+        },
+        {
+          "component_id": "cmp_66666666666666666666666666666666",
+          "part_type": "mouth",
+          "name": "嘴6",
+          "parent_component_id": null,
+          "asset_id": "ast_66666666666666666666666666666666",
+          "asset_revision": 1,
+          "geometry": {
+            "base_width": 80.0,
+            "base_height": 40.0
+          },
+          "transform": {
+            "x": 0.0,
+            "y": 0.0,
+            "scale_x": 1.0,
+            "scale_y": 1.0,
+            "rotation": 0.0,
+            "anchor_x": 0.5,
+            "anchor_y": 0.5,
+            "lock_aspect_ratio": false
+          },
+          "layer": {
+            "layer_order": 1,
+            "visible": false,
+            "locked": false
+          },
+          "opacity": 1.0,
+          "viseme": "E"
+        }
+      ],
+      "viseme": "U",
+      "expected_visible_by_id": {
+        "cmp_55555555555555555555555555555555": true,
+        "cmp_66666666666666666666666666666666": false
+      }
+    }
+  },
+  "clip_overlap_cases": [
+    {
+      "name": "same_lane_overlap",
+      "a_start": 0,
+      "a_dur": 1000000,
+      "b_start": 999999,
+      "b_dur": 500000,
+      "lane_a": 0,
+      "lane_b": 0,
+      "conflict": true
+    },
+    {
+      "name": "adjacent_boundary_ok",
+      "a_start": 0,
+      "a_dur": 1000000,
+      "b_start": 1000000,
+      "b_dur": 500000,
+      "lane_a": 0,
+      "lane_b": 0,
+      "conflict": false
+    },
+    {
+      "name": "different_lane_overlap_ok",
+      "a_start": 0,
+      "a_dur": 1000000,
+      "b_start": 100,
+      "b_dur": 500000,
+      "lane_a": 0,
+      "lane_b": 1,
+      "conflict": false
+    }
+  ]
+}

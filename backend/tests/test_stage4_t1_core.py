@@ -164,11 +164,11 @@ def _node_sql_cols() -> str:
 
 
 def test_db_v5_fresh_idempotent_and_fk_restored(tmp_path: Path) -> None:
-    assert LATEST_PROJECT_DB_VERSION == 5
+    assert LATEST_PROJECT_DB_VERSION == 6
     with closing(open_connection(tmp_path / "fresh.db")) as conn:
-        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 5
-        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 5
-        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 5
+        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 6
+        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 6
+        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 6
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert list(conn.execute("PRAGMA foreign_key_check")) == []
         cols = {r[1] for r in conn.execute("PRAGMA table_info(scene_nodes)")}
@@ -203,8 +203,8 @@ def test_db_v5_upgrade_from_v4_preserves_scene_nodes_and_checks(tmp_path: Path) 
                 "INSERT INTO scene_nodes (node_id, scene_id, node_kind, name, parent_node_id, asset_id, asset_revision, character_id, base_expression, base_width, base_height, pos_x, pos_y, scale_x, scale_y, rotation_deg, anchor_x, anchor_y, lock_aspect_ratio, layer_order, visible, locked, opacity) VALUES (?, ?, 'prop_image', 'p1', NULL, ?, 1, NULL, 'normal', 100, 50, 10, 20, 1, 1, 0, 0.5, 0.5, 0, 0, 1, 0, 1)",
                 (N_PROP, SCENE_ID, aid),
             )
-        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 5
-        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 5
+        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 6
+        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 6
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert list(conn.execute("PRAGMA foreign_key_check")) == []
         row = conn.execute("SELECT pos_x, pos_y, text_json FROM scene_nodes WHERE node_id=?", (N_PROP,)).fetchone()

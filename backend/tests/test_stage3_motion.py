@@ -320,9 +320,20 @@ def test_timeline_event_kind_anchor_and_target_type_guards(tmp_path: Path) -> No
         init_view = client.get(f"/api/v1/projects/{pid}/scenes/{sid}/timeline").json()
         assert init_view["exists"] is False and init_view["revision"] == 0
 
-        # lip_sync 与 audio_relative 拒绝
-        assert client.put(f"/api/v1/projects/{pid}/scenes/{sid}/timeline", json=_save_tl_body(0, "cmd_tl_lipsync_01", [_tl_ev("lip_sync", n_ch["node_id"])])).status_code == 422
-        assert client.put(f"/api/v1/projects/{pid}/scenes/{sid}/timeline", json=_save_tl_body(0, "cmd_tl_audiorel_1", [_tl_ev("motion", n_prop["node_id"], anchor_mode="audio_relative")])).status_code == 422
+        # 阶段 5 新边界：lip_sync 对角色实例合法（在独立场景验证正向，保持本场景 base_revision=0 供下方既有断言）；lip_sync 对道具 422；未解析 audio_relative 409
+        tl_rev_sc = int(client.get(f"/api/v1/projects/{pid}/scenes/{sid}/timeline").json()["revision"])
+        r_lip_prop = client.put(f"/api/v1/projects/{pid}/scenes/{sid}/timeline", json=_save_tl_body(tl_rev_sc, "cmd_tl_lip_prop_01", [_tl_ev("lip_sync", n_prop["node_id"])]))
+        assert r_lip_prop.status_code == 422 and r_lip_prop.json()["error"]["code"] == "TIMELINE_TARGET_TYPE_MISMATCH", r_lip_prop.text
+        r_ar_unresolved = client.put(f"/api/v1/projects/{pid}/scenes/{sid}/timeline", json=_save_tl_body(tl_rev_sc, "cmd_tl_audiorel_1", [_tl_ev("motion", n_prop["node_id"], anchor_mode="audio_relative")]))
+        assert r_ar_unresolved.status_code == 409 and r_ar_unresolved.json()["error"]["code"] == "AUDIO_ANCHOR_UNRESOLVED", r_ar_unresolved.text
+        n_ch2 = _char_node(new_id("sno"), ch["id"])
+        r_scl = client.post(f"/api/v1/projects/{pid}/scenes", json={"name": "嘴型时间轴场景", "command_id": "cmd_tl_scene_lip5", "nodes": [n_ch2]})
+        assert r_scl.status_code == 200, r_scl.text
+        sc_lip = r_scl.json()["scene"]
+        tl_rev_lip = int(client.get(f"/api/v1/projects/{pid}/scenes/{sc_lip['id']}/timeline").json()["revision"])
+        r_lip_ok = client.put(f"/api/v1/projects/{pid}/scenes/{sc_lip['id']}/timeline", json=_save_tl_body(tl_rev_lip, "cmd_tl_lipsync_01", [_tl_ev("lip_sync", n_ch2["node_id"])]))
+        assert r_lip_ok.status_code == 200 and r_lip_ok.json()["revision"] == tl_rev_lip + 1, r_lip_ok.text
+        assert r_lip_ok.json()["timeline"]["events"][0]["event_kind"] == "lip_sync" and r_lip_ok.json()["timeline"]["events"][0]["channel"] == "lip_sync"
 
         # 目标校验：motion 不存在节点 / expression 对 prop / expression 不存在节点 / camera 目标错误
         bad_targets = [
@@ -597,7 +608,7 @@ def test_full_lifecycle_five_tables_exact_restore_and_v3_backup_migration_and_sa
             refs_after = conn.execute("SELECT source_type, source_id, target_asset_id, target_asset_revision, ref_role FROM asset_references ORDER BY 1,2,3,4,5").fetchall()
             assert [tuple(r) for r in refs_after] == [tuple(r) for r in refs_before]
             db_ver = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-            assert db_ver == 5
+            assert db_ver == 6
 
         # JSON 与 DB 一致，幽灵场景 JSON 被隔离
         assert json.loads((proj_dir / "scenes" / f"{sid}.json").read_text(encoding="utf-8"))["data"]["name"] == "时间轴场景"
@@ -658,7 +669,7 @@ def test_full_lifecycle_five_tables_exact_restore_and_v3_backup_migration_and_sa
         rr3 = client.post("/api/v1/projects/restore", json={"backup_id": "backup_manual_v3_fixture", "confirm": True})
         assert rr3.status_code == 200, rr3.text
         with closing(open_connection(proj_dir / DB_FILENAME)) as conn:
-            assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 5
+            assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 6
             assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
             assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert client.get(f"/api/v1/projects/{pid}/scenes").status_code == 200

@@ -1,0 +1,170 @@
+{
+  "$defs": {
+    "AudioClip": {
+      "additionalProperties": false,
+      "description": "音频轨中一个已持久化的音频片段实例（钉住素材不可变版本，采样裁剪事实数据）。",
+      "properties": {
+        "asset_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "asset_revision": {
+          "minimum": 1,
+          "title": "Asset Revision",
+          "type": "integer"
+        },
+        "clip_instance_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Clip Instance Id",
+          "type": "string"
+        },
+        "duration_us": {
+          "exclusiveMinimum": 0,
+          "title": "Duration Us",
+          "type": "integer"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Label",
+          "type": "string"
+        },
+        "muted": {
+          "default": false,
+          "title": "Muted",
+          "type": "boolean"
+        },
+        "sample_count": {
+          "exclusiveMinimum": 0,
+          "title": "Sample Count",
+          "type": "integer"
+        },
+        "sample_rate": {
+          "exclusiveMinimum": 0,
+          "title": "Sample Rate",
+          "type": "integer"
+        },
+        "scene_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "source_offset_sample": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Source Offset Sample",
+          "type": "integer"
+        },
+        "start_us": {
+          "minimum": 0,
+          "title": "Start Us",
+          "type": "integer"
+        },
+        "track_lane": {
+          "default": 0,
+          "maximum": 15,
+          "minimum": 0,
+          "title": "Track Lane",
+          "type": "integer"
+        },
+        "volume": {
+          "default": 1.0,
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Volume",
+          "type": "number"
+        }
+      },
+      "required": [
+        "clip_instance_id",
+        "scene_id",
+        "asset_id",
+        "asset_revision",
+        "start_us",
+        "duration_us",
+        "sample_rate",
+        "sample_count"
+      ],
+      "title": "AudioClip",
+      "type": "object"
+    },
+    "AudioTrackSnapshotData": {
+      "additionalProperties": false,
+      "properties": {
+        "clips": {
+          "items": {
+            "$ref": "#/$defs/AudioClip"
+          },
+          "maxItems": 5000,
+          "title": "Clips",
+          "type": "array"
+        },
+        "scene_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Scene Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scene_id"
+      ],
+      "title": "AudioTrackSnapshotData",
+      "type": "object"
+    },
+    "ProjectSnapshotHeader": {
+      "additionalProperties": false,
+      "properties": {
+        "content_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Content Sha256",
+          "type": "string"
+        },
+        "object_id": {
+          "title": "Object Id",
+          "type": "string"
+        },
+        "object_type": {
+          "title": "Object Type",
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 1,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "schema_version": {
+          "minimum": 1,
+          "title": "Schema Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "object_type",
+        "object_id",
+        "schema_version",
+        "revision",
+        "content_sha256"
+      ],
+      "title": "ProjectSnapshotHeader",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "scenes/<scene_id>.audio.json 信封；序列化使用 by_alias=True 输出 _snapshot。",
+  "properties": {
+    "_snapshot": {
+      "$ref": "#/$defs/ProjectSnapshotHeader"
+    },
+    "data": {
+      "$ref": "#/$defs/AudioTrackSnapshotData"
+    }
+  },
+  "required": [
+    "_snapshot",
+    "data"
+  ],
+  "title": "AudioTrackSnapshotFile",
+  "type": "object"
+}

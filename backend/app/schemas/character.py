@@ -18,6 +18,7 @@ from .asset import validate_project_relative_path
 from .base import BaseSchema, EntityMeta, ID_PATTERN
 from .geometry import GeometrySize, LayerState, Transform2D
 from .persistence import ProjectSnapshotHeader
+from .time import Viseme
 
 COMMAND_ID_PATTERN = r"^[A-Za-z0-9_-]{8,128}$"
 PART_TYPE_PATTERN = r"^[a-z][a-z0-9_]{0,31}$"
@@ -38,6 +39,7 @@ class CharacterComponent(BaseSchema):
     transform: Transform2D = Field(default_factory=Transform2D)
     layer: LayerState = Field(default_factory=LayerState)
     opacity: float = Field(default=1.0, ge=0.0, le=1.0)
+    viseme: Viseme | None = None
 
 
 class CharacterDefinition(EntityMeta):

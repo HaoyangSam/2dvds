@@ -34,6 +34,9 @@ class FrameSpan(BaseSchema):
         return self.start_frame + self.duration_frames
 
 
+Viseme = Literal["A", "E", "I", "O", "U", "MBP", "FV", "REST"]
+
+
 TimeSpan = Annotated[Union[MicrosecondSpan, FrameSpan], Field(discriminator="mode")]
 
 
