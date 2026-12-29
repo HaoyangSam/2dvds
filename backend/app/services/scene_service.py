@@ -33,6 +33,7 @@ from app.schemas.motion import (
     SceneTimelineSnapshotData,
     SceneTimelineSnapshotStatusResponse,
 )
+from app.schemas.subtitle import subtitle_snapshot_relative_path
 from app.schemas.scene import (
     CameraState,
     CreateSceneRequest,
@@ -134,6 +135,26 @@ def _validate_scene_nodes_refs(conn: sqlite3.Connection, nodes: list[SceneNode])
                         source="scene_service",
                         details={"character_id": n.character_id, "node_id": n.node_id},
                     )
+        elif n.node_kind == "text" and n.text is not None:
+            font = n.text.style.font
+            frow = conn.execute(
+                "SELECT font_id, source_type FROM project_fonts WHERE font_id=?", (font.font_id,)
+            ).fetchone()
+            if frow is None:
+                raise DomainError(
+                    "FONT_NOT_IN_PROJECT",
+                    f"文字节点「{n.name}」引用的字体 {font.font_id} 未在当前项目字体库中登记，禁止静默替换字体",
+                    category="conflict",
+                    source="scene_service",
+                    details={"node_id": n.node_id, "font_id": font.font_id},
+                )
+            if str(frow["source_type"]) != font.source_type:
+                raise DomainError(
+                    "FONT_REF_SOURCE_MISMATCH",
+                    f"文字节点「{n.name}」字体 source_type={font.source_type} 与项目字体登记 {frow['source_type']} 不一致",
+                    source="scene_service",
+                    details={"node_id": n.node_id, "font_id": font.font_id, "expected_source_type": str(frow["source_type"]), "font_source_type": font.source_type},
+                )
 
 
 def _get_defn_or_404(conn: sqlite3.Connection, scene_id: str) -> SceneDefinition:
@@ -177,6 +198,7 @@ def _to_save_result(
     warns: list[ApiWarning],
     timeline_revision: int | None,
     removed_count: int,
+    removed_cue_count: int = 0,
 ) -> SaveSceneResult:
     return SaveSceneResult(
         committed=True,
@@ -186,6 +208,7 @@ def _to_save_result(
         scene=defn,
         timeline_revision=timeline_revision,
         removed_timeline_event_count=removed_count,
+        removed_subtitle_cue_count=removed_cue_count,
         warnings=warns,
     )
 
@@ -310,6 +333,8 @@ def save_scene(service: ProjectService, scene_id: str, req: SaveSceneRequest) ->
         out_tl_info: tuple[int, list, int] | None = None
         out_tl_rev: int | None = None
         out_removed = 0
+        out_sub_info: tuple[list, int] | None = None
+        out_removed_cues = 0
 
         with closing(open_connection(db_path, busy_timeout_ms=service._config.sqlite_busy_timeout_ms)) as conn:
             with immediate_transaction(conn) as tx:
@@ -374,7 +399,7 @@ def save_scene(service: ProjectService, scene_id: str, req: SaveSceneRequest) ->
                         out_tl_rev = tl_rev
                         orphan_ev = [
                             ev for ev in old_events
-                            if ev.event_kind in ("motion", "expression") and ev.target_instance_id not in new_node_ids
+                            if ev.event_kind in ("motion", "expression", "text") and ev.target_instance_id not in new_node_ids
                         ]
                         if orphan_ev and not req.remove_orphan_timeline_events:
                             orphan_node_ids = sorted({ev.target_instance_id for ev in orphan_ev})
@@ -434,10 +459,66 @@ def save_scene(service: ProjectService, scene_id: str, req: SaveSceneRequest) ->
                     )
 
                     old_nodes = [ssnap.row_to_scene_node(r) for r in scene_repo.list_scene_node_rows(tx, scene_id)]
+                    old_node_ids = {n.node_id for n in old_nodes}
+                    removed_node_ids = sorted(old_node_ids - new_node_ids)
+
+                    # 字幕孤儿保护：被移除节点或 text_kind 不再是 subtitle 的节点若仍有 cue 引用则拒绝或显式清理
+                    if current_db_version(tx, PROJECT_MIGRATIONS_DIR) >= 5:
+                        new_sub_node_ids = {
+                            n.node_id for n in canonical_nodes
+                            if n.node_kind == "text" and n.text is not None and n.text.text_kind == "subtitle"
+                        }
+                        sub_orphan_cues = [
+                            c for c in ssnap.read_subtitle_cues_conn(tx, scene_id)
+                            if c.text_node_id not in new_sub_node_ids
+                        ]
+                        if sub_orphan_cues and not req.remove_orphan_subtitle_cues:
+                            raise DomainError(
+                                "SCENE_NODE_REFERENCED_BY_SUBTITLE",
+                                f"字幕轨中有 {len(sub_orphan_cues)} 条字幕句引用了将被删除或转为非字幕的文本节点",
+                                category="conflict",
+                                source="scene_service",
+                                suggestion="先在字幕轨中删除相关字幕句，或显式传 remove_orphan_subtitle_cues=true 确认一并清理",
+                                details={
+                                    "node_ids": sorted({c.text_node_id for c in sub_orphan_cues}),
+                                    "cue_ids": sorted({c.cue_id for c in sub_orphan_cues}),
+                                    "cue_count": len(sub_orphan_cues),
+                                },
+                            )
+                        if sub_orphan_cues and req.remove_orphan_subtitle_cues:
+                            for c in sub_orphan_cues:
+                                tx.execute("DELETE FROM subtitle_cues WHERE cue_id=?", (c.cue_id,))
+                            trow_sub = tx.execute(
+                                "SELECT revision FROM scene_subtitle_tracks WHERE scene_id=?", (scene_id,)
+                            ).fetchone()
+                            kept_sub_cues = ssnap.read_subtitle_cues_conn(tx, scene_id)
+                            new_sub_rev = (int(trow_sub["revision"]) + 1) if trow_sub is not None else 1
+                            if trow_sub is not None:
+                                tx.execute(
+                                    "UPDATE scene_subtitle_tracks SET revision=?, updated_at=? WHERE scene_id=?",
+                                    (new_sub_rev, now_str, scene_id),
+                                )
+                            else:
+                                tx.execute(
+                                    "INSERT INTO scene_subtitle_tracks (scene_id, revision, updated_at) VALUES (?, ?, ?)",
+                                    (scene_id, new_sub_rev, now_str),
+                                )
+                            ssnap.upsert_subtitle_snapshot_row(
+                                tx, scene_id=scene_id, revision=new_sub_rev,
+                                content_sha=ssnap.expected_subtitle_content_sha(scene_id, kept_sub_cues),
+                                status="pending_export", now_str=now_str,
+                            )
+                            out_sub_info = (kept_sub_cues, new_sub_rev)
+                            out_removed_cues = len(sub_orphan_cues)
+
+                    # 差量节点更新：保留节点原地 upsert（行主键不动，subtitle_cues 外键不悬空），仅删除真正移除的节点
+                    scene_repo.delete_scene_node_references(tx, scene_id)
                     if old_nodes:
                         old_topo_ids = [n.node_id for n in topological_scene_nodes(old_nodes)]
-                        scene_repo.delete_scene_node_references(tx, scene_id)
-                        scene_repo.delete_all_scene_nodes(tx, scene_id, list(reversed(old_topo_ids)))
+                        removed_set = set(removed_node_ids)
+                        scene_repo.delete_all_scene_nodes(
+                            tx, scene_id, [x for x in reversed(old_topo_ids) if x in removed_set]
+                        )
 
                     bg, cam = next_defn.background_color, next_defn.camera
                     if row is None:
@@ -456,7 +537,7 @@ def save_scene(service: ProjectService, scene_id: str, req: SaveSceneRequest) ->
                             camera_x=cam.x, camera_y=cam.y, camera_zoom=cam.zoom, camera_rotation=cam.rotation_deg,
                             revision=next_rev, updated_at=now_str,
                         )
-                    scene_repo.insert_scene_node_rows(tx, scene_id, topological_scene_nodes(canonical_nodes))
+                    scene_repo.upsert_scene_node_rows(tx, scene_id, topological_scene_nodes(canonical_nodes))
                     scene_repo.insert_scene_node_references(tx, canonical_nodes, now_str)
                     ssnap.upsert_scene_snapshot_row(
                         tx, scene_id=scene_id, revision=next_rev,
@@ -466,6 +547,7 @@ def save_scene(service: ProjectService, scene_id: str, req: SaveSceneRequest) ->
                     stored_result = _to_save_result(
                         next_defn, synced=False, idempotent_replay=False,
                         warns=[], timeline_revision=out_tl_rev, removed_count=removed_count,
+                        removed_cue_count=out_removed_cues,
                     )
                     tx.execute(
                         "INSERT INTO operation_journal (command_id, operation_type, request_fingerprint, result_json, revision_after, created_at) "
@@ -483,10 +565,18 @@ def save_scene(service: ProjectService, scene_id: str, req: SaveSceneRequest) ->
             return _to_save_result(
                 stored.scene, synced=synced, idempotent_replay=True, warns=warns,
                 timeline_revision=stored.timeline_revision, removed_count=stored.removed_timeline_event_count,
+                removed_cue_count=stored.removed_subtitle_cue_count,
             )
 
         assert out_defn is not None
         synced, warns = _export_after_commit(service, out_defn, out_tl_info)
+        if out_sub_info is not None:
+            sub_warns = ssnap.sync_subtitle_snapshot(
+                root, db_path, scene_id, out_sub_info[0], out_sub_info[1], service._config.sqlite_busy_timeout_ms
+            )
+            warns.extend(sub_warns)
+            if any(w.code == "SNAPSHOT_EXPORT_FAILED" for w in sub_warns):
+                synced = False
         if out_removed > 0:
             warns.append(
                 ApiWarning(
@@ -495,9 +585,18 @@ def save_scene(service: ProjectService, scene_id: str, req: SaveSceneRequest) ->
                     suggestion="场景与时间轴快照均已同步更新，可在场景时间轴页核对剩余事件",
                 )
             )
+        if out_removed_cues > 0:
+            warns.append(
+                ApiWarning(
+                    code="SUBTITLE_ORPHAN_CUES_REMOVED",
+                    message=f"已按显式确认在同一事务中清理 {out_removed_cues} 条引用已移除或非字幕节点的孤儿字幕句，字幕轨 revision +1",
+                    suggestion="字幕轨 JSON 快照已同步更新，可在字幕轨页核对",
+                )
+            )
         return _to_save_result(
             out_defn, synced=synced, idempotent_replay=False, warns=warns,
             timeline_revision=out_tl_rev, removed_count=out_removed,
+            removed_cue_count=out_removed_cues,
         )
 
 
@@ -510,17 +609,21 @@ def delete_scene(service: ProjectService, scene_id: str) -> SceneDeleteResult:
                 row = scene_repo.get_scene_row(tx, scene_id)
                 if row is None:
                     raise DomainError("SCENE_NOT_FOUND", f"场景不存在：{scene_id}", category="not_found", source="scene_service")
+                # 必须先删 subtitle_cues（复合外键 ON DELETE RESTRICT），再删 scene_nodes
+                if current_db_version(tx, PROJECT_MIGRATIONS_DIR) >= 5:
+                    tx.execute("DELETE FROM subtitle_cues WHERE scene_id=?", (scene_id,))
+                    tx.execute("DELETE FROM scene_subtitle_tracks WHERE scene_id=?", (scene_id,))
                 old_nodes = [ssnap.row_to_scene_node(r) for r in scene_repo.list_scene_node_rows(tx, scene_id)]
                 if old_nodes:
                     old_topo_ids = [n.node_id for n in topological_scene_nodes(old_nodes)]
                     scene_repo.delete_scene_node_references(tx, scene_id)
                     scene_repo.delete_all_scene_nodes(tx, scene_id, list(reversed(old_topo_ids)))
                 tx.execute("DELETE FROM scene_timelines WHERE scene_id=?", (scene_id,))
-                tx.execute("DELETE FROM json_snapshots WHERE object_type IN ('scene', 'scene_timeline') AND object_id=?", (scene_id,))
+                tx.execute("DELETE FROM json_snapshots WHERE object_type IN ('scene', 'scene_timeline', 'scene_subtitle') AND object_id=?", (scene_id,))
                 tx.execute("DELETE FROM scenes WHERE scene_id=?", (scene_id,))
 
         q_paths: list[str] = []
-        for rel in (scene_snapshot_relative_path(scene_id), scene_timeline_snapshot_relative_path(scene_id)):
+        for rel in (scene_snapshot_relative_path(scene_id), scene_timeline_snapshot_relative_path(scene_id), subtitle_snapshot_relative_path(scene_id)):
             qr = csnap.move_file_to_quarantine(root, rel)
             if qr is not None:
                 q_paths.append(qr)
@@ -678,9 +781,14 @@ def preview_ir_saved(
         tl = _read_timeline_row(conn, scene_id)
         events = tl[1] if tl is not None else []
         chars, maps = load_characters_and_expression_maps(conn, defn.nodes)
+        sub_cues = (
+            ssnap.read_subtitle_cues_conn(conn, scene_id)
+            if current_db_version(conn, PROJECT_MIGRATIONS_DIR) >= 5 else None
+        )
     return compile_scene_ir(
         defn, chars, events, maps, media,
         time_us=time_us, frame_index=frame_index, seed=seed,
+        subtitle_cues=sub_cues,
     )
 
 
@@ -692,7 +800,10 @@ def preview_ir_draft(service: ProjectService, req: SceneTimelinePreviewRequest) 
     with service.operation_lock, closing(_open_conn(service)) as conn:
         _ensure_scene_schema(conn)
         chars, maps = load_characters_and_expression_maps(conn, req.scene.nodes)
+    anchor_map = {it.audio_clip_instance_id: it.start_us for it in (req.audio_anchor_starts_us or [])}
     return compile_scene_ir(
         req.scene, chars, req.timeline_events, maps, media,
         time_us=req.time_us, frame_index=req.frame_index, seed=req.seed,
+        subtitle_cues=req.subtitle_cues,
+        audio_anchor_starts_us=anchor_map,
     )

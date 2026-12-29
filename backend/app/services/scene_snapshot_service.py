@@ -28,12 +28,20 @@ from app.schemas.scene import (
     scene_timeline_snapshot_relative_path,
 )
 from app.schemas.motion import SceneTimelineSnapshotData, SceneTimelineSnapshotFile
-from app.schemas.text import ColorValue
+from app.schemas.subtitle import (
+    SubtitleCue,
+    SubtitleTrackSnapshotData,
+    SubtitleTrackSnapshotFile,
+    SubtitleTrackView,
+    subtitle_snapshot_relative_path,
+)
+from app.schemas.text import ColorValue, TextNodeContent
 from app.schemas.timeline import TimelineEventEntity
 from app.services.character_snapshot_service import move_file_to_quarantine
 
 OBJECT_TYPE_SCENE = "scene"
 OBJECT_TYPE_SCENE_TIMELINE = "scene_timeline"
+OBJECT_TYPE_SCENE_SUBTITLE = "scene_subtitle"
 
 _EVENTS_ADAPTER: TypeAdapter = TypeAdapter(list[TimelineEventEntity])
 
@@ -69,6 +77,7 @@ def row_to_scene_node(r: sqlite3.Row) -> SceneNode:
             locked=bool(r["locked"]),
         ),
         opacity=float(r["opacity"]),
+        text=TextNodeContent.model_validate_json(str(r["text_json"])) if ("text_json" in r.keys() and r["text_json"] is not None) else None,
     )
 
 
@@ -300,6 +309,176 @@ def sync_timeline_snapshot(
         ]
 
 
+# ---- 字幕轨读取与 JSON 快照 ----
+
+
+def row_to_subtitle_cue(r: sqlite3.Row) -> SubtitleCue:
+    if str(r["span_mode"]) == "microsecond":
+        span: object = {"mode": "microsecond", "start_us": int(r["start_us"]), "duration_us": int(r["duration_us"])}
+    else:
+        span = {"mode": "frame", "start_frame": int(r["start_frame"]), "duration_frames": int(r["duration_frames"])}
+    anchor = {
+        "anchor_mode": str(r["anchor_mode"]),
+        "audio_clip_instance_id": r["audio_clip_instance_id"],
+        "offset_us": int(r["offset_us"]),
+    }
+    return SubtitleCue(
+        cue_id=str(r["cue_id"]),
+        scene_id=str(r["scene_id"]),
+        text_node_id=str(r["text_node_id"]),
+        content=str(r["content"]),
+        span=span,  # type: ignore[arg-type]
+        anchor=anchor,  # type: ignore[arg-type]
+        priority=int(r["priority"]),
+        allow_overlap=bool(r["allow_overlap"]),
+        enabled=bool(r["enabled"]),
+        note=str(r["note"]),
+    )
+
+
+def read_subtitle_cues_conn(conn: sqlite3.Connection, scene_id: str) -> list[SubtitleCue]:
+    rows = conn.execute("SELECT * FROM subtitle_cues WHERE scene_id=? ORDER BY cue_id ASC", (scene_id,)).fetchall()
+    return [row_to_subtitle_cue(r) for r in rows]
+
+
+def insert_subtitle_cue_row(conn: sqlite3.Connection, cue: SubtitleCue, now_str: str) -> None:
+    if cue.span.mode == "microsecond":
+        su, du, sf, df = cue.span.start_us, cue.span.duration_us, None, None
+    else:
+        su, du, sf, df = None, None, cue.span.start_frame, cue.span.duration_frames
+    conn.execute(
+        "INSERT INTO subtitle_cues (cue_id, scene_id, text_node_id, content, span_mode, start_us, duration_us, "
+        "start_frame, duration_frames, anchor_mode, audio_clip_instance_id, offset_us, priority, allow_overlap, enabled, note, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            cue.cue_id, cue.scene_id, cue.text_node_id, cue.content, cue.span.mode,
+            su, du, sf, df, cue.anchor.anchor_mode, cue.anchor.audio_clip_instance_id,
+            cue.anchor.offset_us, cue.priority, int(cue.allow_overlap), int(cue.enabled), cue.note, now_str, now_str,
+        ),
+    )
+
+
+def read_subtitle_track_view_conn(conn: sqlite3.Connection, scene_id: str) -> SubtitleTrackView:
+    trow = conn.execute("SELECT revision, updated_at FROM scene_subtitle_tracks WHERE scene_id=?", (scene_id,)).fetchone()
+    cues = read_subtitle_cues_conn(conn, scene_id)
+    if trow is None:
+        return SubtitleTrackView(scene_id=scene_id, exists=False, revision=0, cues=cues if cues else [], updated_at=None)
+    return SubtitleTrackView(
+        scene_id=scene_id,
+        exists=True,
+        revision=int(trow["revision"]),
+        cues=sorted(cues, key=lambda c: c.cue_id),
+        updated_at=datetime.fromisoformat(str(trow["updated_at"])),
+    )
+
+
+def expected_subtitle_content_sha(scene_id: str, cues: list[SubtitleCue]) -> str:
+    data = SubtitleTrackSnapshotData(scene_id=scene_id, cues=sorted(cues, key=lambda c: c.cue_id))
+    return content_sha256_hex(data.model_dump(mode="json"))
+
+
+def export_subtitle_snapshot_file(project_dir: Path, scene_id: str, cues: list[SubtitleCue], revision: int) -> str:
+    canonical_cues = sorted(cues, key=lambda c: c.cue_id)
+    data = SubtitleTrackSnapshotData(scene_id=scene_id, cues=canonical_cues)
+    sha = content_sha256_hex(data.model_dump(mode="json"))
+    envelope = SubtitleTrackSnapshotFile(
+        snapshot_info=ProjectSnapshotHeader(
+            object_type=OBJECT_TYPE_SCENE_SUBTITLE,
+            object_id=scene_id,
+            schema_version=1,
+            revision=revision,
+            content_sha256=sha,
+        ),
+        data=data,
+    )
+    write_json_atomic(project_dir / subtitle_snapshot_relative_path(scene_id), envelope.model_dump(mode="json", by_alias=True))
+    return sha
+
+
+def upsert_subtitle_snapshot_row(
+    conn: sqlite3.Connection,
+    *,
+    scene_id: str,
+    revision: int,
+    content_sha: str,
+    status: str,
+    now_str: str,
+    last_error: str | None = None,
+) -> None:
+    conn.execute(
+        "INSERT INTO json_snapshots (object_type, object_id, relative_path, schema_version, revision, content_sha256, status, updated_at, last_error) "
+        "VALUES ('scene_subtitle', ?, ?, 1, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(object_type, object_id) DO UPDATE SET relative_path=excluded.relative_path, schema_version=excluded.schema_version, "
+        "revision=excluded.revision, content_sha256=excluded.content_sha256, status=excluded.status, updated_at=excluded.updated_at, last_error=excluded.last_error",
+        (scene_id, subtitle_snapshot_relative_path(scene_id), revision, content_sha, status, now_str, last_error),
+    )
+
+
+def sync_subtitle_snapshot(
+    project_dir: Path,
+    db_path: Path,
+    scene_id: str,
+    cues: list[SubtitleCue],
+    revision: int,
+    busy_timeout_ms: int = 5000,
+) -> list[ApiWarning]:
+    now_str = _now_iso()
+    try:
+        with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
+            row = conn.execute("SELECT revision FROM scene_subtitle_tracks WHERE scene_id=?", (scene_id,)).fetchone()
+            if row is None:
+                return [ApiWarning(code="SUBTITLE_SNAPSHOT_STALE_SKIPPED", message=f"场景 {scene_id} 字幕轨已被删除，跳过旧快照写出")]
+            if int(row["revision"]) > revision:
+                return [
+                    ApiWarning(
+                        code="SNAPSHOT_NEWER_REVISION_PRESENT",
+                        message=f"场景 {scene_id} 字幕轨已有更高 revision 提交，跳过旧版本快照覆盖",
+                    )
+                ]
+        sha = export_subtitle_snapshot_file(project_dir, scene_id, cues, revision)
+        with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
+            with immediate_transaction(conn) as tx:
+                tx.execute(
+                    "UPDATE json_snapshots SET status='synced', content_sha256=?, last_error=NULL, updated_at=? "
+                    "WHERE object_type='scene_subtitle' AND object_id=? AND revision <= ?",
+                    (sha, now_str, scene_id, revision),
+                )
+        return []
+    except Exception as exc:
+        err_text = f"{type(exc).__name__}: {exc}"
+        try:
+            with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
+                with immediate_transaction(conn) as tx:
+                    tx.execute(
+                        "UPDATE json_snapshots SET status='export_failed', last_error=?, updated_at=? WHERE object_type='scene_subtitle' AND object_id=?",
+                        (err_text[:2000], now_str, scene_id),
+                    )
+        except Exception:
+            pass
+        return [
+            ApiWarning(
+                code="SNAPSHOT_EXPORT_FAILED",
+                message=f"字幕轨 JSON 快照写出失败，但 SQLite 已成功提交（场景 {scene_id} revision={revision}）：{err_text}",
+                suggestion="可用字幕轨快照重试接口或重新打开项目自动重建",
+            )
+        ]
+
+
+def _is_subtitle_file_consistent(project_dir: Path, scene_id: str, rev: int, sha: str) -> bool:
+    path = project_dir / subtitle_snapshot_relative_path(scene_id)
+    try:
+        parsed = read_json_file(path)
+        hdr = parsed.get("_snapshot", {})
+        if hdr.get("object_type") != OBJECT_TYPE_SCENE_SUBTITLE or hdr.get("object_id") != scene_id:
+            return False
+        if int(hdr.get("revision", -1)) != rev or str(hdr.get("content_sha256")) != sha:
+            return False
+        v = SubtitleTrackSnapshotFile.model_validate(parsed)
+        return v.data.scene_id == scene_id and content_sha256_hex(v.data.model_dump(mode="json")) == sha
+    except Exception:
+        return False
+
+
 # ---- 一致性校验与对账 ----
 
 
@@ -345,19 +524,26 @@ def reconcile_scene_snapshots(project_dir: Path, db_path: Path, busy_timeout_ms:
     with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
         if current_db_version(conn, PROJECT_MIGRATIONS_DIR) < 4:
             return 0, []
+        db_ver = current_db_version(conn, PROJECT_MIGRATIONS_DIR)
         srows = conn.execute("SELECT scene_id, revision FROM scenes ORDER BY scene_id ASC").fetchall()
         live_scene_ids = {str(r["scene_id"]) for r in srows}
         trows = conn.execute("SELECT scene_id, revision, duration_us, events_json FROM scene_timelines ORDER BY scene_id ASC").fetchall()
         live_tl = {str(r["scene_id"]): r for r in trows}
         live_tl_ids = set(live_tl.keys())
+        live_sub: dict[str, int] = {}
+        if db_ver >= 5:
+            for sr in conn.execute("SELECT scene_id, revision FROM scene_subtitle_tracks ORDER BY scene_id ASC").fetchall():
+                live_sub[str(sr["scene_id"])] = int(sr["revision"])
+        live_sub_ids = set(live_sub.keys())
         tracked = conn.execute(
-            "SELECT object_type, object_id, relative_path FROM json_snapshots WHERE object_type IN ('scene', 'scene_timeline')"
+            "SELECT object_type, object_id, relative_path FROM json_snapshots WHERE object_type IN ('scene', 'scene_timeline', 'scene_subtitle')"
         ).fetchall()
         stale_tracked = [
             (str(t["object_type"]), str(t["object_id"]), str(t["relative_path"]))
             for t in tracked
             if (str(t["object_type"]) == OBJECT_TYPE_SCENE and str(t["object_id"]) not in live_scene_ids)
             or (str(t["object_type"]) == OBJECT_TYPE_SCENE_TIMELINE and str(t["object_id"]) not in live_tl_ids)
+            or (str(t["object_type"]) == OBJECT_TYPE_SCENE_SUBTITLE and (db_ver < 5 or str(t["object_id"]) not in live_sub_ids))
         ]
 
     warnings: list[ApiWarning] = []
@@ -386,6 +572,8 @@ def reconcile_scene_snapshots(project_dir: Path, db_path: Path, busy_timeout_ms:
                 if otype == OBJECT_TYPE_SCENE and oid and oid not in live_scene_ids:
                     move_file_to_quarantine(project_dir, rel)
                 elif otype == OBJECT_TYPE_SCENE_TIMELINE and oid and oid not in live_tl_ids:
+                    move_file_to_quarantine(project_dir, rel)
+                elif otype == OBJECT_TYPE_SCENE_SUBTITLE and oid and oid not in live_sub_ids:
                     move_file_to_quarantine(project_dir, rel)
             except Exception:
                 continue
@@ -452,11 +640,39 @@ def reconcile_scene_snapshots(project_dir: Path, db_path: Path, busy_timeout_ms:
             else:
                 repaired += 1
 
+
+    for sid, srev in live_sub.items():
+        with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
+            sub_cues = read_subtitle_cues_conn(conn, sid)
+            expected_sha = expected_subtitle_content_sha(sid, sub_cues)
+            snap_row = conn.execute(
+                "SELECT status, revision, content_sha256 FROM json_snapshots WHERE object_type='scene_subtitle' AND object_id=?",
+                (sid,),
+            ).fetchone()
+        consistent = _is_subtitle_file_consistent(project_dir, sid, srev, expected_sha)
+        row_ok = (
+            snap_row is not None
+            and snap_row["status"] == "synced"
+            and int(snap_row["revision"]) == srev
+            and str(snap_row["content_sha256"]) == expected_sha
+        )
+        if not (consistent and row_ok):
+            with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
+                with immediate_transaction(conn) as tx:
+                    upsert_subtitle_snapshot_row(
+                        tx, scene_id=sid, revision=srev, content_sha=expected_sha, status="pending_export", now_str=_now_iso()
+                    )
+            warns = sync_subtitle_snapshot(project_dir, db_path, sid, sub_cues, srev, busy_timeout_ms)
+            if warns:
+                warnings.extend(warns)
+            else:
+                repaired += 1
+
     if repaired > 0:
         warnings.append(
             ApiWarning(
                 code="SCENE_SNAPSHOT_REPAIRED",
-                message=f"检测到 {repaired} 个场景或场景时间轴 JSON 快照缺失、过期或与数据库不一致，已根据 SQLite 事实数据自动重建",
+                message=f"检测到 {repaired} 个场景、场景时间轴或字幕轨 JSON 快照缺失、过期或与数据库不一致，已根据 SQLite 事实数据自动重建",
                 suggestion="JSON 仅为导出快照，请勿手工编辑 scenes/*.json 代替软件保存",
             )
         )

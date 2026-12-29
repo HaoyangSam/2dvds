@@ -10,7 +10,8 @@
         "ref_kind": {
           "enum": [
             "default_font",
-            "asset_reference"
+            "asset_reference",
+            "scene_text_font"
           ],
           "title": "Ref Kind",
           "type": "string"

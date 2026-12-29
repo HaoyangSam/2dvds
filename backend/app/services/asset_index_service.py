@@ -6,6 +6,7 @@ from contextlib import closing
 from app.core.errors import DomainError
 from app.db.connection import DB_FILENAME, open_connection
 from app.repositories import asset_repo
+import json
 from app.schemas.management import AssetReferenceItem, FontReferencesResponse
 from app.services.project_service import ProjectService
 
@@ -24,11 +25,41 @@ def _build_font_references(conn, font_row, default_font_id: str | None) -> list[
                 target_asset_revision=1,
             )
         )
+    # 文字节点 text.style.font 引用（系统字体 font_asset_id 为空时也要覆盖；导入字体按 node_id 去重防双计数）
+    text_font_node_ids: set[str] = set()
+    from app.db.migrator import PROJECT_MIGRATIONS_DIR as _PM_DIR, current_db_version as _cur_ver
+    if _cur_ver(conn, _PM_DIR) >= 5:
+        text_node_map: dict[str, str] = {}
+        for nr in conn.execute(
+            "SELECT n.node_id, n.name AS node_name, n.text_json, s.name AS scene_name "
+            "FROM scene_nodes n JOIN scenes s ON s.scene_id=n.scene_id WHERE n.node_kind='text' AND n.text_json IS NOT NULL"
+        ).fetchall():
+            try:
+                payload = json.loads(str(nr["text_json"]))
+                fref = ((payload.get("style") or {}).get("font") or {})
+            except Exception:
+                continue
+            if fref.get("font_id") == font_id:
+                text_font_node_ids.add(str(nr["node_id"]))
+                text_node_map[str(nr["node_id"])] = f"场景「{nr['scene_name']}」文字节点「{nr['node_name']}」（文字字体）"
+        for nid in sorted(text_font_node_ids):
+            items.append(
+                AssetReferenceItem(
+                    ref_kind="scene_text_font",
+                    source_type="scene_text",
+                    source_id=nid,
+                    label=text_node_map[nid],
+                    target_asset_id=font_row["font_asset_id"] or font_id,
+                    target_asset_revision=1,
+                )
+            )
     if font_row["font_asset_id"]:
         ver = asset_repo.get_asset_version(conn, font_row["font_asset_id"])
         arev = int(ver["asset_revision"]) if ver else 1
         for r in asset_repo.list_references_for_asset(conn, font_row["font_asset_id"]):
             if r["source_id"] in ("project_settings", font_id):
+                continue
+            if r["source_type"] == "scene_text" and str(r["source_id"]) in text_font_node_ids:
                 continue
             items.append(
                 AssetReferenceItem(

@@ -181,7 +181,7 @@ class ProjectSnapshotStatusResponse(BaseSchema):
 
 
 class AssetReferenceItem(BaseSchema):
-    ref_kind: Literal["default_font", "asset_reference"]
+    ref_kind: Literal["default_font", "asset_reference", "scene_text_font"]
     source_type: str
     source_id: str
     label: str

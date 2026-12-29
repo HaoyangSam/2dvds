@@ -471,7 +471,7 @@ def test_subtitle_eval_anchors_overlaps_and_priority() -> None:
                   anchor=AudioAnchor(anchor_mode="audio_relative", audio_clip_instance_id="clip1", offset_us=-2_000_000))
     with pytest.raises(DomainError) as en:
         resolve_cue_bounds_us(rc_neg, 24, 1, {"clip1": 1_000_000})
-    assert en.value.code == "INVALID_TIME_SPAN"
+    assert en.value.code == "AUDIO_ANCHOR_UNRESOLVED"
 
 
 # ---------------- 7. 文字时间轴事件与文字 IR ----------------

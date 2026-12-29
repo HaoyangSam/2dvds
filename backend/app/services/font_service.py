@@ -898,6 +898,23 @@ def check_font_dependencies(project_service: ProjectService) -> FontDependencyRe
             asset_ref_rows = conn.execute(
                 "SELECT source_type, source_id, target_asset_id FROM asset_references WHERE ref_role='font_file'"
             ).fetchall()
+            text_font_usage: dict[str, list[str]] = {}
+            from app.db.migrator import PROJECT_MIGRATIONS_DIR as _PM_DIR, current_db_version as _cur_ver
+            if _cur_ver(conn, _PM_DIR) >= 5:
+                import json as _json
+                for nr in conn.execute(
+                    "SELECT node_id, text_json FROM scene_nodes WHERE node_kind='text' AND text_json IS NOT NULL ORDER BY node_id ASC"
+                ).fetchall():
+                    try:
+                        fref = ((_json.loads(str(nr["text_json"])) or {}).get("style") or {}).get("font") or {}
+                        fid = fref.get("font_id")
+                    except Exception:
+                        fid = None
+                    if isinstance(fid, str) and fid:
+                        u = f"scene_text:{nr['node_id']}"
+                        lst = text_font_usage.setdefault(fid, [])
+                        if u not in lst:
+                            lst.append(u)
 
     # 确保系统字体缓存已初始化（仅在缓存完全为空时自动扫描一次）
     app_db = project_service.app_db
@@ -931,7 +948,12 @@ def check_font_dependencies(project_service: ProjectService) -> FontDependencyRe
             if row["font_asset_id"]:
                 for ar in asset_ref_rows:
                     if ar["target_asset_id"] == row["font_asset_id"] and ar["source_id"] not in ("project_settings", row["font_id"]):
-                        used_by.append(f"{ar['source_type']}:{ar['source_id']}")
+                        u = f"{ar['source_type']}:{ar['source_id']}"
+                        if u not in used_by:
+                            used_by.append(u)
+            for u in text_font_usage.get(str(row["font_id"]), []):
+                if u not in used_by:
+                    used_by.append(u)
 
             if row["source_type"] == "system":
                 sr = _find_system_font_row(aconn, row)

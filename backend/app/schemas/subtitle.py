@@ -144,3 +144,9 @@ class SrtParseResponse(BaseSchema):
 
 class SrtExportRequest(BaseSchema):
     audio_anchor_starts_us: list[AudioAnchorOffsetItem] = Field(default_factory=list, max_length=20000)
+
+
+def subtitle_snapshot_relative_path(scene_id: str) -> str:
+    from .asset import validate_project_relative_path
+
+    return validate_project_relative_path(f"scenes/{scene_id}.subtitles.json")

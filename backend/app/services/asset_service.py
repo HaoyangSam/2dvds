@@ -290,6 +290,15 @@ def collect_asset_references(conn: sqlite3.Connection, asset_id: str) -> list[As
         elif source_type == "project_font":
             fr = font_map.get(source_id)
             label = f"项目字体绑定（{fr['family_name']}）" if fr is not None else f"字体绑定 {source_id}"
+        elif source_type == "scene_text":
+            sr = conn.execute(
+                "SELECT n.name AS node_name, s.name AS scene_name FROM scene_nodes n JOIN scenes s ON s.scene_id=n.scene_id WHERE n.node_id=?",
+                (source_id,),
+            ).fetchone()
+            if sr is not None:
+                label = f"场景「{sr['scene_name']}」文字节点「{sr['node_name']}」（字体）"
+            else:
+                label = f"场景文字节点字体引用（{source_id}）"
         else:
             label = f"{source_type} 引用 {source_id}（{ref_role}）"
         seen[key] = AssetLibraryReferenceItem(

@@ -39,7 +39,7 @@ def resolve_cue_bounds_us(
                 f"字幕 {cue.cue_id} 的音频锚点 {clip_id or '(空)'} 未提供当前绝对起点，不能静默按 0 处理",
                 category="conflict",
                 source="subtitle_eval",
-                details={"cue_id": cue.cue_id, "audio_clip_instance_id": clip_id},
+                details={"cue_id": cue.cue_id, "audio_clip_instance_id": clip_id, "reason": "missing_anchor_mapping"},
             )
         anchor_start = Fraction(int(mapping[clip_id]), 1) + Fraction(int(cue.anchor.offset_us), 1)
         if cue.span.mode == "microsecond":
@@ -52,6 +52,14 @@ def resolve_cue_bounds_us(
     else:
         start, end = span_exact_bounds_us(cue.span, fps_num, fps_den)
 
+    if cue.anchor.anchor_mode == "audio_relative" and start < 0:
+        raise DomainError(
+            "AUDIO_ANCHOR_UNRESOLVED",
+            f"字幕 {cue.cue_id} 音频锚点解析后绝对起点为负（{start}µs），不允许静默平移或当 0 处理",
+            category="conflict",
+            source="subtitle_eval",
+            details={"cue_id": cue.cue_id, "reason": "negative_resolved_start", "start_us": str(start)},
+        )
     if start < 0 or end <= start:
         raise DomainError(
             "INVALID_TIME_SPAN",
@@ -189,7 +197,18 @@ def validate_subtitle_cues(
                 source="subtitle_eval",
                 details={"cue_id": c.cue_id, "text_node_id": c.text_node_id},
             )
-        if c.enabled:
+        if c.enabled and c.anchor.anchor_mode == "audio_relative":
+            clip_id = c.anchor.audio_clip_instance_id or ""
+            has_mapping = audio_anchor_starts_us is not None and clip_id in audio_anchor_starts_us
+            try:
+                resolve_cue_bounds_us(c, fps_num, fps_den, audio_anchor_starts_us or {})
+            except DomainError as exc:
+                # 保存未提供锚点映射时允许先存相对锚点（后续预览/预检给警告或阻断）；
+                # 一旦提供映射但解析绝对起点为负则严格拒绝。
+                if exc.code == "AUDIO_ANCHOR_UNRESOLVED" and not has_mapping and (exc.details or {}).get("reason") == "missing_anchor_mapping":
+                    continue
+                raise
+        elif c.enabled:
             resolve_cue_bounds_us(c, fps_num, fps_den, audio_anchor_starts_us or {})
 
     res = find_subtitle_overlaps(cues, fps_num, fps_den, audio_anchor_starts_us)

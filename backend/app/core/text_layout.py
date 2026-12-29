@@ -240,3 +240,30 @@ def layout_text_lines(
 
 
 __all__ = ["layout_text_lines"]
+
+
+def scene_node_to_text_entity(node: "SceneNode") -> "TextEntity":
+    """把场景 text 节点转换为 TextEntity（不改输入对象，字段一一映射供 batch layout / PNG 样张使用）。"""
+    from datetime import datetime, timezone
+
+    from app.schemas.scene import SceneNode  # noqa: F401
+    from app.schemas.text import TextEntity
+
+    if node.node_kind != "text" or node.text is None:
+        raise ValueError(f"节点 {node.node_id} 不是 text 节点或缺少 text 内容，不能转换为 TextEntity")
+    now = datetime.now(timezone.utc)
+    return TextEntity(
+        id=node.node_id,
+        name=node.name,
+        schema_version=1,
+        revision=1,
+        created_at=now,
+        updated_at=now,
+        text_kind=node.text.text_kind,
+        content=node.text.content,
+        geometry=node.geometry.model_copy(deep=True),
+        box_mode=node.text.box_mode,
+        transform=node.transform.model_copy(deep=True),
+        layer=node.layer.model_copy(deep=True),
+        style=node.text.style.model_copy(deep=True),
+    )
