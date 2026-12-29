@@ -138,5 +138,11 @@ class CharacterSnapshotStatusResponse(BaseSchema):
         return self.status == "synced" and self.snapshot_revision == self.db_revision and self.file_revision == self.db_revision
 
 
+class CharacterPreviewRequest(BaseSchema):
+    definition: CharacterDefinition
+    time_us: int = Field(default=0, ge=0)
+    seed: int = 0
+
+
 def character_snapshot_relative_path(character_id: str) -> str:
     return validate_project_relative_path(f"characters/{character_id}.json")

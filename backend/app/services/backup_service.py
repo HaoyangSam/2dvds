@@ -14,6 +14,8 @@ from app.core.atomic_io import read_json_file, write_json_atomic
 from app.core.errors import DomainError
 from app.core.paths import ensure_new_project_directory, resolve_within_root, validate_windows_segment
 from app.db.connection import DB_FILENAME, immediate_transaction, open_connection
+from app.db.migrator import PROJECT_MIGRATIONS_DIR, apply_migrations
+from app.services.character_snapshot_service import reconcile_character_snapshots
 from app.schemas.api import ApiWarning
 from app.schemas.base import new_id
 from app.schemas.reliability import (
@@ -198,6 +200,10 @@ def restore_backup(project_service: ProjectService, req: RestoreBackupRequest) -
             if staging.exists():
                 staging.unlink()
 
+        # 若恢复的备份来自更早迁移版本（v1/v2），在独立原子批事务中安全升级结构到当前版本；业务数据仍为备份时刻内容
+        with closing(open_connection(db_path, busy_timeout_ms=project_service._config.sqlite_busy_timeout_ms)) as mig_conn:
+            apply_migrations(mig_conn, PROJECT_MIGRATIONS_DIR, atomic_batch=True)
+
         # 4. 恢复到 WAL 工作模式、重建当前调用方会话，并按恢复后的 revision 重同步 JSON 快照
         new_session_id = new_id("sess")
         with closing(open_connection(db_path, busy_timeout_ms=project_service._config.sqlite_busy_timeout_ms)) as conn:
@@ -213,6 +219,9 @@ def restore_backup(project_service: ProjectService, req: RestoreBackupRequest) -
                 tx.execute("UPDATE json_snapshots SET status='pending_export' WHERE object_type='project'")
         project_service._rebind_session_after_restore(new_session_id)
         sync_warnings = project_service.sync_snapshot_now()
+        _char_repaired, char_warns = reconcile_character_snapshots(
+            root, db_path, project_service._config.sqlite_busy_timeout_ms
+        )
 
         return RestoreBackupResult(
             restored=True,
@@ -226,6 +235,7 @@ def restore_backup(project_service: ProjectService, req: RestoreBackupRequest) -
                     suggestion="如需撤销本次恢复，可用 pre_restore 保护备份再执行一次恢复",
                 ),
                 *sync_warnings,
+                *char_warns,
             ],
         )
 
@@ -300,6 +310,7 @@ def save_as_project(project_service: ProjectService, req: SaveAsRequest) -> Save
                 tx.execute("DELETE FROM recovery_snapshots")
                 tx.execute("DELETE FROM operation_journal")
                 tx.execute("UPDATE json_snapshots SET object_id=?, revision=1, status='pending_export' WHERE object_type='project'", (new_project_id,))
+                tx.execute("UPDATE json_snapshots SET status='pending_export' WHERE object_type='character'")
             # 将新库切回独立 DELETE 模式并做完整性检查
             tconn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             tconn.execute("PRAGMA journal_mode=DELETE")

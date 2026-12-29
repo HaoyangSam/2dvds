@@ -160,7 +160,7 @@ def test_migration_mid_failure_rolls_back_and_pre_backup_can_restore(tmp_path: P
     check = sqlite3.connect(str(proj / DB_FILENAME))
     try:
         assert check.execute("SELECT name, revision FROM project_meta WHERE id=1").fetchone() == ("旧版1A项目", 3)
-        assert check.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 1
+        assert check.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == LATEST_PROJECT_DB_VERSION
         assert check.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     finally:
         check.close()

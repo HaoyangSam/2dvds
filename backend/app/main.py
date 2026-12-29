@@ -112,6 +112,10 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "IMAGE_EXTENSION_UNSUPPORTED": 422,
     "IMAGE_FILENAME_INVALID": 422,
     "IMAGE_DIMENSIONS_TOO_LARGE": 422,
+    "CHARACTER_NOT_FOUND": 404,
+    "CHARACTER_VARIANT_EXISTS": 409,
+    "CHARACTER_SCHEMA_NOT_READY": 409,
+    "ASSET_TYPE_NOT_IMAGE": 422,
 }
 
 
@@ -319,12 +323,14 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
         return resolve_orphan_file(service, req)
 
     from app.api.v1 import assets as assets_routes
+    from app.api.v1 import characters as characters_routes
     from app.api.v1 import fonts as fonts_routes
     from app.api.v1 import system as system_routes
 
     app.include_router(fonts_routes.router)
     app.include_router(system_routes.router)
     app.include_router(assets_routes.router)
+    app.include_router(characters_routes.router)
 
     # 1B 单端口生产部署：若前端已 npm run build 生成 frontend/dist，则由同一 Uvicorn 进程同时服务静态文件与 /api
     # 仅在 dist 目录已存在时挂载（绝不 mkdir、绝不产生文件系统副作用）；未打包 dist 时后端仍纯 API 模式独立可用

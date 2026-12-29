@@ -381,6 +381,13 @@ class ProjectService:
                             suggestion="JSON 快照仅为导出副本，请勿手工编辑 project.json 代替软件保存",
                         )
                     )
+            # 阶段 2：角色 JSON 快照对账（DB 版本 >=3 时生效，缺失/损坏由 SQLite 自动重建，不改动 snapshots_repaired 原语义）
+            from app.services.character_snapshot_service import reconcile_character_snapshots
+
+            char_repaired, char_warns = reconcile_character_snapshots(
+                project_dir, project_dir / DB_FILENAME, self._config.sqlite_busy_timeout_ms
+            )
+            warnings.extend(char_warns)
             if pending_file_count > 0:
                 warnings.append(
                     ApiWarning(
@@ -402,6 +409,7 @@ class ProjectService:
                 default_font_id=default_font_id,
                 db_schema_version=db_version,
                 migrated_from_db_version=migrated_from,
+                character_snapshots_repaired=char_repaired,
             )
 
     def save_project(self, req: SaveProjectRequest) -> SaveProjectResult:
