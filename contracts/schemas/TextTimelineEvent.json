@@ -1,0 +1,285 @@
+{
+  "$defs": {
+    "AudioAnchor": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_mode": {
+          "default": "absolute",
+          "enum": [
+            "absolute",
+            "audio_relative"
+          ],
+          "title": "Anchor Mode",
+          "type": "string"
+        },
+        "audio_clip_instance_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Clip Instance Id"
+        },
+        "offset_us": {
+          "default": 0,
+          "title": "Offset Us",
+          "type": "integer"
+        }
+      },
+      "title": "AudioAnchor",
+      "type": "object"
+    },
+    "ColorValue": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "A",
+          "type": "number"
+        },
+        "b": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "B",
+          "type": "number"
+        },
+        "g": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "G",
+          "type": "number"
+        },
+        "r": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "R",
+          "type": "number"
+        }
+      },
+      "required": [
+        "r",
+        "g",
+        "b"
+      ],
+      "title": "ColorValue",
+      "type": "object"
+    },
+    "FrameSpan": {
+      "additionalProperties": false,
+      "description": "帧对齐事件：整数帧号存储，不预先转换为有损整数微秒。",
+      "properties": {
+        "duration_frames": {
+          "minimum": 0,
+          "title": "Duration Frames",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "frame",
+          "default": "frame",
+          "title": "Mode",
+          "type": "string"
+        },
+        "start_frame": {
+          "minimum": 0,
+          "title": "Start Frame",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_frame",
+        "duration_frames"
+      ],
+      "title": "FrameSpan",
+      "type": "object"
+    },
+    "MicrosecondSpan": {
+      "additionalProperties": false,
+      "description": "普通任意时间事件：整数微秒存储。",
+      "properties": {
+        "duration_us": {
+          "minimum": 0,
+          "title": "Duration Us",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "microsecond",
+          "default": "microsecond",
+          "title": "Mode",
+          "type": "string"
+        },
+        "start_us": {
+          "minimum": 0,
+          "title": "Start Us",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_us",
+        "duration_us"
+      ],
+      "title": "MicrosecondSpan",
+      "type": "object"
+    },
+    "TextHighlightParams": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/ColorValue"
+        },
+        "from_char": {
+          "default": 0,
+          "minimum": 0,
+          "title": "From Char",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "subtitle_highlight",
+          "default": "subtitle_highlight",
+          "title": "Kind",
+          "type": "string"
+        },
+        "to_char": {
+          "exclusiveMinimum": 0,
+          "title": "To Char",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "to_char",
+        "color"
+      ],
+      "title": "TextHighlightParams",
+      "type": "object"
+    },
+    "TextTypewriterParams": {
+      "additionalProperties": false,
+      "properties": {
+        "end_chars": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Chars"
+        },
+        "kind": {
+          "const": "typewriter",
+          "default": "typewriter",
+          "title": "Kind",
+          "type": "string"
+        },
+        "start_chars": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Start Chars",
+          "type": "integer"
+        }
+      },
+      "title": "TextTypewriterParams",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "allow_overlap": {
+      "default": false,
+      "title": "Allow Overlap",
+      "type": "boolean"
+    },
+    "anchor": {
+      "$ref": "#/$defs/AudioAnchor"
+    },
+    "channel": {
+      "minLength": 1,
+      "title": "Channel",
+      "type": "string"
+    },
+    "easing": {
+      "default": "linear",
+      "enum": [
+        "linear",
+        "ease_in_out",
+        "ease_out"
+      ],
+      "title": "Easing",
+      "type": "string"
+    },
+    "event_kind": {
+      "const": "text",
+      "default": "text",
+      "title": "Event Kind",
+      "type": "string"
+    },
+    "id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "params": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TextTypewriterParams"
+        },
+        {
+          "$ref": "#/$defs/TextHighlightParams"
+        }
+      ],
+      "title": "Params"
+    },
+    "priority": {
+      "default": 0,
+      "title": "Priority",
+      "type": "integer"
+    },
+    "span": {
+      "discriminator": {
+        "mapping": {
+          "frame": "#/$defs/FrameSpan",
+          "microsecond": "#/$defs/MicrosecondSpan"
+        },
+        "propertyName": "mode"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/MicrosecondSpan"
+        },
+        {
+          "$ref": "#/$defs/FrameSpan"
+        }
+      ],
+      "title": "Span"
+    },
+    "target_instance_id": {
+      "minLength": 1,
+      "title": "Target Instance Id",
+      "type": "string"
+    },
+    "track_id": {
+      "minLength": 1,
+      "title": "Track Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "target_instance_id",
+    "track_id",
+    "channel",
+    "span",
+    "params"
+  ],
+  "title": "TextTimelineEvent",
+  "type": "object"
+}

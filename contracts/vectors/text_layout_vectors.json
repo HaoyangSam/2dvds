@@ -1,0 +1,989 @@
+{
+  "version": 1,
+  "default_width": 10,
+  "width_map": {
+    "…": 10,
+    "中": 20,
+    "文": 20,
+    "字": 20,
+    "标": 20,
+    "点": 20,
+    "，": 20,
+    "。": 20,
+    "！": 20,
+    "：": 20,
+    "第": 20,
+    "一": 20,
+    "二": 20,
+    "三": 20,
+    "四": 20,
+    "行": 20,
+    "内": 20,
+    "容": 20,
+    "自": 20,
+    "动": 20,
+    "宽": 20,
+    "度": 20,
+    "不": 20,
+    "换": 20,
+    "甲": 20,
+    "乙": 20,
+    "组": 20,
+    "合": 20,
+    "短": 20,
+    "句": 20,
+    "本": 20,
+    "a": 10,
+    "b": 10,
+    "c": 10,
+    "d": 10,
+    "e": 10,
+    "f": 10,
+    "x": 10,
+    "y": 10,
+    "z": 10,
+    " ": 5,
+    "-": 8,
+    ",": 5,
+    ".": 5,
+    "!": 6,
+    "0": 9,
+    "1": 9,
+    "2": 9,
+    "3": 9,
+    "️": 0,
+    "‍": 0,
+    "👨‍👩‍👧‍👦": 32,
+    "👋🏽": 24,
+    "é": 11
+  },
+  "vectors": [
+    {
+      "name": "cn_wrap_fixed",
+      "input": "中文文字标点，你好世界中文再一行",
+      "params": {
+        "box_width": 85,
+        "box_height": 200,
+        "font_size_px": 20,
+        "line_height_ratio": 1.25,
+        "letter_spacing_px": 0,
+        "align_horizontal": "left",
+        "align_vertical": "top",
+        "wrap": true,
+        "overflow_policy": "warn",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 85.0,
+        "layout_height": 200.0,
+        "content_width_px": 80.0,
+        "content_height_px": 100.0,
+        "line_height_px": 25.0,
+        "line_count": 4,
+        "total_grapheme_count": 16,
+        "rendered_grapheme_count": 16,
+        "overflow_x": false,
+        "overflow_y": false,
+        "overflowed": false,
+        "overflow_px_x": 0.0,
+        "overflow_px_y": 0.0,
+        "truncated": false,
+        "truncated_graphemes": 0,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "中文文字",
+            "source_start_char": 0,
+            "source_end_char": 4,
+            "x_offset": 0.0,
+            "y_offset": 0.0,
+            "width_px": 80.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "中文文字",
+                "x_offset": 0.0,
+                "width_px": 80.0,
+                "source_start_char": 0,
+                "source_end_char": 4,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 1,
+            "text": "标点，你好",
+            "source_start_char": 4,
+            "source_end_char": 9,
+            "x_offset": 0.0,
+            "y_offset": 25.0,
+            "width_px": 80.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "标点，你好",
+                "x_offset": 0.0,
+                "width_px": 80.0,
+                "source_start_char": 4,
+                "source_end_char": 9,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 2,
+            "text": "世界中文再",
+            "source_start_char": 9,
+            "source_end_char": 14,
+            "x_offset": 0.0,
+            "y_offset": 50.0,
+            "width_px": 70.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "世界中文再",
+                "x_offset": 0.0,
+                "width_px": 70.0,
+                "source_start_char": 9,
+                "source_end_char": 14,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 3,
+            "text": "一行",
+            "source_start_char": 14,
+            "source_end_char": 16,
+            "x_offset": 0.0,
+            "y_offset": 75.0,
+            "width_px": 40.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "一行",
+                "x_offset": 0.0,
+                "width_px": 40.0,
+                "source_start_char": 14,
+                "source_end_char": 16,
+                "is_ellipsis": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "mixed_cn_en_digits_wrap",
+      "input": "中文字abc 123标点，文字",
+      "params": {
+        "box_width": 70,
+        "box_height": 300,
+        "font_size_px": 20,
+        "line_height_ratio": 1.2,
+        "letter_spacing_px": 0,
+        "align_horizontal": "left",
+        "align_vertical": "top",
+        "wrap": true,
+        "overflow_policy": "warn",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 70.0,
+        "layout_height": 300.0,
+        "content_width_px": 70.0,
+        "content_height_px": 96.0,
+        "line_height_px": 24.0,
+        "line_count": 4,
+        "total_grapheme_count": 15,
+        "rendered_grapheme_count": 15,
+        "overflow_x": false,
+        "overflow_y": false,
+        "overflowed": false,
+        "overflow_px_x": 0.0,
+        "overflow_px_y": 0.0,
+        "truncated": false,
+        "truncated_graphemes": 0,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "中文字a",
+            "source_start_char": 0,
+            "source_end_char": 4,
+            "x_offset": 0.0,
+            "y_offset": 0.0,
+            "width_px": 70.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "中文字a",
+                "x_offset": 0.0,
+                "width_px": 70.0,
+                "source_start_char": 0,
+                "source_end_char": 4,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 1,
+            "text": "bc 123",
+            "source_start_char": 4,
+            "source_end_char": 10,
+            "x_offset": 0.0,
+            "y_offset": 24.0,
+            "width_px": 52.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "bc 123",
+                "x_offset": 0.0,
+                "width_px": 52.0,
+                "source_start_char": 4,
+                "source_end_char": 10,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 2,
+            "text": "标点，",
+            "source_start_char": 10,
+            "source_end_char": 13,
+            "x_offset": 0.0,
+            "y_offset": 48.0,
+            "width_px": 60.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "标点，",
+                "x_offset": 0.0,
+                "width_px": 60.0,
+                "source_start_char": 10,
+                "source_end_char": 13,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 3,
+            "text": "文字",
+            "source_start_char": 13,
+            "source_end_char": 15,
+            "x_offset": 0.0,
+            "y_offset": 72.0,
+            "width_px": 40.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "文字",
+                "x_offset": 0.0,
+                "width_px": 40.0,
+                "source_start_char": 13,
+                "source_end_char": 15,
+                "is_ellipsis": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "letter_spacing_right_middle",
+      "input": "ab中cd",
+      "params": {
+        "box_width": 300,
+        "box_height": 150,
+        "font_size_px": 20,
+        "line_height_ratio": 1.5,
+        "letter_spacing_px": 4,
+        "align_horizontal": "right",
+        "align_vertical": "middle",
+        "wrap": true,
+        "overflow_policy": "warn",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 300.0,
+        "layout_height": 150.0,
+        "content_width_px": 76.0,
+        "content_height_px": 30.0,
+        "line_height_px": 30.0,
+        "line_count": 1,
+        "total_grapheme_count": 5,
+        "rendered_grapheme_count": 5,
+        "overflow_x": false,
+        "overflow_y": false,
+        "overflowed": false,
+        "overflow_px_x": 0.0,
+        "overflow_px_y": 0.0,
+        "truncated": false,
+        "truncated_graphemes": 0,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "ab中cd",
+            "source_start_char": 0,
+            "source_end_char": 5,
+            "x_offset": 224.0,
+            "y_offset": 60.0,
+            "width_px": 76.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "ab中cd",
+                "x_offset": 224.0,
+                "width_px": 76.0,
+                "source_start_char": 0,
+                "source_end_char": 5,
+                "is_ellipsis": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "center_bottom_wrap_false_warn_overflow",
+      "input": "很长很长的一行文字abcdefghij中文溢出测试",
+      "params": {
+        "box_width": 80,
+        "box_height": 120,
+        "font_size_px": 20,
+        "line_height_ratio": 1.2,
+        "letter_spacing_px": 2,
+        "align_horizontal": "center",
+        "align_vertical": "bottom",
+        "wrap": false,
+        "overflow_policy": "warn",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 80.0,
+        "layout_height": 120.0,
+        "content_width_px": 358.0,
+        "content_height_px": 24.0,
+        "line_height_px": 24.0,
+        "line_count": 1,
+        "total_grapheme_count": 25,
+        "rendered_grapheme_count": 25,
+        "overflow_x": true,
+        "overflow_y": false,
+        "overflowed": true,
+        "overflow_px_x": 278.0,
+        "overflow_px_y": 0.0,
+        "truncated": false,
+        "truncated_graphemes": 0,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "很长很长的一行文字abcdefghij中文溢出测试",
+            "source_start_char": 0,
+            "source_end_char": 25,
+            "x_offset": -139.0,
+            "y_offset": 96.0,
+            "width_px": 358.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "很长很长的一行文字abcdefghij中文溢出测试",
+                "x_offset": -139.0,
+                "width_px": 358.0,
+                "source_start_char": 0,
+                "source_end_char": 25,
+                "is_ellipsis": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ellipsis_horizontal",
+      "input": "中文字标点abc123文字再补充",
+      "params": {
+        "box_width": 75,
+        "box_height": 200,
+        "font_size_px": 20,
+        "line_height_ratio": 1.2,
+        "letter_spacing_px": 0,
+        "align_horizontal": "left",
+        "align_vertical": "top",
+        "wrap": false,
+        "overflow_policy": "ellipsis",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 75.0,
+        "layout_height": 200.0,
+        "content_width_px": 70.0,
+        "content_height_px": 24.0,
+        "line_height_px": 24.0,
+        "line_count": 1,
+        "total_grapheme_count": 16,
+        "rendered_grapheme_count": 3,
+        "overflow_x": true,
+        "overflow_y": false,
+        "overflowed": true,
+        "overflow_px_x": 152.0,
+        "overflow_px_y": 0.0,
+        "truncated": true,
+        "truncated_graphemes": 13,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "中文字…",
+            "source_start_char": 0,
+            "source_end_char": 3,
+            "x_offset": 0.0,
+            "y_offset": 0.0,
+            "width_px": 70.0,
+            "is_truncated": true,
+            "segments": [
+              {
+                "text": "中文字",
+                "x_offset": 0.0,
+                "width_px": 60.0,
+                "source_start_char": 0,
+                "source_end_char": 3,
+                "is_ellipsis": false
+              },
+              {
+                "text": "…",
+                "x_offset": 60.0,
+                "width_px": 10.0,
+                "source_start_char": 3,
+                "source_end_char": 3,
+                "is_ellipsis": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ellipsis_vertical_cut",
+      "input": "第一行内容文字\n第二行内容文字\n第三行内容文字\n第四行内容文字",
+      "params": {
+        "box_width": 200,
+        "box_height": 50,
+        "font_size_px": 20,
+        "line_height_ratio": 1.2,
+        "letter_spacing_px": 0,
+        "align_horizontal": "left",
+        "align_vertical": "top",
+        "wrap": true,
+        "overflow_policy": "ellipsis",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 200.0,
+        "layout_height": 50.0,
+        "content_width_px": 150.0,
+        "content_height_px": 48.0,
+        "line_height_px": 24.0,
+        "line_count": 2,
+        "total_grapheme_count": 31,
+        "rendered_grapheme_count": 14,
+        "overflow_x": false,
+        "overflow_y": true,
+        "overflowed": true,
+        "overflow_px_x": 0.0,
+        "overflow_px_y": 46.0,
+        "truncated": true,
+        "truncated_graphemes": 17,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "第一行内容文字",
+            "source_start_char": 0,
+            "source_end_char": 7,
+            "x_offset": 0.0,
+            "y_offset": 0.0,
+            "width_px": 140.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "第一行内容文字",
+                "x_offset": 0.0,
+                "width_px": 140.0,
+                "source_start_char": 0,
+                "source_end_char": 7,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 1,
+            "text": "第二行内容文字…",
+            "source_start_char": 8,
+            "source_end_char": 15,
+            "x_offset": 0.0,
+            "y_offset": 24.0,
+            "width_px": 150.0,
+            "is_truncated": true,
+            "segments": [
+              {
+                "text": "第二行内容文字",
+                "x_offset": 0.0,
+                "width_px": 140.0,
+                "source_start_char": 8,
+                "source_end_char": 15,
+                "is_ellipsis": false
+              },
+              {
+                "text": "…",
+                "x_offset": 140.0,
+                "width_px": 10.0,
+                "source_start_char": 15,
+                "source_end_char": 15,
+                "is_ellipsis": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "ellipsis_tiny_box_fallback",
+      "input": "abc",
+      "params": {
+        "box_width": 4,
+        "box_height": 30,
+        "font_size_px": 20,
+        "line_height_ratio": 1.2,
+        "letter_spacing_px": 0,
+        "align_horizontal": "left",
+        "align_vertical": "top",
+        "wrap": false,
+        "overflow_policy": "ellipsis",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 4.0,
+        "layout_height": 30.0,
+        "content_width_px": 10.0,
+        "content_height_px": 24.0,
+        "line_height_px": 24.0,
+        "line_count": 1,
+        "total_grapheme_count": 3,
+        "rendered_grapheme_count": 0,
+        "overflow_x": true,
+        "overflow_y": false,
+        "overflowed": true,
+        "overflow_px_x": 26.0,
+        "overflow_px_y": 0.0,
+        "truncated": true,
+        "truncated_graphemes": 3,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "…",
+            "source_start_char": 0,
+            "source_end_char": 0,
+            "x_offset": 0.0,
+            "y_offset": 0.0,
+            "width_px": 10.0,
+            "is_truncated": true,
+            "segments": [
+              {
+                "text": "…",
+                "x_offset": 0.0,
+                "width_px": 10.0,
+                "source_start_char": 0,
+                "source_end_char": 0,
+                "is_ellipsis": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "box_auto_wrap_true_no_wrap",
+      "input": "自动宽度文字abc，不换行\n第二行",
+      "params": {
+        "box_width": 60,
+        "box_height": 30,
+        "font_size_px": 20,
+        "line_height_ratio": 1.4,
+        "letter_spacing_px": 1,
+        "align_horizontal": "center",
+        "align_vertical": "bottom",
+        "wrap": true,
+        "overflow_policy": "warn",
+        "box_mode": "auto"
+      },
+      "expected": {
+        "layout_width": 242.0,
+        "layout_height": 56.0,
+        "content_width_px": 242.0,
+        "content_height_px": 56.0,
+        "line_height_px": 28.0,
+        "line_count": 2,
+        "total_grapheme_count": 17,
+        "rendered_grapheme_count": 16,
+        "overflow_x": false,
+        "overflow_y": false,
+        "overflowed": false,
+        "overflow_px_x": 0.0,
+        "overflow_px_y": 0.0,
+        "truncated": false,
+        "truncated_graphemes": 1,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "自动宽度文字abc，不换行",
+            "source_start_char": 0,
+            "source_end_char": 13,
+            "x_offset": 0.0,
+            "y_offset": 0.0,
+            "width_px": 242.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "自动宽度文字abc，不换行",
+                "x_offset": 0.0,
+                "width_px": 242.0,
+                "source_start_char": 0,
+                "source_end_char": 13,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 1,
+            "text": "第二行",
+            "source_start_char": 14,
+            "source_end_char": 17,
+            "x_offset": 90.0,
+            "y_offset": 28.0,
+            "width_px": 62.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "第二行",
+                "x_offset": 90.0,
+                "width_px": 62.0,
+                "source_start_char": 14,
+                "source_end_char": 17,
+                "is_ellipsis": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "crlf_and_trailing_newline",
+      "input": "甲\r\n乙\r\n",
+      "params": {
+        "box_width": 150,
+        "box_height": 200,
+        "font_size_px": 20,
+        "line_height_ratio": 1.2,
+        "letter_spacing_px": 0,
+        "align_horizontal": "left",
+        "align_vertical": "top",
+        "wrap": true,
+        "overflow_policy": "warn",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 150.0,
+        "layout_height": 200.0,
+        "content_width_px": 20.0,
+        "content_height_px": 72.0,
+        "line_height_px": 24.0,
+        "line_count": 3,
+        "total_grapheme_count": 4,
+        "rendered_grapheme_count": 2,
+        "overflow_x": false,
+        "overflow_y": false,
+        "overflowed": false,
+        "overflow_px_x": 0.0,
+        "overflow_px_y": 0.0,
+        "truncated": false,
+        "truncated_graphemes": 2,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "甲",
+            "source_start_char": 0,
+            "source_end_char": 1,
+            "x_offset": 0.0,
+            "y_offset": 0.0,
+            "width_px": 20.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "甲",
+                "x_offset": 0.0,
+                "width_px": 20.0,
+                "source_start_char": 0,
+                "source_end_char": 1,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 1,
+            "text": "乙",
+            "source_start_char": 2,
+            "source_end_char": 3,
+            "x_offset": 0.0,
+            "y_offset": 24.0,
+            "width_px": 20.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "乙",
+                "x_offset": 0.0,
+                "width_px": 20.0,
+                "source_start_char": 2,
+                "source_end_char": 3,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 2,
+            "text": "",
+            "source_start_char": 4,
+            "source_end_char": 4,
+            "x_offset": 0.0,
+            "y_offset": 48.0,
+            "width_px": 0.0,
+            "is_truncated": false,
+            "segments": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "grapheme_safe_wrap_emoji_combining",
+      "input": "👨‍👩‍👧‍👦é👋🏽中文组合",
+      "params": {
+        "box_width": 40,
+        "box_height": 300,
+        "font_size_px": 20,
+        "line_height_ratio": 1.2,
+        "letter_spacing_px": 0,
+        "align_horizontal": "left",
+        "align_vertical": "top",
+        "wrap": true,
+        "overflow_policy": "warn",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 40.0,
+        "layout_height": 300.0,
+        "content_width_px": 40.0,
+        "content_height_px": 96.0,
+        "line_height_px": 24.0,
+        "line_count": 4,
+        "total_grapheme_count": 7,
+        "rendered_grapheme_count": 7,
+        "overflow_x": false,
+        "overflow_y": false,
+        "overflowed": false,
+        "overflow_px_x": 0.0,
+        "overflow_px_y": 0.0,
+        "truncated": false,
+        "truncated_graphemes": 0,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "👨‍👩‍👧‍👦",
+            "source_start_char": 0,
+            "source_end_char": 1,
+            "x_offset": 0.0,
+            "y_offset": 0.0,
+            "width_px": 32.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "👨‍👩‍👧‍👦",
+                "x_offset": 0.0,
+                "width_px": 32.0,
+                "source_start_char": 0,
+                "source_end_char": 1,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 1,
+            "text": "é👋🏽",
+            "source_start_char": 1,
+            "source_end_char": 3,
+            "x_offset": 0.0,
+            "y_offset": 24.0,
+            "width_px": 35.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "é👋🏽",
+                "x_offset": 0.0,
+                "width_px": 35.0,
+                "source_start_char": 1,
+                "source_end_char": 3,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 2,
+            "text": "中文",
+            "source_start_char": 3,
+            "source_end_char": 5,
+            "x_offset": 0.0,
+            "y_offset": 48.0,
+            "width_px": 40.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "中文",
+                "x_offset": 0.0,
+                "width_px": 40.0,
+                "source_start_char": 3,
+                "source_end_char": 5,
+                "is_ellipsis": false
+              }
+            ]
+          },
+          {
+            "line_index": 3,
+            "text": "组合",
+            "source_start_char": 5,
+            "source_end_char": 7,
+            "x_offset": 0.0,
+            "y_offset": 72.0,
+            "width_px": 40.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "组合",
+                "x_offset": 0.0,
+                "width_px": 40.0,
+                "source_start_char": 5,
+                "source_end_char": 7,
+                "is_ellipsis": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "box_taller_than_content_top_vs_bottom",
+      "input": "短句",
+      "params": {
+        "box_width": 200,
+        "box_height": 100,
+        "font_size_px": 20,
+        "line_height_ratio": 1.5,
+        "letter_spacing_px": 0,
+        "align_horizontal": "right",
+        "align_vertical": "bottom",
+        "wrap": true,
+        "overflow_policy": "warn",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 200.0,
+        "layout_height": 100.0,
+        "content_width_px": 40.0,
+        "content_height_px": 30.0,
+        "line_height_px": 30.0,
+        "line_count": 1,
+        "total_grapheme_count": 2,
+        "rendered_grapheme_count": 2,
+        "overflow_x": false,
+        "overflow_y": false,
+        "overflowed": false,
+        "overflow_px_x": 0.0,
+        "overflow_px_y": 0.0,
+        "truncated": false,
+        "truncated_graphemes": 0,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "短句",
+            "source_start_char": 0,
+            "source_end_char": 2,
+            "x_offset": 160.0,
+            "y_offset": 70.0,
+            "width_px": 40.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "短句",
+                "x_offset": 160.0,
+                "width_px": 40.0,
+                "source_start_char": 0,
+                "source_end_char": 2,
+                "is_ellipsis": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "no_overflow_ellipsis_keeps_text",
+      "input": "短文本",
+      "params": {
+        "box_width": 300,
+        "box_height": 100,
+        "font_size_px": 20,
+        "line_height_ratio": 1.2,
+        "letter_spacing_px": 0,
+        "align_horizontal": "center",
+        "align_vertical": "middle",
+        "wrap": true,
+        "overflow_policy": "ellipsis",
+        "box_mode": "fixed"
+      },
+      "expected": {
+        "layout_width": 300.0,
+        "layout_height": 100.0,
+        "content_width_px": 60.0,
+        "content_height_px": 24.0,
+        "line_height_px": 24.0,
+        "line_count": 1,
+        "total_grapheme_count": 3,
+        "rendered_grapheme_count": 3,
+        "overflow_x": false,
+        "overflow_y": false,
+        "overflowed": false,
+        "overflow_px_x": 0.0,
+        "overflow_px_y": 0.0,
+        "truncated": false,
+        "truncated_graphemes": 0,
+        "lines": [
+          {
+            "line_index": 0,
+            "text": "短文本",
+            "source_start_char": 0,
+            "source_end_char": 3,
+            "x_offset": 120.0,
+            "y_offset": 38.0,
+            "width_px": 60.0,
+            "is_truncated": false,
+            "segments": [
+              {
+                "text": "短文本",
+                "x_offset": 120.0,
+                "width_px": 60.0,
+                "source_start_char": 0,
+                "source_end_char": 3,
+                "is_ellipsis": false
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

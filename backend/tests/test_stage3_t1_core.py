@@ -138,10 +138,10 @@ def test_b1_fresh_project_db_v4_tables_and_check_constraints(tmp_path: Path) -> 
     svc = ProjectService(cfg)
     proj = tmp_path / "p_v4"
     opened = svc.create_project(_create_req(proj, "场景测试项目"))
-    assert opened.db_schema_version == 4 and opened.project.schema_version == 1
-    assert LATEST_PROJECT_DB_VERSION == 4
+    assert opened.db_schema_version == 5 and opened.project.schema_version == 1
+    assert LATEST_PROJECT_DB_VERSION == 5
     with closing(open_connection(proj / DB_FILENAME)) as conn:
-        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 4
+        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 5
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
         assert {"scenes", "scene_nodes", "scene_timelines", "character_expression_maps", "action_presets"} <= tables
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -175,7 +175,7 @@ def test_b2_b3_v3_upgrade_to_v4_preserves_asset_references_and_rejects_unconfirm
         r1 = client.post("/api/v1/projects/open", json={"directory": str(proj), "confirm_migration": True})
         assert r1.status_code == 200, r1.text
         body = r1.json()
-        assert body["db_schema_version"] == 4 and body["migrated_from_db_version"] == 3
+        assert body["db_schema_version"] == 5 and body["migrated_from_db_version"] == 3
         assert body["project"]["schema_version"] == 1 and body["project"]["revision"] == 5
         client.post("/api/v1/projects/close")
 
@@ -225,7 +225,7 @@ def test_b4_0004_rebuild_failure_rolls_back_asset_references_and_tables(tmp_path
             assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         # 移除注入故障后正式 0004 可正常升级（不消耗 command 或残留脏行）
         with closing(open_connection(db)) as conn:
-            assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR, atomic_batch=True) == 4
+            assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR, atomic_batch=True) == 5
 
 
 # ---------- C/F/G. Schema 强类型校验 ----------

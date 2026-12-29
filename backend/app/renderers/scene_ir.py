@@ -5,21 +5,26 @@ from collections.abc import Mapping, Sequence
 
 from app.core import transform as tf
 from app.core.errors import DomainError
+from app.core.subtitle_eval import evaluate_subtitles_at
+from app.core.text_graphemes import grapheme_clusters, slice_graphemes
 from app.core.timeline_eval import (
     apply_expression_overrides,
+    evaluate_text_events_at,
     evaluate_timeline_at,
+    exact_time_us,
     find_overrides_for_expression,
     validate_scene_timeline_events,
     validate_scene_tree,
 )
 from app.renderers.character_ir import component_draw_order, component_hierarchy_nodes
-from app.renderers.ir import RenderNode, RenderSceneSnapshot
+from app.renderers.ir import RenderNode, RenderSceneSnapshot, TextRenderPayload
 from app.schemas.asset import ResourceRef
 from app.schemas.character import CharacterComponent, CharacterDefinition
 from app.schemas.geometry import Affine2D, HierarchyNode, Transform2D
 from app.schemas.motion import ExpressionMapping
 from app.schemas.project import ProjectMediaSettings
 from app.schemas.scene import SceneDefinition, SceneNode
+from app.schemas.subtitle import SubtitleCue
 from app.schemas.timeline import TimelineEventEntity
 
 
@@ -73,6 +78,8 @@ def compile_scene_ir(
     time_us: int = 0,
     frame_index: int | None = None,
     seed: int = 0,
+    subtitle_cues: Sequence[SubtitleCue] | None = None,
+    audio_anchor_starts_us: Mapping[str, int] | None = None,
 ) -> RenderSceneSnapshot:
     """把场景定义 + 时间轴在指定时刻编译为纯只读 RenderSceneSnapshot（相机矩阵作用于 world_matrix）。
 
@@ -96,6 +103,26 @@ def compile_scene_ir(
     motion_map = {m.node_id: m for m in evaluated.motions}
     opacity_map = {m.node_id: m.opacity for m in evaluated.motions}
     expr_map = {e.node_id: e.expression for e in evaluated.expressions}
+
+    sub_cues = list(subtitle_cues) if subtitle_cues is not None else None
+    active_sub_by_node: dict[str, str] = {}
+    sub_managed_nodes: set[int] = set()
+    if sub_cues is not None:
+        enabled_counts: dict[str, int] = {}
+        for c in sub_cues:
+            if c.enabled:
+                enabled_counts[c.text_node_id] = enabled_counts.get(c.text_node_id, 0) + 1
+        sub_managed_nodes = {nid for nid, cnt in enabled_counts.items() if cnt > 0}
+        sub_eval = evaluate_subtitles_at(
+            sub_cues,
+            time_us=time_us,
+            fps_num=media.fps_num,
+            fps_den=media.fps_den,
+            frame_index=frame_index,
+            audio_anchor_starts_us=dict(audio_anchor_starts_us or {}),
+        )
+        for item in sub_eval.active_items:
+            active_sub_by_node[item.text_node_id] = item.content
 
     # 场景内（未含相机）的层级世界矩阵（使用求值后的局部变换）
     eff_transforms: dict[str, Transform2D] = {}
@@ -200,7 +227,60 @@ def compile_scene_ir(
                     asset_ref=ResourceRef(kind="project_asset", asset_id=node.asset_id, asset_revision=node.asset_revision),
                 )
             )
-        else:
+        elif node.node_kind == "text" and node.text is not None:
+            is_sub_managed = node.node_id in sub_managed_nodes
+            if is_sub_managed:
+                sub_active = node.node_id in active_sub_by_node
+                full_text = active_sub_by_node.get(node.node_id, node.text.content)
+            else:
+                sub_active = True
+                full_text = node.text.content
+            total_g = len(grapheme_clusters(full_text))
+            text_anim = evaluate_text_events_at(
+                timeline_events,
+                node.node_id,
+                total_g,
+                time_us=time_us,
+                fps_num=media.fps_num,
+                fps_den=media.fps_den,
+                frame_index=frame_index,
+            )
+            vis_count = text_anim.visible_grapheme_count
+            rendered_text = slice_graphemes(full_text, vis_count) if vis_count is not None else full_text
+            # 高亮索引按可见 grapheme 截断（避免高亮超出当前已揭示文本）
+            hl_payload = None
+            if text_anim.highlight is not None and vis_count is not None:
+                from app.schemas.text import TextHighlightSpan
+                hf = min(text_anim.highlight.from_char, vis_count)
+                ht = min(text_anim.highlight.to_char, vis_count)
+                if ht > hf:
+                    hl_payload = TextHighlightSpan(from_char=hf, to_char=ht, color=text_anim.highlight.color)
+            elif text_anim.highlight is not None:
+                hl_payload = text_anim.highlight
+
+            render_nodes.append(
+                RenderNode(
+                    id=node.node_id,
+                    kind="text",
+                    local_matrix=tf.to_affine_schema(tf.local_matrix(eff_transforms[nid], node.geometry)),
+                    world_matrix=tf.to_affine_schema(screen_world),
+                    opacity=nopa,
+                    layer_path=npath,
+                    visible=nvis,
+                    asset_ref=None,
+                    text=TextRenderPayload(
+                        content=rendered_text,
+                        style=node.text.style,
+                        geometry=node.geometry,
+                        text_kind=node.text.text_kind,
+                        box_mode=node.text.box_mode,
+                        visible_grapheme_count=vis_count,
+                        highlight=hl_payload,
+                        subtitle_active=sub_active,
+                    ),
+                )
+            )
+        elif node.node_kind == "character_instance":
             character = characters_by_id.get(node.character_id or "")
             if character is None:
                 raise DomainError(

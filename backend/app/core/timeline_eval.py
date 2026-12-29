@@ -5,6 +5,8 @@ import hashlib
 from collections.abc import Sequence
 from fractions import Fraction
 
+from pydantic import Field
+
 from app.core.errors import DomainError
 from app.core.timebase import (
     detect_channel_overlaps,
@@ -20,6 +22,7 @@ from app.schemas.motion import (
     SaveSceneTimelineRequest,
 )
 from app.schemas.scene import CameraState, SceneNode
+from app.schemas.text import ColorValue
 from app.schemas.time import TimelineOverlapItem
 from app.schemas.timeline import (
     CameraMotionParams,
@@ -337,17 +340,17 @@ def validate_scene_timeline_events(
     """
     node_kind_by_id = {n.node_id: n.node_kind for n in nodes}
     for ev in events:
-        if ev.event_kind not in ("motion", "expression", "camera"):
+        if ev.event_kind not in ("motion", "expression", "camera", "text"):
             raise DomainError(
                 "TIMELINE_EVENT_KIND_UNSUPPORTED",
-                f"阶段 3 场景时间轴不支持 {ev.event_kind} 事件（口型与音频留待后续阶段）",
+                f"场景时间轴不支持 {ev.event_kind} 事件（口型与音频留待后续阶段）",
                 source="timeline_eval",
                 details={"event_id": ev.id},
             )
         if ev.anchor.anchor_mode != "absolute":
             raise DomainError(
                 "TIMELINE_EVENT_KIND_UNSUPPORTED",
-                f"阶段 3 场景时间轴仅支持 absolute 锚点，不支持 {ev.anchor.anchor_mode}",
+                f"场景时间轴事件仅支持 absolute 锚点，不支持 {ev.anchor.anchor_mode}",
                 source="timeline_eval",
                 details={"event_id": ev.id},
             )
@@ -372,6 +375,21 @@ def validate_scene_timeline_events(
                 raise DomainError(
                     "TIMELINE_TARGET_TYPE_MISMATCH",
                     f"expression 事件目标必须是角色实例（character_instance），当前为 {node_kind_by_id[tid]}",
+                    source="timeline_eval",
+                    details={"event_id": ev.id, "target_instance_id": tid, "node_kind": node_kind_by_id[tid]},
+                )
+        elif ev.event_kind == "text":
+            if tid not in node_kind_by_id:
+                raise DomainError(
+                    "TIMELINE_TARGET_NOT_FOUND",
+                    f"text 事件目标文字节点不存在：{tid}",
+                    source="timeline_eval",
+                    details={"event_id": ev.id, "target_instance_id": tid},
+                )
+            if node_kind_by_id[tid] != "text":
+                raise DomainError(
+                    "TIMELINE_TARGET_TYPE_MISMATCH",
+                    f"text 事件目标必须是文字节点（text），当前为 {node_kind_by_id[tid]}",
                     source="timeline_eval",
                     details={"event_id": ev.id, "target_instance_id": tid, "node_kind": node_kind_by_id[tid]},
                 )
@@ -431,6 +449,108 @@ def soft_overlap_conflicts(events: Sequence[TimelineEventEntity], fps_num: int, 
     return [c for c in detect_channel_overlaps(overlap_items, fps_num, fps_den) if c.warning_only]
 
 
+class EvaluatedHighlight(BaseSchema):
+    from_char: int = Field(ge=0)
+    to_char: int = Field(ge=0)
+    color: ColorValue
+
+
+class EvaluatedTextAnimation(BaseSchema):
+    node_id: str
+    visible_grapheme_count: int | None = Field(default=None, ge=0)
+    highlight: EvaluatedHighlight | None = None
+    highlight_event_id: str | None = None
+
+
+def _easing_fraction_exact(easing: EasingName | str, u_frac: Fraction) -> Fraction:
+    """精确分数多项式缓动（与 easing_factor 数学公式同源，纯有理数运算零浮点漂移）。"""
+    if easing == "linear":
+        return u_frac
+    if easing == "ease_in_out":
+        return 3 * u_frac * u_frac - 2 * u_frac * u_frac * u_frac
+    if easing == "ease_out":
+        inv = 1 - u_frac
+        return 1 - inv * inv
+    raise DomainError("UNSUPPORTED_EASING", f"不支持的缓动类型：{easing}", source="timeline_eval")
+
+
+def _tw_target_end(ev: object, total_graphemes: int) -> int:
+    end_chars = ev.params.end_chars  # type: ignore[attr-defined]
+    return total_graphemes if end_chars is None else int(end_chars)
+
+
+def evaluate_text_events_at(
+    timeline_events: Sequence[TimelineEventEntity],
+    target_node_id: str,
+    total_graphemes: int,
+    *,
+    time_us: int,
+    fps_num: int,
+    fps_den: int,
+    frame_index: int | None = None,
+) -> EvaluatedTextAnimation:
+    """纯函数求值某文字节点在时刻 t 的逐字显示数量与字幕高亮范围。
+
+    - typewriter：开始前取最近未开始事件的 start_chars；区间内精确插值并半向上取整；
+      区间结束后终值延续（end_chars=None 取当前有效文本 grapheme 总数）；无 typewriter 事件返回 None（全部显示）。
+    - highlight：仅活跃区间 [start, end) 生效；重叠按 (priority 降序, start 降序, id 升序) 单胜者；索引按 grapheme 夹取。
+    """
+    t = exact_time_us(time_us, fps_num, fps_den, frame_index)
+    tw_items: list[tuple[object, Fraction, Fraction]] = []
+    hl_active: list[tuple[object, Fraction, Fraction]] = []
+    for ev in timeline_events:
+        if ev.event_kind != "text" or ev.target_instance_id != target_node_id:
+            continue
+        s, e = span_exact_bounds_us(ev.span, fps_num, fps_den)
+        if ev.channel == "typewriter":
+            tw_items.append((ev, s, e))
+        elif ev.channel == "highlight" and s <= t < e:
+            hl_active.append((ev, s, e))
+
+    visible_count: int | None = None
+    if tw_items:
+        active_tw = [item for item in tw_items if item[1] <= t < item[2]]
+        if active_tw:
+            win_ev, win_s, win_e = min(active_tw, key=_event_sort_min_key)  # type: ignore[arg-type]
+            prior_ended = [item for item in tw_items if item[2] <= win_s]
+            if prior_ended:
+                prev_ev = min(prior_ended, key=_ended_sort_min_key)[0]  # type: ignore[arg-type]
+                start_v = _tw_target_end(prev_ev, total_graphemes)
+            else:
+                start_v = int(win_ev.params.start_chars)  # type: ignore[attr-defined]
+            end_v = _tw_target_end(win_ev, total_graphemes)
+            u_frac = (t - win_s) / (win_e - win_s)
+            k_frac = _easing_fraction_exact(win_ev.easing, u_frac)  # type: ignore[attr-defined]
+            val_frac = Fraction(start_v, 1) + Fraction(end_v - start_v, 1) * k_frac
+            visible_count = fraction_half_up_int(val_frac)
+        else:
+            ended_tw = [item for item in tw_items if item[2] <= t]
+            if ended_tw:
+                last_ev = min(ended_tw, key=_ended_sort_min_key)[0]  # type: ignore[arg-type]
+                visible_count = _tw_target_end(last_ev, total_graphemes)
+            else:
+                first_ev = min(tw_items, key=lambda item: (item[1], item[0].id))[0]  # type: ignore[attr-defined]
+                visible_count = int(first_ev.params.start_chars)  # type: ignore[attr-defined]
+        visible_count = max(0, min(total_graphemes, int(visible_count)))
+
+    highlight_out: EvaluatedHighlight | None = None
+    highlight_eid: str | None = None
+    if hl_active:
+        win_h = min(hl_active, key=_event_sort_min_key)[0]
+        fc = max(0, min(total_graphemes, int(win_h.params.from_char)))  # type: ignore[attr-defined]
+        tc = max(0, min(total_graphemes, int(win_h.params.to_char)))  # type: ignore[attr-defined]
+        if tc > fc:
+            highlight_out = EvaluatedHighlight(from_char=fc, to_char=tc, color=win_h.params.color)  # type: ignore[attr-defined]
+            highlight_eid = win_h.id  # type: ignore[attr-defined]
+
+    return EvaluatedTextAnimation(
+        node_id=target_node_id,
+        visible_grapheme_count=visible_count,
+        highlight=highlight_out,
+        highlight_event_id=highlight_eid,
+    )
+
+
 __all__ = [
     "CAMERA_TARGET_ID",
     "SHAKE_AMPLITUDE_PX",
@@ -450,6 +570,9 @@ __all__ = [
     "validate_scene_tree",
     "validate_scene_timeline_events",
     "soft_overlap_conflicts",
+    "evaluate_text_events_at",
+    "EvaluatedTextAnimation",
+    "EvaluatedHighlight",
     "SaveSceneTimelineRequest",
     "CameraMotionParams",
 ]

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "某音频片段实例在场景时间轴上的当前绝对起点（整数微秒）；用于解析 audio_relative 字幕。",
+  "properties": {
+    "audio_clip_instance_id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Audio Clip Instance Id",
+      "type": "string"
+    },
+    "start_us": {
+      "title": "Start Us",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "audio_clip_instance_id",
+    "start_us"
+  ],
+  "title": "AudioAnchorOffsetItem",
+  "type": "object"
+}

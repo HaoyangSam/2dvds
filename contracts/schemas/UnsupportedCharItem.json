@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "character": {
+      "title": "Character",
+      "type": "string"
+    },
+    "codepoint": {
+      "minimum": 0,
+      "title": "Codepoint",
+      "type": "integer"
+    },
+    "codepoint_hex": {
+      "pattern": "^U\\+[0-9A-F]{4,6}$",
+      "title": "Codepoint Hex",
+      "type": "string"
+    }
+  },
+  "required": [
+    "character",
+    "codepoint",
+    "codepoint_hex"
+  ],
+  "title": "UnsupportedCharItem",
+  "type": "object"
+}

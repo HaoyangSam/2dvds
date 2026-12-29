@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "shifted_cue_count": {
+      "minimum": 0,
+      "title": "Shifted Cue Count",
+      "type": "integer"
+    },
+    "shifted_event_count": {
+      "minimum": 0,
+      "title": "Shifted Event Count",
+      "type": "integer"
+    },
+    "timeline_revision": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timeline Revision"
+    },
+    "timeline_snapshot_synced": {
+      "title": "Timeline Snapshot Synced",
+      "type": "boolean"
+    },
+    "track_revision": {
+      "minimum": 1,
+      "title": "Track Revision",
+      "type": "integer"
+    },
+    "track_snapshot_synced": {
+      "title": "Track Snapshot Synced",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "track_revision",
+    "shifted_cue_count",
+    "shifted_event_count",
+    "track_snapshot_synced",
+    "timeline_snapshot_synced"
+  ],
+  "title": "SubtitleShiftResult",
+  "type": "object"
+}

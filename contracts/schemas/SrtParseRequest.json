@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "srt_text": {
+      "maxLength": 5000000,
+      "minLength": 1,
+      "title": "Srt Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "srt_text"
+  ],
+  "title": "SrtParseRequest",
+  "type": "object"
+}

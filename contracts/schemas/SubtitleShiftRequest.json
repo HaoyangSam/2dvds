@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "base_revision": {
+      "minimum": 1,
+      "title": "Base Revision",
+      "type": "integer"
+    },
+    "command_id": {
+      "pattern": "^[A-Za-z0-9_-]{8,128}$",
+      "title": "Command Id",
+      "type": "string"
+    },
+    "delta_us": {
+      "title": "Delta Us",
+      "type": "integer"
+    },
+    "sync_timeline_events": {
+      "default": true,
+      "title": "Sync Timeline Events",
+      "type": "boolean"
+    },
+    "text_node_id": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Text Node Id"
+    },
+    "timeline_base_revision": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timeline Base Revision"
+    }
+  },
+  "required": [
+    "base_revision",
+    "delta_us",
+    "command_id"
+  ],
+  "title": "SubtitleShiftRequest",
+  "type": "object"
+}

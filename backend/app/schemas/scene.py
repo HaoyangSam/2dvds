@@ -11,10 +11,10 @@ from .base import BaseSchema, EntityMeta, ID_PATTERN
 from .character import COMMAND_ID_PATTERN
 from .geometry import GeometrySize, LayerState, Transform2D
 from .persistence import ProjectSnapshotHeader
-from .text import ColorValue
+from .text import ColorValue, TextNodeContent
 from .timeline import ExpressionName
 
-SceneNodeKind = Literal["background_image", "prop_image", "character_instance"]
+SceneNodeKind = Literal["background_image", "prop_image", "character_instance", "text"]
 
 
 class CameraState(BaseSchema):
@@ -31,7 +31,7 @@ def default_scene_background_color() -> ColorValue:
 
 
 class SceneNode(BaseSchema):
-    """场景节点：图片层（背景/道具）或角色实例引用；变换为相对父节点局部变换。"""
+    """场景节点：图片层（背景/道具）、角色实例引用或文字节点；变换为相对父节点局部变换。"""
 
     node_id: str = Field(pattern=ID_PATTERN)
     node_kind: SceneNodeKind
@@ -45,17 +45,29 @@ class SceneNode(BaseSchema):
     transform: Transform2D = Field(default_factory=Transform2D)
     layer: LayerState = Field(default_factory=LayerState)
     opacity: float = Field(default=1.0, ge=0.0, le=1.0)
+    text: TextNodeContent | None = None
 
     @model_validator(mode="after")
     def check_kind_fields(self) -> SceneNode:
         if self.parent_node_id is not None and self.parent_node_id == self.node_id:
             raise ValueError("parent_node_id 不能等于自身 node_id（禁止自环）")
-        if self.node_kind == "character_instance":
+        if self.node_kind == "text":
+            if self.text is None:
+                raise ValueError("text 节点必须提供 text 内容定义")
+            if self.asset_id is not None or self.asset_revision is not None or self.character_id is not None:
+                raise ValueError("text 节点不允许携带 asset_id / asset_revision / character_id")
+            if self.base_expression != "normal":
+                raise ValueError("text 节点 base_expression 必须为 'normal'")
+        elif self.node_kind == "character_instance":
+            if self.text is not None:
+                raise ValueError("非 text 节点不允许携带 text 字段")
             if self.character_id is None:
                 raise ValueError("character_instance 必须提供 character_id")
             if self.asset_id is not None or self.asset_revision is not None:
                 raise ValueError("character_instance 不允许携带 asset_id / asset_revision")
         else:
+            if self.text is not None:
+                raise ValueError("非 text 节点不允许携带 text 字段")
             if self.asset_id is None or self.asset_revision is None:
                 raise ValueError(f"{self.node_kind} 必须同时提供 asset_id 与 asset_revision")
             if self.character_id is not None:
@@ -135,6 +147,7 @@ class SaveSceneRequest(BaseSchema):
     camera: CameraState = Field(default_factory=CameraState)
     nodes: list[SceneNode] = Field(default_factory=list, max_length=1000)
     remove_orphan_timeline_events: bool = False
+    remove_orphan_subtitle_cues: bool = False
 
     @model_validator(mode="after")
     def check_even_dims_and_ids(self) -> SaveSceneRequest:
@@ -154,6 +167,7 @@ class SaveSceneResult(BaseSchema):
     scene: SceneDefinition
     timeline_revision: int | None = Field(default=None, ge=1)
     removed_timeline_event_count: int = Field(default=0, ge=0)
+    removed_subtitle_cue_count: int = Field(default=0, ge=0)
     warnings: list[ApiWarning] = Field(default_factory=list)
 
 

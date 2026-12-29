@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "characters": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Characters",
+      "type": "array"
+    },
+    "codepoints": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Codepoints",
+      "type": "array"
+    },
+    "cue_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cue Id"
+    },
+    "features": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Features",
+      "type": "array"
+    },
+    "font_id": {
+      "default": "",
+      "title": "Font Id",
+      "type": "string"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "overflow_px_x": {
+      "default": 0.0,
+      "minimum": 0.0,
+      "title": "Overflow Px X",
+      "type": "number"
+    },
+    "overflow_px_y": {
+      "default": 0.0,
+      "minimum": 0.0,
+      "title": "Overflow Px Y",
+      "type": "number"
+    },
+    "target_kind": {
+      "enum": [
+        "text_node",
+        "subtitle_cue"
+      ],
+      "title": "Target Kind",
+      "type": "string"
+    },
+    "text_node_id": {
+      "title": "Text Node Id",
+      "type": "string"
+    },
+    "truncated_graphemes": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Truncated Graphemes",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "target_kind",
+    "text_node_id",
+    "message"
+  ],
+  "title": "TextPreflightTextIssue",
+  "type": "object"
+}

@@ -19,8 +19,11 @@ PROJECT_MIGRATIONS_DIR = Path(__file__).resolve().parent / "project_migrations"
 # 应用级数据库 DVDS_HOME/app.db 迁移目录
 APP_MIGRATIONS_DIR = Path(__file__).resolve().parent / "app_migrations"
 LATEST_KNOWN_VERSION = 1
-LATEST_PROJECT_DB_VERSION = 4
+LATEST_PROJECT_DB_VERSION = 5
 LATEST_APP_DB_VERSION = 2
+
+# 迁移文件头部注释标记：需要在事务外临时关闭 PRAGMA foreign_keys 以执行官方 12 步表重建
+FK_OFF_MARKER = "-- dvds:requires-foreign-keys-off"
 
 
 @dataclass(frozen=True)
@@ -160,6 +163,26 @@ def apply_migrations(
         pending.append(mig)
         expected_next = mig.version
 
+    current_version = _execute_pending_with_fk_guard(conn, pending, atomic_batch=atomic_batch, initial_version=current_version)
+    _verify_db_health(conn)
+    return current_version
+
+
+def _migration_requires_fk_off(path: Path) -> bool:
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("--"):
+            if FK_OFF_MARKER in line:
+                return True
+            continue
+        break
+    return False
+
+
+def _execute_pending_in_tx_modes(conn: sqlite3.Connection, pending: list[MigrationInfo], *, atomic_batch: bool, initial_version: int) -> int:
+    current_version = initial_version
     if atomic_batch:
         with immediate_transaction(conn):
             for mig in pending:
@@ -172,9 +195,74 @@ def apply_migrations(
             with immediate_transaction(conn) as tx:
                 _apply_one_migration_in_tx(tx, mig)
             current_version = mig.version
-
-    _verify_db_health(conn)
     return current_version
+
+
+def _execute_pending_with_fk_guard(
+    conn: sqlite3.Connection, pending: list[MigrationInfo], *, atomic_batch: bool, initial_version: int
+) -> int:
+    """对普通迁移保持原 foreign_keys=ON 路径；仅对显式 FK-off 标记迁移在事务外切换并在提交前做外键校验。"""
+    needs_fk_off = any(_migration_requires_fk_off(m.path) for m in pending)
+    if not needs_fk_off:
+        return _execute_pending_in_tx_modes(conn, pending, atomic_batch=atomic_batch, initial_version=initial_version)
+
+    if conn.in_transaction:
+        raise DomainError(
+            "DB_MIGRATION_FK_GUARD_BUSY",
+            "含 foreign_keys 关闭标记的迁移要求进入前连接无未提交事务",
+            category="database",
+            source="migrator",
+        )
+    original_fk = int(conn.execute("PRAGMA foreign_keys").fetchone()[0])
+    toggled = False
+    try:
+        if original_fk == 1:
+            conn.execute("PRAGMA foreign_keys=OFF")
+            toggled = True
+        if original_fk == 1 and int(conn.execute("PRAGMA foreign_keys").fetchone()[0]) != 0:
+            raise DomainError("DB_MIGRATION_FK_OFF_FAILED", "事务外关闭 PRAGMA foreign_keys 未生效", category="database", source="migrator")
+
+        current_version = initial_version
+        if atomic_batch:
+            with immediate_transaction(conn):
+                for mig in pending:
+                    _apply_one_migration_in_tx(conn, mig)
+                    current_version = mig.version
+                if pending:
+                    fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
+                    if fk_errors:
+                        raise DomainError(
+                            "DB_FOREIGN_KEY_VIOLATION",
+                            f"迁移提交前外键约束检查失败（{len(fk_errors)} 处违规）：{[list(r) for r in fk_errors[:3]]}",
+                            category="database",
+                            source="migrator",
+                        )
+                    _verify_db_health(conn)
+        else:
+            for mig in pending:
+                with immediate_transaction(conn) as tx:
+                    _apply_one_migration_in_tx(tx, mig)
+                    fk_errors = tx.execute("PRAGMA foreign_key_check").fetchall()
+                    if fk_errors:
+                        raise DomainError(
+                            "DB_FOREIGN_KEY_VIOLATION",
+                            f"迁移 {mig.name} 提交前外键检查失败：{[list(r) for r in fk_errors[:3]]}",
+                            category="database",
+                            source="migrator",
+                        )
+                current_version = mig.version
+        return current_version
+    finally:
+        if toggled and not conn.in_transaction:
+            conn.execute("PRAGMA foreign_keys=ON")
+        restored_fk = int(conn.execute("PRAGMA foreign_keys").fetchone()[0])
+        if restored_fk != original_fk:
+            raise DomainError(
+                "DB_MIGRATION_FK_RESTORE_FAILED",
+                f"迁移结束后未能恢复原始 PRAGMA foreign_keys={original_fk}（当前 {restored_fk}）",
+                category="database",
+                source="migrator",
+            )
 
 
 def _split_sql_statements(script: str) -> list[str]:

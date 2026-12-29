@@ -90,6 +90,30 @@
       "title": "ColorValue",
       "type": "object"
     },
+    "FontRef": {
+      "additionalProperties": false,
+      "properties": {
+        "font_id": {
+          "minLength": 1,
+          "title": "Font Id",
+          "type": "string"
+        },
+        "source_type": {
+          "enum": [
+            "system",
+            "project_imported"
+          ],
+          "title": "Source Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "font_id",
+        "source_type"
+      ],
+      "title": "FontRef",
+      "type": "object"
+    },
     "GeometrySize": {
       "additionalProperties": false,
       "description": "基础几何尺寸（属于对象自身数据，不因显示尺寸修改而改变）。",
@@ -221,7 +245,7 @@
     },
     "SceneNode": {
       "additionalProperties": false,
-      "description": "场景节点：图片层（背景/道具）或角色实例引用；变换为相对父节点局部变换。",
+      "description": "场景节点：图片层（背景/道具）、角色实例引用或文字节点；变换为相对父节点局部变换。",
       "properties": {
         "asset_id": {
           "anyOf": [
@@ -298,7 +322,8 @@
           "enum": [
             "background_image",
             "prop_image",
-            "character_instance"
+            "character_instance",
+            "text"
           ],
           "title": "Node Kind",
           "type": "string"
@@ -323,6 +348,17 @@
           "default": null,
           "title": "Parent Node Id"
         },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextNodeContent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "transform": {
           "$ref": "#/$defs/Transform2D"
         }
@@ -334,6 +370,203 @@
         "geometry"
       ],
       "title": "SceneNode",
+      "type": "object"
+    },
+    "ShadowStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "blur_px": {
+          "default": 0.0,
+          "minimum": 0.0,
+          "title": "Blur Px",
+          "type": "number"
+        },
+        "color": {
+          "$ref": "#/$defs/ColorValue"
+        },
+        "offset_x_px": {
+          "default": 0.0,
+          "title": "Offset X Px",
+          "type": "number"
+        },
+        "offset_y_px": {
+          "default": 0.0,
+          "title": "Offset Y Px",
+          "type": "number"
+        }
+      },
+      "required": [
+        "color"
+      ],
+      "title": "ShadowStyle",
+      "type": "object"
+    },
+    "StrokeStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/ColorValue"
+        },
+        "width_px": {
+          "exclusiveMinimum": 0,
+          "title": "Width Px",
+          "type": "number"
+        }
+      },
+      "required": [
+        "color",
+        "width_px"
+      ],
+      "title": "StrokeStyle",
+      "type": "object"
+    },
+    "TextNodeContent": {
+      "additionalProperties": false,
+      "description": "挂载在 SceneNode.node_kind='text' 上的文字内容定义；节点几何/变换/层级由 SceneNode 统一管理。",
+      "properties": {
+        "box_mode": {
+          "default": "fixed",
+          "enum": [
+            "fixed",
+            "auto"
+          ],
+          "title": "Box Mode",
+          "type": "string"
+        },
+        "content": {
+          "maxLength": 100000,
+          "title": "Content",
+          "type": "string"
+        },
+        "style": {
+          "$ref": "#/$defs/TextStyle"
+        },
+        "text_kind": {
+          "enum": [
+            "subtitle",
+            "title",
+            "label",
+            "dialogue"
+          ],
+          "title": "Text Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text_kind",
+        "content",
+        "style"
+      ],
+      "title": "TextNodeContent",
+      "type": "object"
+    },
+    "TextStyle": {
+      "additionalProperties": false,
+      "description": "排版样式参数。文本框基础尺寸统一放在 TextEntity.geometry，避免重复字段。",
+      "properties": {
+        "align_horizontal": {
+          "default": "left",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "title": "Align Horizontal",
+          "type": "string"
+        },
+        "align_vertical": {
+          "default": "top",
+          "enum": [
+            "top",
+            "middle",
+            "bottom"
+          ],
+          "title": "Align Vertical",
+          "type": "string"
+        },
+        "fill_color": {
+          "$ref": "#/$defs/ColorValue"
+        },
+        "font": {
+          "$ref": "#/$defs/FontRef"
+        },
+        "font_size_px": {
+          "exclusiveMinimum": 0,
+          "title": "Font Size Px",
+          "type": "number"
+        },
+        "font_weight": {
+          "default": 400,
+          "maximum": 900,
+          "minimum": 100,
+          "title": "Font Weight",
+          "type": "integer"
+        },
+        "italic": {
+          "default": false,
+          "title": "Italic",
+          "type": "boolean"
+        },
+        "letter_spacing_px": {
+          "default": 0.0,
+          "title": "Letter Spacing Px",
+          "type": "number"
+        },
+        "line_height_ratio": {
+          "default": 1.2,
+          "exclusiveMinimum": 0.0,
+          "title": "Line Height Ratio",
+          "type": "number"
+        },
+        "opacity": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Opacity",
+          "type": "number"
+        },
+        "overflow_policy": {
+          "default": "warn",
+          "enum": [
+            "warn",
+            "ellipsis"
+          ],
+          "title": "Overflow Policy",
+          "type": "string"
+        },
+        "shadow": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ShadowStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "stroke": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StrokeStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "wrap": {
+          "default": true,
+          "title": "Wrap",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "font",
+        "font_size_px"
+      ],
+      "title": "TextStyle",
       "type": "object"
     },
     "Transform2D": {
@@ -400,6 +633,12 @@
       "default": false,
       "title": "Idempotent Replay",
       "type": "boolean"
+    },
+    "removed_subtitle_cue_count": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Removed Subtitle Cue Count",
+      "type": "integer"
     },
     "removed_timeline_event_count": {
       "default": 0,

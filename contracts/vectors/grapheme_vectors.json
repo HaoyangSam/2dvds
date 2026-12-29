@@ -1,0 +1,204 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "name": "ascii_words_punct",
+      "input": "Hello, World! 2026 v4.5",
+      "expected_clusters": [
+        "H",
+        "e",
+        "l",
+        "l",
+        "o",
+        ",",
+        " ",
+        "W",
+        "o",
+        "r",
+        "l",
+        "d",
+        "!",
+        " ",
+        "2",
+        "0",
+        "2",
+        "6",
+        " ",
+        "v",
+        "4",
+        ".",
+        "5"
+      ],
+      "expected_count": 23
+    },
+    {
+      "name": "chinese_mixed_punct",
+      "input": "你好，拳域！数字123与英文ABC混排。",
+      "expected_clusters": [
+        "你",
+        "好",
+        "，",
+        "拳",
+        "域",
+        "！",
+        "数",
+        "字",
+        "1",
+        "2",
+        "3",
+        "与",
+        "英",
+        "文",
+        "A",
+        "B",
+        "C",
+        "混",
+        "排",
+        "。"
+      ],
+      "expected_count": 20
+    },
+    {
+      "name": "combining_accent",
+      "input": "Café é̀",
+      "expected_clusters": [
+        "C",
+        "a",
+        "f",
+        "é",
+        " ",
+        "é̀"
+      ],
+      "expected_count": 6
+    },
+    {
+      "name": "emoji_skin_tone",
+      "input": "👍🏽👍🏻👍",
+      "expected_clusters": [
+        "👍🏽",
+        "👍🏻",
+        "👍"
+      ],
+      "expected_count": 3
+    },
+    {
+      "name": "zwj_family",
+      "input": "👨‍👩‍👧‍👦和👨‍👩‍👧一起",
+      "expected_clusters": [
+        "👨‍👩‍👧‍👦",
+        "和",
+        "👨‍👩‍👧",
+        "一",
+        "起"
+      ],
+      "expected_count": 5
+    },
+    {
+      "name": "zwj_profession",
+      "input": "👩‍💻👨‍🚀",
+      "expected_clusters": [
+        "👩‍💻",
+        "👨‍🚀"
+      ],
+      "expected_count": 2
+    },
+    {
+      "name": "vs16_heart",
+      "input": "❤️❤♥️",
+      "expected_clusters": [
+        "❤️",
+        "❤",
+        "♥️"
+      ],
+      "expected_count": 3
+    },
+    {
+      "name": "flags_pairs",
+      "input": "🇨🇳🇯🇵🇺🇸",
+      "expected_clusters": [
+        "🇨🇳",
+        "🇯🇵",
+        "🇺🇸"
+      ],
+      "expected_count": 3
+    },
+    {
+      "name": "flags_odd_trailing_ri",
+      "input": "🇨🇳🇯",
+      "expected_clusters": [
+        "🇨🇳",
+        "🇯"
+      ],
+      "expected_count": 2
+    },
+    {
+      "name": "rainbow_flag_zwj",
+      "input": "🏳️‍🌈旗帜",
+      "expected_clusters": [
+        "🏳️‍🌈",
+        "旗",
+        "帜"
+      ],
+      "expected_count": 3
+    },
+    {
+      "name": "crlf_lf_cr_mix",
+      "input": "第一行\r\n第二行\n第三行\r第四行",
+      "expected_clusters": [
+        "第",
+        "一",
+        "行",
+        "\r\n",
+        "第",
+        "二",
+        "行",
+        "\n",
+        "第",
+        "三",
+        "行",
+        "\r",
+        "第",
+        "四",
+        "行"
+      ],
+      "expected_count": 15
+    },
+    {
+      "name": "hangul_jamo",
+      "input": "각한",
+      "expected_clusters": [
+        "각",
+        "한"
+      ],
+      "expected_count": 2
+    },
+    {
+      "name": "keycap_sequence",
+      "input": "1️⃣2⃣3",
+      "expected_clusters": [
+        "1️⃣",
+        "2⃣",
+        "3"
+      ],
+      "expected_count": 3
+    },
+    {
+      "name": "empty_string",
+      "input": "",
+      "expected_clusters": [],
+      "expected_count": 0
+    },
+    {
+      "name": "leading_newline_and_trailing",
+      "input": "\nabc\n",
+      "expected_clusters": [
+        "\n",
+        "a",
+        "b",
+        "c",
+        "\n"
+      ],
+      "expected_count": 5
+    }
+  ]
+}

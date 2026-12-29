@@ -1,10 +1,11 @@
-"""文字对象与文字样式 Schema（仅数据结构，阶段 4 才实现排版绘制）。"""
+"""文字对象、文字样式与排版结果 Schema（强类型、可导出 JSON Schema）。"""
 from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
+from .api import ApiWarning
 from .base import BaseSchema, EntityMeta
 from .font import FontRef
 from .geometry import GeometrySize, LayerState, Transform2D
@@ -57,3 +58,96 @@ class TextEntity(EntityMeta):
     transform: Transform2D = Field(default_factory=Transform2D)
     layer: LayerState = Field(default_factory=LayerState)
     style: TextStyle
+
+
+class TextNodeContent(BaseSchema):
+    """挂载在 SceneNode.node_kind='text' 上的文字内容定义；节点几何/变换/层级由 SceneNode 统一管理。"""
+
+    text_kind: Literal["subtitle", "title", "label", "dialogue"]
+    content: str = Field(max_length=100_000)
+    box_mode: Literal["fixed", "auto"] = "fixed"
+    style: TextStyle
+
+
+class TextHighlightSpan(BaseSchema):
+    from_char: int = Field(ge=0)
+    to_char: int = Field(gt=0)
+    color: ColorValue
+
+    @model_validator(mode="after")
+    def check_non_empty(self) -> TextHighlightSpan:
+        if self.to_char <= self.from_char:
+            raise ValueError("TextHighlightSpan 要求 to_char > from_char")
+        return self
+
+
+class UnsupportedCharItem(BaseSchema):
+    character: str
+    codepoint: int = Field(ge=0)
+    codepoint_hex: str = Field(pattern=r"^U\+[0-9A-F]{4,6}$")
+
+
+class TextLayoutSegment(BaseSchema):
+    text: str
+    x_offset: float
+    width_px: float = Field(ge=0.0)
+    source_start_char: int = Field(ge=0)
+    source_end_char: int = Field(ge=0)
+    is_ellipsis: bool = False
+
+
+class TextLayoutLine(BaseSchema):
+    line_index: int = Field(ge=0)
+    text: str
+    source_start_char: int = Field(ge=0)
+    source_end_char: int = Field(ge=0)
+    x_offset: float
+    y_offset: float
+    width_px: float = Field(ge=0.0)
+    is_truncated: bool = False
+    segments: list[TextLayoutSegment] = Field(default_factory=list)
+
+
+class TextLayoutResult(BaseSchema):
+    layout_width: float = Field(ge=0.0)
+    layout_height: float = Field(ge=0.0)
+    content_width_px: float = Field(ge=0.0)
+    content_height_px: float = Field(ge=0.0)
+    line_height_px: float = Field(gt=0.0)
+    line_count: int = Field(ge=0)
+    total_grapheme_count: int = Field(ge=0)
+    rendered_grapheme_count: int = Field(ge=0)
+    overflow_x: bool
+    overflow_y: bool
+    overflowed: bool
+    overflow_px_x: float = Field(ge=0.0)
+    overflow_px_y: float = Field(ge=0.0)
+    truncated: bool
+    truncated_graphemes: int = Field(ge=0)
+    lines: list[TextLayoutLine] = Field(default_factory=list)
+
+
+class TextLayoutBatchRequest(BaseSchema):
+    items: list[TextEntity] = Field(default_factory=list, max_length=1000)
+
+
+class TextNodeLayoutItem(BaseSchema):
+    id: str = Field(min_length=1)
+    ok: bool
+    font_status: Literal["resolved", "missing", "version_mismatch"]
+    layout: TextLayoutResult | None = None
+    unsupported_characters: list[UnsupportedCharItem] = Field(default_factory=list)
+    unsupported_features: list[str] = Field(default_factory=list)
+    warnings: list[ApiWarning] = Field(default_factory=list)
+    error_code: str | None = None
+    message: str = ""
+
+
+class TextNodeLayoutBatchResponse(BaseSchema):
+    items: list[TextNodeLayoutItem] = Field(default_factory=list)
+    elapsed_ms: float = Field(ge=0.0)
+
+
+class TextRenderPreviewRequest(BaseSchema):
+    entity: TextEntity
+    scale: float = Field(default=1.0, ge=0.25, le=4.0)

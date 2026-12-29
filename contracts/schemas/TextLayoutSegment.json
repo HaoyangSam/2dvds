@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "is_ellipsis": {
+      "default": false,
+      "title": "Is Ellipsis",
+      "type": "boolean"
+    },
+    "source_end_char": {
+      "minimum": 0,
+      "title": "Source End Char",
+      "type": "integer"
+    },
+    "source_start_char": {
+      "minimum": 0,
+      "title": "Source Start Char",
+      "type": "integer"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    },
+    "width_px": {
+      "minimum": 0.0,
+      "title": "Width Px",
+      "type": "number"
+    },
+    "x_offset": {
+      "title": "X Offset",
+      "type": "number"
+    }
+  },
+  "required": [
+    "text",
+    "x_offset",
+    "width_px",
+    "source_start_char",
+    "source_end_char"
+  ],
+  "title": "TextLayoutSegment",
+  "type": "object"
+}

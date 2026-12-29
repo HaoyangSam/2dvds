@@ -9,13 +9,18 @@ from app.schemas.asset import ResourceRef
 from app.schemas.base import BaseSchema
 from app.schemas.geometry import Affine2D, GeometrySize
 from app.schemas.project import ProjectMediaSettings
-from app.schemas.text import ColorValue, TextStyle
+from app.schemas.text import ColorValue, TextHighlightSpan, TextStyle
 
 
 class TextRenderPayload(BaseSchema):
     content: str
     style: TextStyle
     geometry: GeometrySize
+    text_kind: Literal["subtitle", "title", "label", "dialogue"] | None = None
+    box_mode: Literal["fixed", "auto"] | None = None
+    visible_grapheme_count: int | None = Field(default=None, ge=0)
+    highlight: TextHighlightSpan | None = None
+    subtitle_active: bool = True
 
 
 class RenderNode(BaseSchema):

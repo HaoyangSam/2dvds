@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "end_chars": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "End Chars"
+    },
+    "kind": {
+      "const": "typewriter",
+      "default": "typewriter",
+      "title": "Kind",
+      "type": "string"
+    },
+    "start_chars": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Start Chars",
+      "type": "integer"
+    }
+  },
+  "title": "TextTypewriterParams",
+  "type": "object"
+}

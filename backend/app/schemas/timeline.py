@@ -6,6 +6,7 @@ from typing import Annotated, Literal, Union
 from pydantic import Field, model_validator
 
 from .base import BaseSchema, ID_PATTERN
+from .text import ColorValue
 from .time import AudioAnchor, TimeSpan
 
 ExpressionName = Literal[
@@ -142,12 +143,57 @@ class LipSyncTimelineEvent(EventCommonFields):
         return frozenset({"lip_sync"})
 
 
+class TextTypewriterParams(BaseSchema):
+    kind: Literal["typewriter"] = "typewriter"
+    start_chars: int = Field(default=0, ge=0)
+    end_chars: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def check_char_range(self) -> TextTypewriterParams:
+        if self.end_chars is not None and self.end_chars < self.start_chars:
+            raise ValueError("typewriter 的 end_chars 必须大于等于 start_chars（或 None 表示全文长度）")
+        return self
+
+
+class TextHighlightParams(BaseSchema):
+    kind: Literal["subtitle_highlight"] = "subtitle_highlight"
+    from_char: int = Field(default=0, ge=0)
+    to_char: int = Field(gt=0)
+    color: ColorValue
+
+    @model_validator(mode="after")
+    def check_range(self) -> TextHighlightParams:
+        if self.to_char <= self.from_char:
+            raise ValueError("subtitle_highlight 要求 to_char > from_char")
+        return self
+
+
+class TextTimelineEvent(EventCommonFields):
+    event_kind: Literal["text"] = "text"
+    params: TextTypewriterParams | TextHighlightParams
+
+    def _allowed_param_kinds(self) -> frozenset[str]:
+        return frozenset({"typewriter", "subtitle_highlight"})
+
+    def _expected_channels(self) -> frozenset[str]:
+        return frozenset({"typewriter", "highlight"})
+
+    @model_validator(mode="after")
+    def validate_text_channel(self) -> TextTimelineEvent:
+        if self.channel == "typewriter" and self.params.kind != "typewriter":
+            raise ValueError("channel='typewriter' 必须搭配 params.kind='typewriter'")
+        if self.channel == "highlight" and self.params.kind != "subtitle_highlight":
+            raise ValueError("channel='highlight' 必须搭配 params.kind='subtitle_highlight'")
+        return self
+
+
 TimelineEventEntity = Annotated[
     Union[
         TransformMotionEvent,
         ExpressionTimelineEvent,
         CameraTimelineEvent,
         LipSyncTimelineEvent,
+        TextTimelineEvent,
     ],
     Field(discriminator="event_kind"),
 ]
@@ -157,4 +203,5 @@ TIMELINE_EVENT_MODELS: dict[str, type[EventCommonFields]] = {
     "expression": ExpressionTimelineEvent,
     "camera": CameraTimelineEvent,
     "lip_sync": LipSyncTimelineEvent,
+    "text": TextTimelineEvent,
 }

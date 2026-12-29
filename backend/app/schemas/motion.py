@@ -11,6 +11,7 @@ from .base import BaseSchema, ID_PATTERN
 from .character import COMMAND_ID_PATTERN
 from .persistence import ProjectSnapshotHeader
 from .scene import SceneDefinition
+from .subtitle import AudioAnchorOffsetItem, SubtitleCue
 from .time import TimeSpan
 from .timeline import (
     CameraMotionParams,
@@ -21,16 +22,16 @@ from .timeline import (
     TransformMotionParams,
 )
 
-STAGE3_TIMELINE_EVENT_KINDS = ("motion", "expression", "camera")
+STAGE3_TIMELINE_EVENT_KINDS = ("motion", "expression", "camera", "text")
 
 
 def _validate_stage3_timeline_event_list(events: list[TimelineEventEntity]) -> list[TimelineEventEntity]:
     ids: set[str] = set()
     for ev in events:
         if ev.event_kind not in STAGE3_TIMELINE_EVENT_KINDS:
-            raise ValueError(f"阶段 3 时间轴不支持 event_kind={ev.event_kind}（lip_sync 留待阶段 5）")
+            raise ValueError(f"场景时间轴不支持 event_kind={ev.event_kind}（lip_sync 留待阶段 5）")
         if ev.anchor.anchor_mode != "absolute":
-            raise ValueError("阶段 3 时间轴仅支持 absolute 锚点（audio_relative 留待音频阶段）")
+            raise ValueError("场景时间轴事件仅支持 absolute 锚点（audio_relative 仅用于字幕轨，留待音频阶段）")
         if ev.id in ids:
             raise ValueError(f"时间轴事件 id 重复：{ev.id}")
         ids.add(ev.id)
@@ -284,6 +285,8 @@ class SceneTimelinePreviewRequest(BaseSchema):
 
     scene: SceneDefinition
     timeline_events: list[TimelineEventEntity] = Field(default_factory=list, max_length=20000)
+    subtitle_cues: list[SubtitleCue] | None = None
+    audio_anchor_starts_us: list[AudioAnchorOffsetItem] = Field(default_factory=list)
     time_us: int = Field(default=0, ge=0)
     frame_index: int | None = Field(default=None, ge=0)
     seed: int = 0

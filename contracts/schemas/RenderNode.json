@@ -308,9 +308,50 @@
       "title": "StrokeStyle",
       "type": "object"
     },
+    "TextHighlightSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/ColorValue"
+        },
+        "from_char": {
+          "minimum": 0,
+          "title": "From Char",
+          "type": "integer"
+        },
+        "to_char": {
+          "exclusiveMinimum": 0,
+          "title": "To Char",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "from_char",
+        "to_char",
+        "color"
+      ],
+      "title": "TextHighlightSpan",
+      "type": "object"
+    },
     "TextRenderPayload": {
       "additionalProperties": false,
       "properties": {
+        "box_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "fixed",
+                "auto"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Box Mode"
+        },
         "content": {
           "title": "Content",
           "type": "string"
@@ -318,8 +359,55 @@
         "geometry": {
           "$ref": "#/$defs/GeometrySize"
         },
+        "highlight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextHighlightSpan"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "style": {
           "$ref": "#/$defs/TextStyle"
+        },
+        "subtitle_active": {
+          "default": true,
+          "title": "Subtitle Active",
+          "type": "boolean"
+        },
+        "text_kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "subtitle",
+                "title",
+                "label",
+                "dialogue"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text Kind"
+        },
+        "visible_grapheme_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Visible Grapheme Count"
         }
       },
       "required": [

@@ -1,0 +1,358 @@
+{
+  "$defs": {
+    "ApiWarning": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "suggestion": {
+          "default": "",
+          "title": "Suggestion",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ApiWarning",
+      "type": "object"
+    },
+    "TextLayoutLine": {
+      "additionalProperties": false,
+      "properties": {
+        "is_truncated": {
+          "default": false,
+          "title": "Is Truncated",
+          "type": "boolean"
+        },
+        "line_index": {
+          "minimum": 0,
+          "title": "Line Index",
+          "type": "integer"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/TextLayoutSegment"
+          },
+          "title": "Segments",
+          "type": "array"
+        },
+        "source_end_char": {
+          "minimum": 0,
+          "title": "Source End Char",
+          "type": "integer"
+        },
+        "source_start_char": {
+          "minimum": 0,
+          "title": "Source Start Char",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "width_px": {
+          "minimum": 0.0,
+          "title": "Width Px",
+          "type": "number"
+        },
+        "x_offset": {
+          "title": "X Offset",
+          "type": "number"
+        },
+        "y_offset": {
+          "title": "Y Offset",
+          "type": "number"
+        }
+      },
+      "required": [
+        "line_index",
+        "text",
+        "source_start_char",
+        "source_end_char",
+        "x_offset",
+        "y_offset",
+        "width_px"
+      ],
+      "title": "TextLayoutLine",
+      "type": "object"
+    },
+    "TextLayoutResult": {
+      "additionalProperties": false,
+      "properties": {
+        "content_height_px": {
+          "minimum": 0.0,
+          "title": "Content Height Px",
+          "type": "number"
+        },
+        "content_width_px": {
+          "minimum": 0.0,
+          "title": "Content Width Px",
+          "type": "number"
+        },
+        "layout_height": {
+          "minimum": 0.0,
+          "title": "Layout Height",
+          "type": "number"
+        },
+        "layout_width": {
+          "minimum": 0.0,
+          "title": "Layout Width",
+          "type": "number"
+        },
+        "line_count": {
+          "minimum": 0,
+          "title": "Line Count",
+          "type": "integer"
+        },
+        "line_height_px": {
+          "exclusiveMinimum": 0.0,
+          "title": "Line Height Px",
+          "type": "number"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/TextLayoutLine"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "overflow_px_x": {
+          "minimum": 0.0,
+          "title": "Overflow Px X",
+          "type": "number"
+        },
+        "overflow_px_y": {
+          "minimum": 0.0,
+          "title": "Overflow Px Y",
+          "type": "number"
+        },
+        "overflow_x": {
+          "title": "Overflow X",
+          "type": "boolean"
+        },
+        "overflow_y": {
+          "title": "Overflow Y",
+          "type": "boolean"
+        },
+        "overflowed": {
+          "title": "Overflowed",
+          "type": "boolean"
+        },
+        "rendered_grapheme_count": {
+          "minimum": 0,
+          "title": "Rendered Grapheme Count",
+          "type": "integer"
+        },
+        "total_grapheme_count": {
+          "minimum": 0,
+          "title": "Total Grapheme Count",
+          "type": "integer"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        },
+        "truncated_graphemes": {
+          "minimum": 0,
+          "title": "Truncated Graphemes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "layout_width",
+        "layout_height",
+        "content_width_px",
+        "content_height_px",
+        "line_height_px",
+        "line_count",
+        "total_grapheme_count",
+        "rendered_grapheme_count",
+        "overflow_x",
+        "overflow_y",
+        "overflowed",
+        "overflow_px_x",
+        "overflow_px_y",
+        "truncated",
+        "truncated_graphemes"
+      ],
+      "title": "TextLayoutResult",
+      "type": "object"
+    },
+    "TextLayoutSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "is_ellipsis": {
+          "default": false,
+          "title": "Is Ellipsis",
+          "type": "boolean"
+        },
+        "source_end_char": {
+          "minimum": 0,
+          "title": "Source End Char",
+          "type": "integer"
+        },
+        "source_start_char": {
+          "minimum": 0,
+          "title": "Source Start Char",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "width_px": {
+          "minimum": 0.0,
+          "title": "Width Px",
+          "type": "number"
+        },
+        "x_offset": {
+          "title": "X Offset",
+          "type": "number"
+        }
+      },
+      "required": [
+        "text",
+        "x_offset",
+        "width_px",
+        "source_start_char",
+        "source_end_char"
+      ],
+      "title": "TextLayoutSegment",
+      "type": "object"
+    },
+    "TextNodeLayoutItem": {
+      "additionalProperties": false,
+      "properties": {
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "font_status": {
+          "enum": [
+            "resolved",
+            "missing",
+            "version_mismatch"
+          ],
+          "title": "Font Status",
+          "type": "string"
+        },
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "layout": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextLayoutResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "message": {
+          "default": "",
+          "title": "Message",
+          "type": "string"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "unsupported_characters": {
+          "items": {
+            "$ref": "#/$defs/UnsupportedCharItem"
+          },
+          "title": "Unsupported Characters",
+          "type": "array"
+        },
+        "unsupported_features": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unsupported Features",
+          "type": "array"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/$defs/ApiWarning"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "ok",
+        "font_status"
+      ],
+      "title": "TextNodeLayoutItem",
+      "type": "object"
+    },
+    "UnsupportedCharItem": {
+      "additionalProperties": false,
+      "properties": {
+        "character": {
+          "title": "Character",
+          "type": "string"
+        },
+        "codepoint": {
+          "minimum": 0,
+          "title": "Codepoint",
+          "type": "integer"
+        },
+        "codepoint_hex": {
+          "pattern": "^U\\+[0-9A-F]{4,6}$",
+          "title": "Codepoint Hex",
+          "type": "string"
+        }
+      },
+      "required": [
+        "character",
+        "codepoint",
+        "codepoint_hex"
+      ],
+      "title": "UnsupportedCharItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "elapsed_ms": {
+      "minimum": 0.0,
+      "title": "Elapsed Ms",
+      "type": "number"
+    },
+    "items": {
+      "items": {
+        "$ref": "#/$defs/TextNodeLayoutItem"
+      },
+      "title": "Items",
+      "type": "array"
+    }
+  },
+  "required": [
+    "elapsed_ms"
+  ],
+  "title": "TextNodeLayoutBatchResponse",
+  "type": "object"
+}
