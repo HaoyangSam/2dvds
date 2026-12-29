@@ -23,6 +23,9 @@ import { CAMERA_TARGET_ID, evaluateTimelineAt, applyExpressionOverrides, validat
 import ScenePreviewKonva from '../scene/ScenePreviewKonva.tsx';
 import SubtitleTrackTab from './SubtitleTrackTab.tsx';
 import type { SubtitleTrackDraft } from '../text/subtitleDraftModel.ts';
+import AudioTrackTab from './AudioTrackTab.tsx';
+import { VISEME_VALUES } from '../audio/audioModel.ts';
+import { buildAudioAnchorStartMap } from '../audio/audioTrackDraftModel.ts';
 
 export interface MotionEditorHandle {
   save: () => Promise<boolean>;
@@ -97,7 +100,8 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
   const [draft, setDraft] = useState<SceneTimelineDraft | null>(null);
   const [committed, setCommitted] = useState<SceneTimelineDraft | null>(null);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
-  const [newKind, setNewKind] = useState<'motion' | 'expression' | 'camera' | 'text'>('motion');
+  const [newKind, setNewKind] = useState<'motion' | 'expression' | 'camera' | 'text' | 'lip_sync'>('motion');
+  const [sceneAudioClips, setSceneAudioClips] = useState<import('../../api/types.ts').AudioClipView[]>([]);
   const [newTarget, setNewTarget] = useState<string>('');
   const [newChannel, setNewChannel] = useState<'position' | 'rotation' | 'scale' | 'opacity' | 'typewriter' | 'highlight'>('position');
   const [saving, setSaving] = useState(false);
@@ -197,6 +201,10 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
     }
     setCharactersById((prev) => ({ ...prev, ...nextChars }));
     setEmByChar((prev) => ({ ...prev, ...nextMaps }));
+    try {
+      const at = await api.getAudioTrack(project.id, sid);
+      setSceneAudioClips(at.clips);
+    } catch { setSceneAudioClips([]); }
   }, [api, project.id, applyLoaded]);
 
   useEffect(() => {
@@ -342,11 +350,13 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
   const fpsNum = project.settings.fps_num;
   const fpsDen = project.settings.fps_den;
 
+  const audioAnchorMap = useMemo(() => buildAudioAnchorStartMap(sceneAudioClips), [sceneAudioClips]);
+
   const overlapInfo = useMemo(() => {
     if (!draft || !scene) return { hardIds: new Set<string>(), warningIds: new Set<string>(), code: null as string | null };
-    const check = validateSceneTimelineClient(scene.nodes, draft.events, fpsNum, fpsDen);
+    const check = validateSceneTimelineClient(scene.nodes, draft.events, fpsNum, fpsDen, audioAnchorMap);
     return { hardIds: new Set(check.ok ? [] : check.code === 'TIMELINE_OVERLAP_CONFLICT' ? check.conflictEventIds : []), warningIds: new Set(check.warningConflictIds), code: check.code };
-  }, [draft, scene, fpsNum, fpsDen]);
+  }, [draft, scene, fpsNum, fpsDen, audioAnchorMap]);
 
   const maxDuration = Math.max(1_000_000, draft?.duration_us ?? 0, ...(draft?.events ?? []).map((ev) => {
     if (ev.span.mode === 'microsecond') return ev.span.start_us + ev.span.duration_us;
@@ -368,7 +378,18 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
   const addEvent = () => {
     if (!scene || !draft) return;
     const dur = 1_000_000;
-    if (newKind === 'motion') {
+    if (newKind === 'lip_sync') {
+      const charNodes = scene.nodes.filter((n) => n.node_kind === 'character_instance');
+      const targetId = newTarget && charNodes.some((n) => n.node_id === newTarget) ? newTarget : charNodes[0]?.node_id;
+      if (!targetId) { message.warning('请先在场景中放置角色实例（character_instance）后再添加 lip_sync 嘴型事件'); return; }
+      const ev: EvalTimelineEvent = {
+        id: makeEvtId(), target_instance_id: targetId, track_id: 'trk_lip_sync', channel: 'lip_sync',
+        span: { mode: 'microsecond', start_us: 0, duration_us: dur }, anchor: { anchor_mode: 'absolute' }, priority: 0, allow_overlap: false, easing: 'linear', event_kind: 'lip_sync', params: { kind: 'lip_sync', viseme: 'A' },
+      };
+      const res = addTimelineEventToDraft(draft, ev);
+      applyDraft({ ...res.next, duration_us: Math.max(draft.duration_us, dur) }, null, '添加 lip_sync 事件');
+      setSelectedEventId(res.eventId);
+    } else if (newKind === 'motion') {
       const targetId = newTarget && scene.nodes.some((n) => n.node_id === newTarget) ? newTarget : (scene.nodes[0]?.node_id ?? '');
       if (!targetId) { message.warning('场景内暂无节点，请先在场景资产页添加节点'); return; }
       const ch = newChannel;
@@ -449,10 +470,10 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
                   <Select size="small" value={newKind} style={{ width: 135 }} onChange={(v) => {
                     setNewKind(v);
                     if (v === 'camera') setNewTarget(CAMERA_TARGET_ID);
-                    else if (v === 'expression') setNewTarget(scene.nodes.find((n) => n.node_kind === 'character_instance')?.node_id ?? '');
+                    else if (v === 'expression' || v === 'lip_sync') setNewTarget(scene.nodes.find((n) => n.node_kind === 'character_instance')?.node_id ?? '');
                     else if (v === 'text') { setNewTarget(scene.nodes.find((n) => n.node_kind === 'text')?.node_id ?? ''); setNewChannel('typewriter'); }
                     else setNewChannel('position');
-                  }} options={[{ value: 'motion', label: 'motion 运动' }, { value: 'expression', label: 'expression 表情' }, { value: 'camera', label: 'camera 镜头' }, { value: 'text', label: 'text 文字' }]} data-testid="new-event-kind-select" />
+                  }} options={[{ value: 'motion', label: 'motion 运动' }, { value: 'expression', label: 'expression 表情' }, { value: 'camera', label: 'camera 镜头' }, { value: 'text', label: 'text 文字' }, { value: 'lip_sync', label: 'lip_sync 嘴型' }]} data-testid="new-event-kind-select" />
                   {newKind === 'motion' && (
                     <Select size="small" value={newChannel} style={{ width: 110 }} onChange={setNewChannel} options={['position', 'rotation', 'scale', 'opacity'].map((c) => ({ value: c, label: c }))} data-testid="new-event-channel-select" />
                   )}
@@ -461,7 +482,7 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
                   )}
                   {newKind !== 'camera' && (
                     <Select size="small" style={{ width: 180 }} value={newTarget || undefined} placeholder="选择目标" onChange={setNewTarget} data-testid="new-event-target-select"
-                      options={scene.nodes.filter((n) => newKind === 'text' ? n.node_kind === 'text' : (newKind === 'motion' || n.node_kind === 'character_instance')).map((n) => ({ value: n.node_id, label: `${n.name} (${n.node_kind})` }))} />
+                      options={scene.nodes.filter((n) => (newKind === 'text' ? n.node_kind === 'text' : ((newKind === 'expression' || newKind === 'lip_sync') ? n.node_kind === 'character_instance' : (newKind === 'motion' || n.node_kind === 'character_instance')))).map((n) => ({ value: n.node_id, label: `${n.name} (${n.node_kind})` }))} />
                   )}
                   <Button size="small" type="primary" onClick={addEvent} data-testid="add-timeline-event-btn">添加事件</Button>
                 </Space>
@@ -648,6 +669,36 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
                       </Space>
                     )}
 
+                    {selectedEv.event_kind === 'lip_sync' && (
+                      <Space wrap size={6}>
+                        <span style={{ fontSize: 12 }}>目标视素 viseme：</span>
+                        <Select size="small" style={{ width: 130 }} value={selectedEv.params.viseme ?? 'A'} onChange={(v) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({ ...ev, params: { kind: 'lip_sync', viseme: v } })), null, '改 lip_sync 视素')} options={VISEME_VALUES.map((v) => ({ value: v, label: v }))} data-testid="ev-param-viseme" />
+                      </Space>
+                    )}
+                    <Space wrap size={6}>
+                      <span style={{ fontSize: 12 }}>锚点模式：</span>
+                      <Select
+                        size="small" style={{ width: 200 }} value={selectedEv.anchor?.anchor_mode ?? 'absolute'}
+                        onChange={(m) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({
+                          ...ev,
+                          anchor: { anchor_mode: m, audio_clip_instance_id: m === 'audio_relative' ? (ev.anchor?.audio_clip_instance_id ?? sceneAudioClips[0]?.clip_instance_id ?? null) : null, offset_us: ev.anchor?.offset_us ?? 0 },
+                        })), null, '改事件锚点模式')}
+                        options={[{ value: 'absolute', label: 'absolute 绝对时间' }, { value: 'audio_relative', label: 'audio_relative 音频相对' }]}
+                        data-testid="ev-anchor-mode-select"
+                      />
+                      {selectedEv.anchor?.anchor_mode === 'audio_relative' && (
+                        <>
+                          <Select
+                            size="small" style={{ width: 230 }} placeholder="绑定真实音频片段"
+                            value={selectedEv.anchor.audio_clip_instance_id ?? undefined}
+                            onChange={(cid) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({ ...ev, anchor: { anchor_mode: 'audio_relative', audio_clip_instance_id: cid, offset_us: ev.anchor?.offset_us ?? 0 } })), null, '改事件音频锚点')}
+                            options={sceneAudioClips.map((ac) => ({ value: ac.clip_instance_id, label: `${ac.label || ac.clip_instance_id.slice(0, 12)}（起点 ${(ac.start_us / 1e6).toFixed(3)}s）` }))}
+                            data-testid="event-anchor-clip-select"
+                          />
+                          <InputNumber size="small" addonBefore="锚点偏移µs" value={selectedEv.anchor.offset_us ?? 0} onChange={(v) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({ ...ev, anchor: { anchor_mode: 'audio_relative', audio_clip_instance_id: ev.anchor?.audio_clip_instance_id ?? sceneAudioClips[0]?.clip_instance_id ?? null, offset_us: Math.trunc(v ?? 0) } })), null, '改锚点偏移')} data-testid="ev-anchor-offset-us" style={{ width: 185 }} />
+                        </>
+                      )}
+                    </Space>
                     <Space wrap size={6}>
                       <span style={{ fontSize: 12 }}>缓动：</span>
                       <Select size="small" style={{ width: 130 }} value={selectedEv.easing ?? 'linear'} onChange={(v) => applyDraft(patchTimelineEventInDraft(draft, selectedEv.id, (ev) => ({ ...ev, easing: v })), null, '改缓动')} options={['linear', 'ease_in_out', 'ease_out'].map((e) => ({ value: e, label: e }))} data-testid="ev-easing-select" />
@@ -694,7 +745,7 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
                     width={scene.width} height={scene.height} bgColor={scene.background_color} camera={scene.camera}
                     nodes={scene.nodes} charactersById={charactersById} expressionMapsByChar={emByChar}
                     timelineEvents={draft.events} media={project.settings}
-                    previewTimeUs={previewTimeUs} useTimelinePreview={true} projectFonts={projectFonts}
+                    previewTimeUs={previewTimeUs} useTimelinePreview={true} projectFonts={projectFonts} audioAnchorStartsUs={audioAnchorMap}
                     selectedNodeId={selectedEventId && draft.events.find((e) => e.id === selectedEventId)?.target_instance_id !== CAMERA_TARGET_ID ? draft.events.find((e) => e.id === selectedEventId)?.target_instance_id ?? null : null}
                     onSelectNode={(nid) => {
                       if (!nid) return;
@@ -1332,7 +1383,7 @@ interface MotionExpressionPageProps {
 
 export default function MotionExpressionPage(props: MotionExpressionPageProps) {
   const { project, isActive, onRegisterActiveEditor, onDirtyChange } = props;
-  const [tabKey, setTabKey] = useState<'timeline' | 'presets' | 'expressions' | 'subtitles'>('timeline');
+  const [tabKey, setTabKey] = useState<'timeline' | 'presets' | 'expressions' | 'subtitles' | 'audio'>('timeline');
   const [projectFonts, setProjectFonts] = useState<ProjectFontItem[]>([]);
   useEffect(() => {
     if (!project) { setProjectFonts([]); return; }
@@ -1349,7 +1400,7 @@ export default function MotionExpressionPage(props: MotionExpressionPageProps) {
     setDirtyMap((prev) => (prev[key] === d ? prev : { ...prev, [key]: d }));
   }, []);
 
-  const anyDirty = Boolean(dirtyMap.timeline || dirtyMap.presets || dirtyMap.expressions || dirtyMap.subtitles);
+  const anyDirty = Boolean(dirtyMap.timeline || dirtyMap.presets || dirtyMap.expressions || dirtyMap.subtitles || dirtyMap.audio);
   useEffect(() => { onDirtyChange(anyDirty); }, [anyDirty, onDirtyChange]);
 
   const masterHandle = useMemo<MotionEditorHandle>(() => ({
@@ -1379,12 +1430,13 @@ export default function MotionExpressionPage(props: MotionExpressionPageProps) {
     <div data-testid="motion-expression-page">
       <Tabs
         activeKey={tabKey}
-        onChange={(k) => setTabKey(k as 'timeline' | 'presets' | 'expressions' | 'subtitles')}
+        onChange={(k) => setTabKey(k as 'timeline' | 'presets' | 'expressions' | 'subtitles' | 'audio')}
         items={[
           { key: 'timeline', label: '场景时间轴' },
           { key: 'presets', label: '动作模板库' },
           { key: 'expressions', label: '角色表情映射' },
           { key: 'subtitles', label: '字幕轨' },
+          { key: 'audio', label: '音频轨' },
         ]}
       />
       <div style={{ display: tabKey === 'timeline' ? 'block' : 'none' }} data-testid="tab-pane-timeline">
@@ -1426,6 +1478,16 @@ export default function MotionExpressionPage(props: MotionExpressionPageProps) {
             history={props.emHistory}
             onHandle={(h) => { handlesRef.current.expressions = h; }}
             onDirtyReport={(d) => setDirtyFor('expressions', d)}
+          />
+        )}
+      </div>
+      <div style={{ display: tabKey === 'audio' ? 'block' : 'none' }} data-testid="tab-pane-audio">
+        {project && (
+          <AudioTrackTab
+            api={props.api} project={project} isVisible={tabKey === 'audio'} projectFonts={projectFonts}
+            onHandle={(h) => { handlesRef.current.audio = h; }}
+            onDirtyReport={(d) => setDirtyFor('audio', d)}
+            onOpenScenes={props.onOpenScenes}
           />
         )}
       </div>

@@ -7,6 +7,7 @@ import {
   Modal,
   Popconfirm,
   Space,
+  Select,
   Table,
   Tag,
   Tooltip,
@@ -24,6 +25,7 @@ import type {
   ProjectEntity,
 } from '../../api/types.ts';
 import { useAssetPreviewBlob } from './useAssetPreviewBlob.ts';
+import AudioWaveformModal from './AudioWaveformModal.tsx';
 
 function AssetThumb({ api, projectId, item }: { api: ApiClient; projectId: string; item: AssetLibraryItem }) {
   const { objectUrl } = useAssetPreviewBlob(`${item.asset_id}:${item.current_revision}:${item.sha256.slice(0, 12)}`, api.assetContentUrl(projectId, item.asset_id, item.current_revision));
@@ -50,6 +52,8 @@ export default function AssetLibraryPage({ api, project }: Props) {
   const [refsModal, setRefsModal] = useState<{ item: AssetLibraryItem; data: AssetReferencesResponse } | null>(null);
   const [versionsModal, setVersionsModal] = useState<{ item: AssetLibraryItem; data: AssetVersionListResponse } | null>(null);
   const [editModal, setEditModal] = useState<{ item: AssetLibraryItem; name: string; tags: string } | null>(null);
+  const [assetTypeFilter, setAssetTypeFilter] = useState<'image' | 'audio'>('image');
+  const [audioWaveItem, setAudioWaveItem] = useState<AssetLibraryItem | null>(null);
 
   const projectIdRef = useRef<string | null>(null);
   projectIdRef.current = project?.id ?? null;
@@ -59,7 +63,7 @@ export default function AssetLibraryPage({ api, project }: Props) {
       if (!project) return;
       setLoading(true);
       try {
-        const res = await api.listAssets(project.id, { asset_type: 'image', q: query.trim() || undefined, offset: (p - 1) * 12, limit: 12 });
+        const res = await api.listAssets(project.id, { asset_type: assetTypeFilter, q: query.trim() || undefined, offset: (p - 1) * 12, limit: 12 });
         setItems(res.items);
         setTotal(res.total);
       } catch (err) {
@@ -68,14 +72,14 @@ export default function AssetLibraryPage({ api, project }: Props) {
         setLoading(false);
       }
     },
-    [api, project, page, q],
+    [api, project, page, q, assetTypeFilter],
   );
 
   useEffect(() => {
     void refresh(1, '');
     setPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project?.id]);
+  }, [project?.id, assetTypeFilter]);
 
   const handleUpload = async (file: File) => {
     if (!project) return;
@@ -87,6 +91,22 @@ export default function AssetLibraryPage({ api, project }: Props) {
       setPage(1);
     } catch (err) {
       Modal.error({ title: '图片素材导入失败', content: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAudioUpload = async (file: File) => {
+    if (!project) return;
+    setBusyId('audio-upload');
+    try {
+      const res = await api.importAudioAsset(project.id, file);
+      message.success(res.deduplicated ? `音频字节完全相同，已复用原素材（${res.asset.name}）` : `已导入音频素材「${res.asset.name}」（v${res.asset.current_revision}）`);
+      setAssetTypeFilter('audio');
+      await refresh(1, q);
+      setPage(1);
+    } catch (err) {
+      Modal.error({ title: '音频素材导入失败', content: err instanceof Error ? err.message : String(err) });
     } finally {
       setBusyId(null);
     }
@@ -166,7 +186,7 @@ export default function AssetLibraryPage({ api, project }: Props) {
   };
 
   const columns = [
-    { title: '预览', width: 70, render: (_: unknown, r: AssetLibraryItem) => <AssetThumb api={api} projectId={project!.id} item={r} /> },
+    { title: '预览', width: 70, render: (_: unknown, r: AssetLibraryItem) => r.asset_type === 'audio' ? <Tag color="purple">音频</Tag> : <AssetThumb api={api} projectId={project!.id} item={r} /> },
     {
       title: '名称',
       render: (_: unknown, r: AssetLibraryItem) => (
@@ -177,9 +197,11 @@ export default function AssetLibraryPage({ api, project }: Props) {
       ),
     },
     {
-      title: '尺寸 / 格式',
-      width: 130,
-      render: (_: unknown, r: AssetLibraryItem) => (
+      title: '尺寸 / 格式 / 音频参数',
+      width: 220,
+      render: (_: unknown, r: AssetLibraryItem) => r.asset_type === 'audio' ? (
+        <AudioAssetMetaText api={api} projectId={project!.id} item={r} />
+      ) : (
         <span>{r.width ?? '?'}×{r.height ?? '?'} · {r.mime_type.replace('image/', '')}</span>
       ),
     },
@@ -204,7 +226,10 @@ export default function AssetLibraryPage({ api, project }: Props) {
       width: 320,
       render: (_: unknown, r: AssetLibraryItem) => (
         <Space size={4} wrap>
-          <Upload accept=".png,.jpg,.jpeg,.webp" showUploadList={false} beforeUpload={(file) => { void handleReplace(r, file as unknown as File); return false; }}>
+          {r.asset_type === 'audio' && (
+            <Button size="small" type="primary" onClick={() => setAudioWaveItem(r)} data-testid={`audio-preview-open-btn-${r.asset_id}`}>试听与波形</Button>
+          )}
+          <Upload accept={r.asset_type === 'audio' ? '.wav,.mp3' : '.png,.jpg,.jpeg,.webp'} showUploadList={false} beforeUpload={(file) => { void handleReplace(r, file as unknown as File); return false; }}>
             <Button size="small" loading={busyId === r.asset_id} data-testid={`asset-replace-btn-${r.asset_id}`}>替换为新版本</Button>
           </Upload>
           <Button
@@ -238,6 +263,9 @@ export default function AssetLibraryPage({ api, project }: Props) {
           <Upload accept=".png,.jpg,.jpeg,.webp" showUploadList={false} beforeUpload={(file) => { void handleUpload(file as unknown as File); return false; }}>
             <Button type="primary" icon={<UploadOutlined />} loading={busyId === 'upload'} data-testid="asset-upload-btn">上传图片素材</Button>
           </Upload>
+          <Upload accept=".wav,.mp3" showUploadList={false} beforeUpload={(file) => { void handleAudioUpload(file as unknown as File); return false; }}>
+            <Button icon={<UploadOutlined />} loading={busyId === 'audio-upload'} data-testid="audio-asset-upload-btn">上传音频素材</Button>
+          </Upload>
           <Button icon={<SafetyCertificateOutlined />} onClick={() => void handleIntegrity()} data-testid="asset-integrity-btn">缺失/哈希完整性检查</Button>
           <Button icon={<ReloadOutlined />} onClick={() => void refresh(page, q)}>刷新</Button>
         </Space>
@@ -260,7 +288,15 @@ export default function AssetLibraryPage({ api, project }: Props) {
             data-testid="asset-search-input"
           />
           <Button onClick={() => { setPage(1); void refresh(1, q); }}>搜索</Button>
-          <Typography.Text type="secondary">共 {total} 个图片素材</Typography.Text>
+          <Select
+            size="small"
+            style={{ width: 120 }}
+            value={assetTypeFilter}
+            onChange={(v) => setAssetTypeFilter(v as 'image' | 'audio')}
+            data-testid="asset-type-filter"
+            options={[{ value: 'image', label: '图片素材' }, { value: 'audio', label: '音频素材' }]}
+          />
+          <Typography.Text type="secondary" data-testid="asset-total-label">{assetTypeFilter === 'image' ? `共 ${total} 个图片素材` : `共 ${total} 个音频素材`}</Typography.Text>
         </Space>
 
         <Table
@@ -326,6 +362,41 @@ export default function AssetLibraryPage({ api, project }: Props) {
           <Input addonBefore="标签(逗号分隔)" value={editModal?.tags ?? ''} onChange={(e) => editModal && setEditModal({ ...editModal, tags: e.target.value })} />
         </Space>
       </Modal>
+
+      {audioWaveItem && project && (
+        <AudioWaveformModal
+          api={api}
+          projectId={project.id}
+          item={audioWaveItem}
+          onClose={() => setAudioWaveItem(null)}
+        />
+      )}
     </Card>
+  );
+}
+
+function AudioAssetMetaText({ api, projectId, item }: { api: ApiClient; projectId: string; item: AssetLibraryItem }) {
+  const [text, setText] = useState('音频加载中…');
+  const [meta, setMeta] = useState<{ duration_us: number; sample_rate: number; channels: number; format: string } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void api.getAudioMeta(projectId, item.asset_id, item.current_revision, 64)
+      .then((m) => {
+        if (cancelled) return;
+        setMeta(m);
+        setText(`${(m.duration_us / 1_000_000).toFixed(3)} s · ${m.sample_rate} Hz · ${m.channels} 声道 · ${m.format.toUpperCase()}`);
+      })
+      .catch((e) => { if (!cancelled) setText(`元数据读取失败：${e instanceof Error ? e.message : String(e)}`); });
+    return () => { cancelled = true; };
+  }, [api, projectId, item.asset_id, item.current_revision]);
+  return (
+    <span
+      data-testid={`audio-asset-meta-${item.asset_id}`}
+      data-duration-us={meta?.duration_us ?? item.duration_us ?? ''}
+      data-sample-rate={meta?.sample_rate ?? item.sample_rate ?? ''}
+      data-channels={meta?.channels ?? item.channels ?? ''}
+    >
+      {text}
+    </span>
   );
 }

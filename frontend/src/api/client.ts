@@ -1,5 +1,5 @@
 /** 统一前端 API 客户端（1A-4）：request_id 透传、ErrorResponse 解析、warnings 回调、超时控制。 */
-import type {
+import type { AudioMetaView, AudioTrackView, SaveAudioTrackPayload, SaveAudioTrackResultData, AudioTrackSnapshotStatusView, AudioAdaptersStatusView,
   AppRuntimeSettings,
   AppRuntimeSettingsPatch,
   AssetImportResult,
@@ -775,5 +775,47 @@ export class ApiClient {
     const cd = response.headers.get('Content-Disposition') ?? '';
     const m = /filename="?([^";]+)"?/.exec(cd);
     return { text, filename: m ? m[1] : `${sceneId}.srt` };
+  }
+
+  // ---- 阶段 5：音频素材、音频轨、快照状态与模型接口预留 ----
+
+  importAudioAsset(projectId: string, file: File, tags: string[] = []): Promise<AssetImportResult> {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    if (tags.length) form.append('tags', tags.join(','));
+    return this.request<AssetImportResult>('POST', `/projects/${projectId}/assets/import-audio`, form);
+  }
+
+  getAudioMeta(projectId: string, assetId: string, assetRevision?: number, waveformBuckets = 128): Promise<AudioMetaView> {
+    const qs = new URLSearchParams();
+    if (assetRevision != null) qs.set('asset_revision', String(assetRevision));
+    qs.set('waveform_buckets', String(waveformBuckets));
+    return this.request<AudioMetaView>('GET', `/projects/${projectId}/assets/${assetId}/audio-meta?${qs.toString()}`);
+  }
+
+  getAudioTrack(projectId: string, sceneId: string): Promise<AudioTrackView> {
+    return this.request<AudioTrackView>('GET', `/projects/${projectId}/scenes/${sceneId}/audio-track`);
+  }
+
+  saveAudioTrack(projectId: string, sceneId: string, body: SaveAudioTrackPayload): Promise<SaveAudioTrackResultData> {
+    return this.request<SaveAudioTrackResultData>('PUT', `/projects/${projectId}/scenes/${sceneId}/audio-track`, body);
+  }
+
+  getAudioTrackSnapshotStatus(projectId: string, sceneId: string): Promise<AudioTrackSnapshotStatusView> {
+    return this.request<AudioTrackSnapshotStatusView>('GET', `/projects/${projectId}/scenes/${sceneId}/audio-track/snapshot-status`);
+  }
+
+  retryAudioTrackSnapshot(projectId: string, sceneId: string): Promise<AudioTrackSnapshotStatusView> {
+    return this.request<AudioTrackSnapshotStatusView>('POST', `/projects/${projectId}/scenes/${sceneId}/audio-track/snapshot-retry`);
+  }
+
+  getAudioAdapters(): Promise<AudioAdaptersStatusView> {
+    return this.request<AudioAdaptersStatusView>('GET', `/audio-adapters`);
+  }
+
+  async fetchAssetBinary(projectId: string, assetId: string, assetRevision?: number): Promise<ArrayBuffer> {
+    const resp = await fetch(this.assetContentUrl(projectId, assetId, assetRevision));
+    if (!resp.ok) throw new Error(`音频内容读取失败（HTTP ${resp.status}）`);
+    return resp.arrayBuffer();
   }
 }

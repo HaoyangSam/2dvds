@@ -511,6 +511,9 @@ export interface FontDependencyReport {
 /* ---------------- 阶段 2：素材库 ---------------- */
 
 export interface AssetLibraryItem {
+  duration_us?: number | null;
+  sample_rate?: number | null;
+  channels?: number | null;
   asset_id: string;
   name: string;
   original_filename: string | null;
@@ -1342,4 +1345,104 @@ export interface TextHighlightParamsData {
   from_char: number;
   to_char: number;
   color: ColorValueData;
+}
+
+
+/** 阶段 5：音频元数据视图（与后端 AudioMetaView 对齐） */
+export interface AudioMetaView {
+  asset_id: string;
+  asset_revision: number;
+  format: 'wav' | 'mp3';
+  mime_type: string;
+  duration_us: number;
+  duration_num: number;
+  duration_den: number;
+  total_samples: number;
+  sample_rate: number;
+  channels: number;
+  bit_rate?: number | null;
+  waveform_peaks?: number[] | null;
+  waveform_source: 'backend_pcm' | 'browser_decode';
+}
+
+export interface AudioClipView {
+  clip_instance_id: string;
+  scene_id: string;
+  asset_id: string;
+  asset_revision: number;
+  track_lane: number;
+  start_us: number;
+  duration_us: number;
+  source_offset_sample: number;
+  sample_rate: number;
+  sample_count: number;
+  volume: number;
+  muted: boolean;
+  label: string;
+}
+
+export interface AudioTrackView {
+  scene_id: string;
+  exists: boolean;
+  revision: number;
+  clips: AudioClipView[];
+  duration_hint_us: number;
+  updated_at?: string | null;
+  idempotent_replay?: boolean;
+}
+
+export interface AudioClipInputPayload {
+  clip_instance_id?: string | null;
+  asset_id: string;
+  asset_revision: number;
+  track_lane: number;
+  start_us: number;
+  source_offset_sample: number;
+  sample_rate: number;
+  sample_count: number;
+  volume: number;
+  muted: boolean;
+  label: string;
+}
+
+export interface SaveAudioTrackPayload {
+  base_revision: number;
+  command_id: string;
+  clips: AudioClipInputPayload[];
+  on_remove_anchor?: 'reject' | 'unanchor_to_absolute';
+}
+
+export interface SaveAudioTrackResultData {
+  committed: boolean;
+  snapshot_synced: boolean;
+  idempotent_replay: boolean;
+  revision: number;
+  track: AudioTrackView;
+  warnings: Array<{ code?: string; message?: string }>;
+}
+
+export interface AudioTrackSnapshotStatusView {
+  scene_id: string;
+  relative_path: string;
+  db_revision: number;
+  snapshot_revision?: number | null;
+  file_revision?: number | null;
+  status: 'pending_export' | 'synced' | 'export_failed';
+  content_sha256?: string | null;
+  last_error?: string | null;
+}
+
+export interface AudioAdapterInfoData {
+  kind: 'tts' | 'alignment';
+  adapter_name: string;
+  enabled: boolean;
+  device: 'cpu' | 'cuda' | 'auto';
+  status_message: string;
+  interface_methods: string[];
+  notes: string;
+}
+
+export interface AudioAdaptersStatusView {
+  adapters: AudioAdapterInfoData[];
+  status_message: string;
 }

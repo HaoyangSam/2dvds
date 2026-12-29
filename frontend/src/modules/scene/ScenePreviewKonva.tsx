@@ -6,7 +6,7 @@ import type {
   SceneNode, SubtitleCueData, TextNodeLayoutItem,
 } from '../../api/types.ts';
 import { layeredDepthFirstOrder } from '../../core/transform.ts';
-import { applyExpressionOverrides, evaluateTimelineAt, findOverridesForExpression, type EvalTimelineEvent } from '../motion/sceneEvalModel.ts';
+import { applyExpressionOverrides, applyVisemeOverrides, evaluateTimelineAt, findOverridesForExpression, type EvalTimelineEvent } from '../motion/sceneEvalModel.ts';
 import { cssFontFamilyForProjectFont, resolveNodeTextVisualAt, sceneNodeToTextEntity, type NodeTextVisual } from '../text/textPreviewModel.ts';
 import { graphemeClusters } from '../text/textModel.ts';
 
@@ -292,8 +292,9 @@ export function ScenePreviewKonva(props: ScenePreviewKonvaProps) {
     const evs = props.useTimelinePreview ? props.timelineEvents : [];
     return evaluateTimelineAt(evs, props.nodes, props.camera, {
       timeUs: props.previewTimeUs, fpsNum: props.media.fps_num, fpsDen: props.media.fps_den,
+      audioAnchorStartsUs: props.audioAnchorStartsUs,
     });
-  }, [props.useTimelinePreview, props.timelineEvents, props.nodes, props.camera, props.previewTimeUs, props.media.fps_num, props.media.fps_den]);
+  }, [props.useTimelinePreview, props.timelineEvents, props.nodes, props.camera, props.previewTimeUs, props.media.fps_num, props.media.fps_den, props.audioAnchorStartsUs]);
 
   useEffect(() => {
     const rootGroup = rootGroupRef.current;
@@ -462,7 +463,8 @@ export function ScenePreviewKonva(props: ScenePreviewKonvaProps) {
           const currentExpr = props.useTimelinePreview ? (exprMap.get(node.node_id) ?? node.base_expression) : node.base_expression;
           const mappings = props.expressionMapsByChar[ch.id] ?? [];
           const overrides = findOverridesForExpression(mappings, currentExpr);
-          const overridden = applyExpressionOverrides(ch.components, overrides);
+          const currentViseme = props.useTimelinePreview ? (previewState.visemes.find((v) => v.node_id === node.node_id)?.viseme ?? null) : null;
+          const overridden = currentViseme ? applyVisemeOverrides(applyExpressionOverrides(ch.components, overrides), currentViseme) : applyExpressionOverrides(ch.components, overrides);
           let cx = 0, cy = 0;
           if (ch.components.length > 0) {
             const xs = ch.components.map((c) => c.transform.x);

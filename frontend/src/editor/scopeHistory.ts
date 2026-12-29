@@ -93,3 +93,7 @@ export class HistoryScopeManager<T extends object = Record<string, unknown>> {
 export function subtitleTrackScope(sceneId: string): string {
   return `subtitle_track:${sceneId}`;
 }
+
+export function audioTrackScope(sceneId: string): string {
+  return `audio_track:${sceneId}`;
+}

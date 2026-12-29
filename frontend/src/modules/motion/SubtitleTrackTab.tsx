@@ -86,6 +86,14 @@ export default function SubtitleTrackTab(props: Props) {
     for (const r of anchorRows) if (r.clip_id.trim()) out[r.clip_id.trim()] = Math.trunc(r.start_us);
     return out;
   }, [anchorRows]);
+  const [sceneAudioClips, setSceneAudioClips] = useState<import('../../api/types.ts').AudioClipView[]>([]);
+  const effectiveAnchorMap = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const ac of sceneAudioClips) out[ac.clip_instance_id] = Math.round(ac.start_us);
+    for (const [k, v] of Object.entries(anchorMap)) out[k] = v;
+    return out;
+  }, [sceneAudioClips, anchorMap]);
+
   const anchorOffsetItems = useMemo(
     () => Object.entries(anchorMap).map(([audio_clip_instance_id, start_us]) => ({ audio_clip_instance_id, start_us })),
     [anchorMap],
@@ -144,6 +152,12 @@ export default function SubtitleTrackTab(props: Props) {
     setBindTextNodeId((cur) => (cur && subN.some((n) => n.node_id === cur) ? cur : (subN[0]?.node_id ?? '')));
     setSelectedCueId(track.cues[0]?.cue_id ?? null);
 
+    try {
+      const at = await api.getAudioTrack(project.id, sid);
+      setSceneAudioClips(at.clips);
+    } catch {
+      setSceneAudioClips([]);
+    }
     try {
       const tl = await api.getSceneTimeline(project.id, sid);
       setTimelineEvents(tl.events as unknown as EvalTimelineEvent[]);
@@ -297,8 +311,8 @@ export default function SubtitleTrackTab(props: Props) {
   }, [isVisible, subHandle, onHandle]);
 
   const overlapLocal = useMemo(
-    () => findSubtitleOverlapsLocal(draft?.cues ?? [], fpsNum, fpsDen, anchorMap),
-    [draft?.cues, fpsNum, fpsDen, anchorMap],
+    () => findSubtitleOverlapsLocal(draft?.cues ?? [], fpsNum, fpsDen, effectiveAnchorMap),
+    [draft?.cues, fpsNum, fpsDen, effectiveAnchorMap],
   );
 
   const createDefaultSubtitleNode = async () => {
@@ -572,6 +586,18 @@ export default function SubtitleTrackTab(props: Props) {
                             {c.anchor.anchor_mode === 'audio_relative' && (
                               <Space wrap size={4}>
                                 <Input size="small" addonBefore="clip_id" value={c.anchor.audio_clip_instance_id ?? ''} placeholder="音频片段实例 ID" onChange={(e) => applyDraft(patchCueInDraft(draft!, c.cue_id, (x) => ({ ...x, anchor: { ...x.anchor, audio_clip_instance_id: e.target.value || null } })), `cuecl:${c.cue_id}`, '改音频锚点ID')} data-testid="cue-clip-id" data-cue-id={c.cue_id} style={{ width: 210 }} />
+                                <Select
+                                  size="small"
+                                  style={{ width: 240 }}
+                                  placeholder="绑定场景音频轨片段"
+                                  showSearch
+                                  optionFilterProp="label"
+                                  value={c.anchor.audio_clip_instance_id ?? undefined}
+                                  onChange={(cid) => applyDraft(patchCueInDraft(draft!, c.cue_id, (x) => ({ ...x, anchor: { ...x.anchor, audio_clip_instance_id: cid } })), `cuecl:${c.cue_id}`, '绑定音频片段')}
+                                  options={sceneAudioClips.map((ac) => ({ value: ac.clip_instance_id, label: `${ac.label || ac.clip_instance_id.slice(0, 10)}（起点 ${(ac.start_us / 1e6).toFixed(3)}s）` }))}
+                                  data-testid="subtitle-bind-audio-clip-select"
+                                  data-cue-id={c.cue_id}
+                                />
                                 <InputNumber size="small" addonBefore="偏移µs" value={c.anchor.offset_us} onChange={(v) => applyDraft(patchCueInDraft(draft!, c.cue_id, (x) => ({ ...x, anchor: { ...x.anchor, offset_us: Math.trunc(v ?? 0) } })), `cueoff:${c.cue_id}`, '改音频锚点偏移')} data-testid="cue-offset-us" data-cue-id={c.cue_id} style={{ width: 180 }} />
                               </Space>
                             )}
@@ -636,8 +662,8 @@ export default function SubtitleTrackTab(props: Props) {
               if (!c.enabled || c.span.mode !== 'microsecond') return false;
               if (c.anchor.anchor_mode === 'audio_relative') {
                 const clipId = c.anchor.audio_clip_instance_id ?? '';
-                if (!(clipId in anchorMap)) return false;
-                const s = anchorMap[clipId] + c.anchor.offset_us;
+                if (!(clipId in effectiveAnchorMap)) return false;
+                const s = effectiveAnchorMap[clipId] + c.anchor.offset_us;
                 return s <= previewTimeUs && previewTimeUs < s + c.span.duration_us;
               }
               return c.span.start_us <= previewTimeUs && previewTimeUs < c.span.start_us + c.span.duration_us;
@@ -650,7 +676,7 @@ export default function SubtitleTrackTab(props: Props) {
                 previewTimeUs={previewTimeUs} useTimelinePreview={true}
                 projectFonts={projectFonts}
                 subtitleCues={draft?.cues ?? []}
-                audioAnchorStartsUs={anchorMap}
+                audioAnchorStartsUs={effectiveAnchorMap}
                 interactive={false}
                 stageWidth={880}
                 stageHeight={490}
