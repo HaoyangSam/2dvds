@@ -24,6 +24,45 @@
       "title": "ApiWarning",
       "type": "object"
     },
+    "TextFaceInfo": {
+      "additionalProperties": false,
+      "description": "实际加载的字体字面元信息（用于核对 weight 差异、face_index 与版本差异时的真实字体身份）。",
+      "properties": {
+        "face_index": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Face Index",
+          "type": "integer"
+        },
+        "family_name": {
+          "default": "",
+          "title": "Family Name",
+          "type": "string"
+        },
+        "postscript_name": {
+          "default": "",
+          "title": "Postscript Name",
+          "type": "string"
+        },
+        "registered_weight": {
+          "default": 400,
+          "title": "Registered Weight",
+          "type": "integer"
+        },
+        "requested_weight": {
+          "default": 400,
+          "title": "Requested Weight",
+          "type": "integer"
+        },
+        "subfamily_name": {
+          "default": "",
+          "title": "Subfamily Name",
+          "type": "string"
+        }
+      },
+      "title": "TextFaceInfo",
+      "type": "object"
+    },
     "TextLayoutLine": {
       "additionalProperties": false,
       "properties": {
@@ -242,6 +281,17 @@
           ],
           "default": null,
           "title": "Error Code"
+        },
+        "font_face_info": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextFaceInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "font_status": {
           "enum": [

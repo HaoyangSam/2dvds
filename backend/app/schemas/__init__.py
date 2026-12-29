@@ -156,6 +156,7 @@ from .subtitle import (
     SubtitleTrackView,
 )
 from .text import (
+    TextFaceInfo,
     ColorValue,
     ShadowStyle,
     StrokeStyle,
@@ -375,6 +376,7 @@ SCHEMA_EXPORTS: dict[str, Any] = {
     "TextLayoutResult": TextLayoutResult,
     "TextLayoutBatchRequest": TextLayoutBatchRequest,
     "TextNodeLayoutItem": TextNodeLayoutItem,
+    "TextFaceInfo": TextFaceInfo,
     "TextNodeLayoutBatchResponse": TextNodeLayoutBatchResponse,
     "TextRenderPreviewRequest": TextRenderPreviewRequest,
     "TextHighlightParams": TextHighlightParams,

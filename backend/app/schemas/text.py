@@ -131,10 +131,22 @@ class TextLayoutBatchRequest(BaseSchema):
     items: list[TextEntity] = Field(default_factory=list, max_length=1000)
 
 
+class TextFaceInfo(BaseSchema):
+    """实际加载的字体字面元信息（用于核对 weight 差异、face_index 与版本差异时的真实字体身份）。"""
+
+    family_name: str = ""
+    subfamily_name: str = ""
+    postscript_name: str = ""
+    face_index: int = Field(default=0, ge=0)
+    registered_weight: int = Field(default=400)
+    requested_weight: int = Field(default=400)
+
+
 class TextNodeLayoutItem(BaseSchema):
     id: str = Field(min_length=1)
     ok: bool
     font_status: Literal["resolved", "missing", "version_mismatch"]
+    font_face_info: TextFaceInfo | None = None
     layout: TextLayoutResult | None = None
     unsupported_characters: list[UnsupportedCharItem] = Field(default_factory=list)
     unsupported_features: list[str] = Field(default_factory=list)

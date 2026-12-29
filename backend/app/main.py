@@ -123,6 +123,7 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "SCENE_NODE_REFERENCED_BY_SUBTITLE": 409,
     "FONT_REF_SOURCE_MISMATCH": 422,
     "SUBTITLE_TARGET_NOT_SUBTITLE": 422,
+    "SCENE_ID_MISMATCH": 422,
     "SUBTITLE_OVERLAP_CONFLICT": 409,
     "SUBTITLE_SHIFT_SPAN_MODE_UNSUPPORTED": 422,
     "SUBTITLE_SHIFT_FRAME_EVENT_UNSUPPORTED": 422,
@@ -357,7 +358,9 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     from app.api.v1 import fonts as fonts_routes
     from app.api.v1 import motion as motion_routes
     from app.api.v1 import scenes as scenes_routes
+    from app.api.v1 import subtitles as subtitles_routes
     from app.api.v1 import system as system_routes
+    from app.api.v1 import text as text_routes
 
     app.include_router(fonts_routes.router)
     app.include_router(system_routes.router)
@@ -365,6 +368,8 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     app.include_router(characters_routes.router)
     app.include_router(scenes_routes.router)
     app.include_router(motion_routes.router)
+    app.include_router(text_routes.router)
+    app.include_router(subtitles_routes.router)
 
     # 1B 单端口生产部署：若前端已 npm run build 生成 frontend/dist，则由同一 Uvicorn 进程同时服务静态文件与 /api
     # 仅在 dist 目录已存在时挂载（绝不 mkdir、绝不产生文件系统副作用）；未打包 dist 时后端仍纯 API 模式独立可用
