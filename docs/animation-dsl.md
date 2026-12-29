@@ -1,4 +1,4 @@
-# Animation / Timeline DSL 契约（基础数据模型已定义，执行引擎未实现）
+# Animation / Timeline DSL 契约（基础模型 + 阶段 3 场景时间轴求值引擎已实现）
 
 ## 1A-1 已实现部分
 
@@ -37,7 +37,25 @@
 - 双方均显式 `allow_overlap=True` 时结果仍列出，但 `warning_only=True`（仅提示不视为硬冲突）；否则 `warning_only=False`。
 - 重叠起止以 `RationalValue`（`numerator`/`denominator` 最简分数）返回，例如 30fps 与 29.97fps 混排边界的精确重叠起点，绝不因微秒截断造成误判或漏判。
 
+## 阶段 3 已实现的场景时间轴求值与约束（已实测）
+
+- **存储与解析**：场景时间轴 `scene_timelines.events_json` 与自定义模板 `action_presets.events_json` 存储上述 `TimelineEventEntity` 子集（`motion` / `expression` / `camera`）。同一 `events` 列表内允许 `microsecond` 与 `frame` 两种 `TimeSpan` 模式混排，持久化原 mode 不强制转格式；求值与重叠检测时按项目 `fps_num/fps_den` 用精确分数（`Fraction`）换算起止微秒分数，判半开区间 `[start, end)`。
+- **业务层接入限制（阶段 3 范围）**：
+  - `motion` 目标 `target_instance_id` 必须等于场景内存在的节点 `node_id`；`channel` ∈ `position/rotation/scale/opacity`，`params` 至少指定一个 `target_*` 字段。
+  - `expression` 目标必须为场景中的 `character_instance` 节点（背景/道具返回 `TIMELINE_TARGET_TYPE_MISMATCH`），`params.expression` 限 8 种预设字面量。
+  - `camera` 目标必须 `target_instance_id='scene_camera'`、`channel='camera'`；`params.kind` 支持 `camera_pan`（需 x/y）、`camera_zoom`（需 `target_zoom > 0`）、`camera_shake`（必须显式给整数 `seed`，输出确定性可复现）。
+  - `lip_sync` 事件与 `anchor_mode='audio_relative'` 锚点在阶段 3 时间轴保存与动作模板接口明确拒绝（返回 `TIMELINE_EVENT_KIND_UNSUPPORTED` 或 Schema 422），因为音频/口型链路尚未接入；Schema 模型本身保留这些 1A 定义类型以便后续阶段开放。
+- **重叠冲突与软重叠**：以 `(target_instance_id, channel)` 分组判硬重叠——保存时若存在双方未同时开启 `allow_overlap=True` 的时间重叠，接口返回 `409 TIMELINE_OVERLAP_CONFLICT` 且 `details` 含冲突事件对完整 ID，数据库零写入；不同通道/不同目标重叠合法；双方 `allow_overlap=True` 可保存并返回 `TIMELINE_OVERLAP_WARNING` 软警告。事件列表内 `id` 必须唯一。
+- **求值与插值规则**：
+  - 缓动支持 `linear`、`ease_in_out`、`ease_out`（区间端点 `u=0` 与 `u=1` 精确等于起终点；`u` 由精确 `Fraction` 计算后再转浮点输出）。
+  - motion 采用**状态延续**：事件区间前取静态初值或前序已结束事件终值；区间起点值取「该事件 `start` 时刻已结束事件终值覆盖后的状态」；区间中点按缓动插值；区间结束后保持目标终值。只给部分 `target_*`（如只给 `target_rotation`）时未指定字段继承起点状态值不被清零。
+  - 允许多事件重叠（双方 `allow_overlap=True`）时按 **`priority` 降序 → 事件 `start` 降序 → 事件 `id` 升序** 确定性裁决。
+  - `expression` 事件在 `[start, end)` 内将实例表情设为指定预设，区间外回退场景实例的 `base_expression`；表情映射覆盖随后经 `apply_expression_overrides` 合并到角色部件并反映在 IR `asset_ref` 与 `world_matrix` 中。
+  - `camera` 事件修改相机观察点 `x/y/zoom` 或按 `seed` 生成确定性 `shake` 偏移；场景视图矩阵 `M_view = T(W/2,H/2)·S(zoom)·R(-rot)·T(-cam.x,-cam.y)`。
+- **确定性契约**：`evaluate_timeline_at`（`core/timeline_eval.py`）与 `compile_scene_ir`（`renderers/scene_ir.py`）为纯函数——相同输入两次输出规范化 JSON 的 SHA-256 完全一致，不修改传入的 `events/nodes/camera/scene/角色部件` 对象；前端 `modules/motion/sceneEvalModel.ts` 同构实现共享 `contracts/vectors/timeline_eval_vectors.json`（10 向量）与 `scene_eval_vectors.json`（3 向量），Python/Node 双端断言数值容差 `<1e-6`。
+- **动作模板事件（`ActionPresetEvent`）**：`kind ∈ {motion, expression, camera}`，内嵌相对 `span`（相对模板起点 `0`），不含固定 `id/target_instance_id`；铺入 `instantiate_action_preset` 时按目标节点与游标偏移生成全新唯一事件 `id`（`camera` 事件目标固定 `scene_camera`），只返回新事件列表不修改原草稿或模板。`preset_from_timeline_events` 把选中时间轴片段最早起点归零、各事件时长不变、模板 `duration_us` 取最晚事件终点（向上覆盖）。
+
 ## 后续未实现部分（按原阶段计划）
 
-- 关键帧插值、缓动曲线、动画求值与 GSAP/渲染器驱动（阶段 2/3 动画模块）不在 1A 范围内。
-- 重叠后的自动裁剪、优先级抢占策略属于后续时间轴业务逻辑；1A 内核只负责精确检测与结构化报告。
+- 外部 DSL「秒」字符串到帧/微秒的剧本级编译器、可视化关键帧曲线编辑器、GSAP 驱动渲染与成片逐帧导出留待后续视频制作阶段（当前阶段 3 在浏览器内以请求动画帧/游标位置实时调用求值函数做预览）。
+- 重叠事件的自动裁剪/拆段 UI（当前由用户在时间轴编辑事件中调整起止或时长消除硬重叠，或显式勾选双方 `allow_overlap`）；`lip_sync` 口型状态机与 `audio_relative` 音频对齐随音频阶段开放。

@@ -1,0 +1,351 @@
+{
+  "totalSteps": 21,
+  "passed": 21,
+  "failed": 0,
+  "uncaughtExceptionsCount": 0,
+  "uncaughtExceptions": [],
+  "consoleErrorsCount": 0,
+  "consoleErrors": [],
+  "results": [
+    {
+      "step": "J1-left-nav-exact-6-order",
+      "ok": true,
+      "detail": {
+        "navLabels": [
+          "项目主页",
+          "角色资产",
+          "场景资产",
+          "动作与表情",
+          "视频制作",
+          "素材库"
+        ],
+        "expectedOrder": [
+          "项目主页",
+          "角色资产",
+          "场景资产",
+          "动作与表情",
+          "视频制作",
+          "素材库"
+        ]
+      },
+      "at": "2026-12-29T09:24:46.313Z"
+    },
+    {
+      "step": "J1-video-placeholder-honest-stage5-no-dead-buttons",
+      "ok": true,
+      "detail": {
+        "videoInfo": {
+          "text": "视频制作\n未实现 · 计划阶段 5\n该模块尚未开始业务功能开发（诚实占位，不展示伪造功能或假按钮）\n分镜、字幕文字排版与成片预览导出将在视频制作阶段开放（编码加速偏好可在项目主页提前配置，第 7 阶段生效）。 软件底层数据 Schema、SQLite 事实源、时间/变换内核与撤销历史栈已为该模块预留统一接口。\n返回项目主页",
+          "btns": [
+            "返回项目主页"
+          ],
+          "tag": "未实现 · 计划阶段 5"
+        }
+      },
+      "at": "2026-12-29T09:24:47.089Z"
+    },
+    {
+      "step": "I-create-project-db-v4-schema-v1",
+      "ok": true,
+      "detail": {
+        "projectId": "proj_c847ec096f72484587f31cafe5721c33",
+        "db_schema_version": 4,
+        "schema_version": 1,
+        "fps": "30/1",
+        "projW": 1920,
+        "projH": 1080
+      },
+      "at": "2026-12-29T09:24:49.388Z"
+    },
+    {
+      "step": "J1-five-real-pages-rendered-no-placeholder",
+      "ok": true,
+      "detail": {
+        "项目主页": true,
+        "角色资产": true,
+        "场景资产": true,
+        "动作与表情": true,
+        "素材库": true
+      },
+      "at": "2026-12-29T09:24:53.258Z"
+    },
+    {
+      "step": "C-upload-5-real-images-via-library-ui",
+      "ok": true,
+      "detail": {
+        "count": 5,
+        "ids": {
+          "bg": "asset_d9840ea4f7214ae188659519b802d9c3",
+          "body": "asset_691441ca883e438bbeb32a920936239e",
+          "faceA": "asset_d33fcb8b5aa3491f9727cae3ea4db5db",
+          "faceB": "asset_b47263b5e6cb49ad88ce09eef34b3cc6",
+          "prop": "asset_5aee7027918045bf9cf05042a01fc132"
+        }
+      },
+      "at": "2026-12-29T09:24:58.311Z"
+    },
+    {
+      "step": "E-character-assembled-2-parts-saved-r2",
+      "ok": true,
+      "detail": {
+        "charId": "chr_78a86d5b775c40d8a289baebfc8e9a8c",
+        "charRev": 2,
+        "faceCompId": "cmp_c1f6a1e8dabfd81f3784b3c78d9f4f83"
+      },
+      "at": "2026-12-29T09:25:02.998Z"
+    },
+    {
+      "step": "F-em-happy-sad-saved-preview-changes-canvas-and-char-rev-unchanged",
+      "ok": true,
+      "detail": {
+        "normalFaceAsset": "asset_d33fcb8b5aa3491f9727cae3ea4db5db",
+        "happyFaceAsset": "asset_b47263b5e6cb49ad88ce09eef34b3cc6",
+        "sadFaceAsset": "asset_d33fcb8b5aa3491f9727cae3ea4db5db",
+        "normalHash": "c18fa019_10298",
+        "happyHash": "7681d9e7_11618",
+        "sadHash": "9751a055_6710",
+        "charRev": 2,
+        "expressionPartRefRows": 1
+      },
+      "at": "2026-12-29T09:25:14.457Z"
+    },
+    {
+      "step": "C-new-scene-default-dims-equal-project",
+      "ok": true,
+      "detail": {
+        "sceneId": "scn_dc4fdbb3694c4621a2509366f38f25f8",
+        "w": 1920,
+        "h": 1080,
+        "projW": 1920,
+        "projH": 1080
+      },
+      "at": "2026-12-29T09:25:16.423Z"
+    },
+    {
+      "step": "C-canvas-real-mouse-drag-only-local-draft-not-db",
+      "ok": true,
+      "detail": {
+        "x0": 0,
+        "y0": 0,
+        "xAfterDrag": 110.298,
+        "yAfterDrag": 59.745,
+        "dirtyAfterDrag": true,
+        "dbRevBeforeDrag": 1,
+        "dbRevAfterDrag": 1,
+        "dragInfo": {
+          "sx": 901.0402899848091,
+          "sy": 521.8000183105469,
+          "ex": 949.0402899848091,
+          "ey": 547.8000183105469,
+          "fit": 0.4351851851851852,
+          "rect": {
+            "left": 483.26251220703125,
+            "top": 286.8000183105469,
+            "width": 840,
+            "height": 470
+          }
+        }
+      },
+      "at": "2026-12-29T09:25:24.005Z"
+    },
+    {
+      "step": "C-scene-ctrl-z-y-undo-redo-local-draft",
+      "ok": true,
+      "detail": {
+        "x0": 0,
+        "xAfterUndo": 0,
+        "xAfterRedo": 110.298,
+        "xAfterDrag": 110.298
+      },
+      "at": "2026-12-29T09:25:24.604Z"
+    },
+    {
+      "step": "J3-cross-scope-undo-isolation-scene-vs-character",
+      "ok": true,
+      "detail": {
+        "charXOrig": 480,
+        "charXAfterSceneUndo": 777,
+        "charXAfterCharUndo": 480,
+        "sceneXBeforeUndo2": 110.298,
+        "sceneXAfterUndo2": 0
+      },
+      "at": "2026-12-29T09:25:28.246Z"
+    },
+    {
+      "step": "E-scene-manual-save-rev-plus1-json-and-independent-revisions",
+      "ok": true,
+      "detail": {
+        "beforeRev": 1,
+        "afterRev": 2,
+        "diskJsonRev": 2,
+        "nodeCount": 3,
+        "projRevBefore": 1,
+        "projRevAfter": 1,
+        "charRev": 2
+      },
+      "at": "2026-12-29T09:25:29.477Z"
+    },
+    {
+      "step": "D-pin-v1-new-version-prompt-explicit-upgrade-v2-refs-sync-etag304",
+      "ok": true,
+      "detail": {
+        "statusV1": 200,
+        "v1ShaMatches": true,
+        "condStatus": 304,
+        "boundRevTagBefore": "v1",
+        "boundRevTagAfterClick": "v2",
+        "apiAssetRevBeforeSave": 1,
+        "propSavedRev": 2,
+        "refTargetRevs": [
+          2
+        ]
+      },
+      "at": "2026-12-29T09:25:34.290Z"
+    },
+    {
+      "step": "G-timeline-events-template-preset-overlap-409-rejected-then-fixed-saved-json-and-scene-rev-independent",
+      "ok": true,
+      "detail": {
+        "overlapBeforeClick": [
+          "evt_e92347f7bbcabd8299bdad19a7a60436",
+          "evt_c14a34ec83ac48c73e0dfd43f379e08d"
+        ],
+        "overlapTitleText": "时间轴硬重叠冲突（409 TIMELINE_OVERLAP_CONFLICT）",
+        "overlapModalBody": "保存被拒绝，数据库中时间轴数据未改动\n时间轴存在 1 组同目标同通道硬重叠冲突（evt_c14a34ec83ac48c73e0dfd43f379e08d, evt_e92347f7bbcabd8299bdad19a7a60436）\nevent_ids：['evt_c14a34ec83ac48c73e0dfd43f379",
+        "overlapContainsEvIds": true,
+        "tlDbRevAfterRejected": 0,
+        "hardOverlapRemaining": 0,
+        "tlRev1": 1,
+        "tlRevAfterFragment": 2,
+        "tlDiskRev": 1,
+        "sceneRevBeforeTl": 3,
+        "sceneRevAfterTlSave": 3,
+        "customPresetCount": 1,
+        "eventCount": 6
+      },
+      "at": "2026-12-29T09:25:52.919Z"
+    },
+    {
+      "step": "H-timeline-realtime-preview-play-pause-frame-step-restore-zero-no-draft-dirty",
+      "ok": true,
+      "detail": {
+        "static0": {
+          "x": -350,
+          "y": 0,
+          "expr": "normal"
+        },
+        "atMotionMid": {
+          "x": 650,
+          "y": 0,
+          "expr": "normal"
+        },
+        "atExpr": {
+          "x": 431.25,
+          "y": 0,
+          "expr": "happy"
+        },
+        "backTo0": {
+          "x": -350,
+          "y": 0,
+          "expr": "normal"
+        },
+        "hashStatic0": "33375df3_15302",
+        "hashMotionMid": "1434e189_17586",
+        "hashExpr": "4d11e8ea_17926",
+        "hashBack0": "33375df3_15302",
+        "cursorF1": 33333,
+        "expF1": 33333,
+        "cursorF2": 66667,
+        "expF2": 66667,
+        "playBtnTxt": "播放中",
+        "cursorDuringPlay": 960300,
+        "cursorAtPause": 1027300,
+        "cursorAfterPauseWait": 1027300,
+        "cursorAfterStop": 0,
+        "tlDirtyAfterAllPreview": false
+      },
+      "at": "2026-12-29T09:25:59.877Z"
+    },
+    {
+      "step": "E-character-in-use-protected-with-modal-and-kept-in-db",
+      "ok": true,
+      "detail": {
+        "inUseText": "角色被场景引用，禁止删除（CHARACTER_IN_USE）\n\n角色仍被 1 个场景引用，无法删除：「验收主场景」(1 个实例)\n\n引用场景信息：character_id: chr_78a86d5b775c40d8a289baebfc8e9a8c；scenes: ['scn_dc4fdbb3694c4621a2509366f38f25f8:验收主场景(1)']；scene_count: 1\n\n请先在场景中移除这些角色实例或删除对应场景后再删除角色\n\n知道了",
+        "charStillExists": true
+      },
+      "at": "2026-12-29T09:26:01.854Z"
+    },
+    {
+      "step": "G-delete-referenced-node-confirm-cleans-events-rev-plus1-and-syncs-json",
+      "ok": true,
+      "detail": {
+        "orphanConfirmText": "该场景节点正被 3 条已保存时间轴事件引用（事件 ID：evt_6c9cc0ec0b5cb9d99cfa12e06deae905, evt_c14a34ec83ac48c73e0dfd43f379e08d, evt_e92347f7bbcabd8299bdad19a7a60436）。确认后将在同一事务中删除该节点及这些关联时间轴事件，场景 revision +1 且时间轴 JSON 同步更新。",
+        "sceneRevBefore": 3,
+        "sceneRevAfter": 4,
+        "tlRevBefore": 2,
+        "tlRevAfter": 3,
+        "remainingEventsOnChar": 0
+      },
+      "at": "2026-12-29T09:26:06.120Z"
+    },
+    {
+      "step": "G-timeline-stale-draft-save-409-revision-conflict-and-reload-latest",
+      "ok": true,
+      "detail": {
+        "tlConflictAlertText": "时间轴保存版本冲突（409 REVISION_CONFLICT）\n服务端当前 revision：3；本地 base_revision：2\n取消（保留本地草稿）\n加载服务端最新版本（丢弃本地修改）",
+        "tlRevAfterConflictReload": 3
+      },
+      "at": "2026-12-29T09:26:08.837Z"
+    },
+    {
+      "step": "I-backup-restore-roundtrip-exact-revisions-json-synced-and-all-stacks-cleared",
+      "ok": true,
+      "detail": {
+        "bkpSceneRev": 4,
+        "afterEditSceneRev": 5,
+        "restoredSceneRev": 4,
+        "bkpTlRev": 3,
+        "afterEditTlRev": 4,
+        "restoredTlRev": 3,
+        "propXUiAfterRestore": 0,
+        "propXUiAfterCtrlZRestore": 0,
+        "savedTagAfterRestore": true,
+        "bkpNodesExact": true,
+        "bkpEventsIdsRestored": true
+      },
+      "at": "2026-12-29T09:26:21.953Z"
+    },
+    {
+      "step": "E-corrupted-scene-and-timeline-json-rebuilt-from-sqlite-on-open-with-ui-warning",
+      "ok": true,
+      "detail": {
+        "closedClean": true,
+        "repairNoticeText": "快照修复结果：项目主快照 正常；角色快照修复 0 份；场景与时间轴快照修复 2 份（数据库事实源未回退）。\n\nSCENE_SNAPSHOT_REPAIRED: 检测到 2 个场景或场景时间轴 JSON 快照缺失、过期或与数据库不一致，已根据 SQLite 事实数据自动重建",
+        "scDiskRev": 4,
+        "scDbRev": 4,
+        "tlDiskRev": 3,
+        "tlDbRev": 3,
+        "tlEventsRestored": 3
+      },
+      "at": "2026-12-29T09:26:26.815Z"
+    },
+    {
+      "step": "I-save-as-browser-new-project-id-origin-and-all-stage3-data-images-json-intact",
+      "ok": true,
+      "detail": {
+        "newProjectId": "proj_9d59790f659f4293b353dfb658d3295e",
+        "origin_project_id": "proj_c847ec096f72484587f31cafe5721c33",
+        "sceneRevMatch": true,
+        "tlRevMatch": true,
+        "emEqual": true,
+        "customNamesMatch": true,
+        "customPresetCountCopy": 1,
+        "checkedVersionFiles": 6,
+        "versionHashMismatches": 0,
+        "copyLibAssetCount": 5,
+        "copyScDiskRev": 4
+      },
+      "at": "2026-12-29T09:26:35.489Z"
+    }
+  ]
+}

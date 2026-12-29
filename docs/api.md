@@ -192,3 +192,44 @@
 ### 阶段 2 新增主要业务错误码
 `ASSET_NOT_FOUND`、`ASSET_VERSION_NOT_FOUND`、`ASSET_TYPE_INVALID`、`ASSET_TYPE_NOT_IMAGE`、`IMAGE_EXTENSION_UNSUPPORTED`、`IMAGE_FILE_INVALID`、`IMAGE_DIMENSIONS_TOO_LARGE`、`ASSET_FILE_TOO_LARGE`、`IMAGE_FILENAME_INVALID`、`ASSET_FILE_MISSING`、`ASSET_IN_USE`、`CHARACTER_NOT_FOUND`、`CHARACTER_VARIANT_EXISTS`、`CHARACTER_SCHEMA_NOT_READY`、`SNAPSHOT_EXPORT_FAILED`，以及复用 1A 的 `REVISION_CONFLICT`、`COMMAND_CONFLICT`、`PROJECT_NOT_OPEN`。
 
+
+## 阶段 3 API 增量
+
+### 场景接口（`api/v1/scenes.py`，前缀 `/api/v1/projects/{project_id}`）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/scenes` | 分页列出场景摘要 |
+| POST | `/scenes` | 新建场景（`CreateSceneRequest`：`name, description?, width?, height?, background_color?, camera?, nodes?, command_id`；`width/height` 默认取项目尺寸且须正偶数） |
+| GET | `/scenes/snapshots/status` | 查询场景与时间轴快照对账/同步汇总状态 |
+| POST | `/scenes/preview-ir` | 纯函数预览：对传入场景定义编译场景 IR（`RenderSceneSnapshot`），不写库 |
+| GET | `/scenes/{scene_id}` | 获取 `SceneDefinition` 本体（`id, name, width, height, background_color, camera, nodes[], revision...`） |
+| POST | `/scenes/{scene_id}/save` | 保存场景聚合（`base_revision, command_id, nodes[], remove_orphan_timeline_events?`）：乐观锁 409 `REVISION_CONFLICT`、幂等重放、写 `asset_references`、导出场景 JSON；若 `remove_orphan_timeline_events=True` 则同事务清理引用被删节点的时间轴事件并将时间轴 `revision` 一并 +1 同步落盘；被引用节点未确认时返回 409 `SCENE_NODE_REFERENCED_BY_TIMELINE` |
+| DELETE | `/scenes/{scene_id}` | 删除场景：清理节点、时间轴、引用与 `json_snapshots` 行，磁盘 `.json` 与 `.timeline.json` 移入 `backups/orphan_quarantine/` |
+| GET | `/scenes/{scene_id}/preview-ir` | 编译已提交场景（含当前表情映射求值）的预览 IR |
+| GET | `/scenes/{scene_id}/snapshot-status` | 查询单个场景 JSON 快照状态 |
+| POST | `/scenes/{scene_id}/snapshot-retry` | 从 SQLite 当前 revision 重新导出场景 JSON，不增 `revision` |
+| GET | `/scenes/{scene_id}/timeline/snapshot-status` | 查询该场景时间轴 JSON 快照状态 |
+| POST | `/scenes/{scene_id}/timeline/snapshot-retry` | 重新导出该场景时间轴 JSON，不增时间轴 `revision` |
+
+### 时间轴、表情映射与动作模板接口（`api/v1/motion.py`）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/scenes/{scene_id}/timeline` | 获取场景时间轴（`scene_id, duration_us, events[], revision`；未创建时返回默认空视图 `revision=0`） |
+| PUT | `/scenes/{scene_id}/timeline` | 保存时间轴（`SaveSceneTimelineRequest`：`base_revision, command_id, duration_us, events[]`）：Schema/目标/`lip_sync`/`audio_relative`/重叠校验先于写库，硬重叠 `409 TIMELINE_OVERLAP_CONFLICT`，过期 `409 REVISION_CONFLICT`；成功导出 `scenes/<id>.timeline.json` |
+| GET | `/characters/{character_id}/expression-map` | 获取角色表情映射视图（`exists, revision, expressions[]`） |
+| PUT | `/characters/{character_id}/expression-map` | 保存表情映射（`base_revision, command_id, expressions[]`），独立 `revision` 不改角色 `revision`，同步 `expression_part` 引用 |
+| GET | `/action-presets` | 返回 `{ builtin_items: [...], custom_items: [...] }`（内置模板 ≥6 个只读，自定义模板来自 SQLite） |
+| POST | `/action-presets` | 新建自定义动作模板（`name, description?, duration_us, events[], command_id`），事件区间必须 ⊆ `[0, duration_us]` |
+| GET | `/action-presets/{action_id}` | 获取单个自定义动作模板 |
+| PUT | `/action-presets/{action_id}` | 更新自定义模板（`base_revision, command_id, ...`），内置模板只读返回 409 |
+| DELETE | `/action-presets/{action_id}` | 删除自定义模板（不影响已铺入时间轴的独立事件实例），内置模板只读返回 409 |
+
+- 上述路径完整前缀均为 `/api/v1/projects/{project_id}`；当前项目会话不匹配时返回 409（保护跨项目串写）。
+- 角色删除 `DELETE /characters/{character_id}` 在存在场景角色实例引用时返回 `409 CHARACTER_IN_USE`，`details` 含 `scenes`（场景 ID/名称/实例数列表）与 `scene_count`，前端弹窗展示中文详情。
+
+### 阶段 3 新增主要业务错误码与警告码
+- 场景与快照：`SCENE_NOT_FOUND`、`SCENE_SCHEMA_NOT_READY`、`SCENE_NODE_REFERENCED_BY_TIMELINE`、`SCENE_SNAPSHOT_REPAIRED`（警告）、`SCENE_SNAPSHOT_STALE_SKIPPED`（警告）。
+- 时间轴：`TIMELINE_NOT_FOUND`、`TIMELINE_EVENT_KIND_UNSUPPORTED`、`TIMELINE_TARGET_NOT_FOUND`、`TIMELINE_TARGET_TYPE_MISMATCH`、`TIMELINE_OVERLAP_CONFLICT`（409 硬冲突）、`TIMELINE_OVERLAP_WARNING`（软重叠警告）、`TIMELINE_ORPHAN_EVENTS_REMOVED`（警告，提示同事务清理事件数）、`TIMELINE_SNAPSHOT_STALE_SKIPPED`（警告）。
+- 表情与模板：`EXPRESSION_COMPONENT_NOT_FOUND`、`ACTION_PRESET_NOT_FOUND`、`ACTION_PRESET_EVENT_OUT_OF_RANGE`（422 时长越界）；并复用 1A/2 的 `REVISION_CONFLICT`、`COMMAND_CONFLICT`、`CHARACTER_IN_USE`、`CHARACTER_NOT_FOUND`、`ASSET_IN_USE`、`SNAPSHOT_EXPORT_FAILED`、`IMAGE_FILE_INVALID` 等。

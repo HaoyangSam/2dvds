@@ -1,0 +1,14 @@
+{
+  "metric_key": "http_save_timeline_100_mixed_supplement",
+  "metric": {
+    "iterations": 50,
+    "event_count": 100,
+    "frame_mode_count": 50,
+    "microsecond_mode_count": 50,
+    "mean_ms": 55.8933,
+    "p50_ms": 54.5818,
+    "p95_ms": 60.5729,
+    "max_ms": 88.0952,
+    "note": "完整 HTTP PUT /timeline（Pydantic 解析 + SQLite 事务 + 100 事件精确分数重叠扫描 + timeline JSON 原子导出）；frame/microsecond 各 50 条分布在两组非重叠目标上"
+  }
+}

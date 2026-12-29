@@ -59,3 +59,12 @@
 4. **移除与清理边界**：被引用的素材（含角色部件引用或字体引用）禁止移除登记（`409 ASSET_IN_USE`）；无引用素材移除登记只删除 `assets` 相关元数据记录，磁盘原图片文件保留不物理删除，由孤儿文件扫描/隔离机制处理。字体文件导入仍必须走 1B「字体管理」的许可确认门禁（许可勾选、系统字体只引用不复制、`.ttc` 上传限制不变），素材库不绕过字体许可流程。
 5. **内容读取与前端缓存**：`/content?asset_revision=N` 支持 ETag（内容 SHA-256）与 `304 Not Modified`，避免重复下载不可变版本字节；前端预览 Blob 使用 LRU 缓存（默认预算 32MB / 256 条），缓存键与内容版本绑定，防止旧图串到新版本上。
 
+
+## 阶段 3：场景与表情对素材版本的引用规范
+
+1. **场景钉住不可变版本**：背景图（`background_image`）与道具图（`prop_image`）节点均持久化具体 `(asset_id, asset_revision)`，指向 `asset_revisions` 真实存在的版本文件 `assets/images/<asset_id>_v<rev>.<ext>`。素材「替换为新版本」只推进 `assets.current_revision` 并新增不可变文件，不改场景任何节点的 `asset_revision`，也不改 `asset_references` 目标版本。
+2. **升级与保存边界**：前端对比节点绑定版本与 `assets.current_revision`，在场景节点上显示「有新版本」提示（`scene-node-new-version-tag`）；只有用户点击「升级到最新素材版本」按钮才把本地草稿中的 `asset_revision` 改为新版本，手动保存场景成功后才把 DB 与 `asset_references` 更新到 v2。预览仍在钉住版本上正常显示（v1 文件不删不改，`/content?asset_revision=1` 返回 200 且 SHA-256 与 v1 一致，ETag 匹配 `If-None-Match` 返回 304）。
+3. **引用查询标签与角色区分**：
+   - 场景背景/道具引用在 `/assets/{asset_id}/references` 中 `source_type` 分别为 `scene_background` / `scene_prop`，`ref_role` 分别为 `background_image` / `prop_image`；`label` 形如 `场景「<场景名>」背景节点「<节点名>」` 或 `场景「<场景名>」道具节点「<节点名>」`。
+   - 表情映射覆盖换图引用 `source_type='expression_part'`、`ref_role='component_image'`，`label` 形如 `角色「<角色名>」部件「<部件名>」（表情映射）`。
+4. **移除与删除边界**：只要素材仍被任一场景节点、角色部件、表情映射换图或项目字体引用，移除登记返回 `409 ASSET_IN_USE`。场景删除/解除引用后若已无引用可移除登记，移除登记只清理元数据与引用记录，**绝不物理删除 `assets/images/` 下不可变文件**（已实测移除后原文件仍在盘）。场景引用的图片被外部移走或篡改时，`/assets/integrity` 报告对应 `asset_id` 的 `issue_kind='missing_file'` 或 `'sha256_mismatch'`。所有图片路径仅存项目相对路径，另存副本中全部历史版本文件逐一保留且 SHA-256 不变。

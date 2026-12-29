@@ -107,3 +107,32 @@ JSON 信封结构为 `{ "_snapshot": { object_type, object_id, schema_version, r
 - 角色在 `asset_references` 中的引用行：`source_type='character_component'`、`source_id=<component_id>`、`ref_role='component_image'`、`target_asset_id`/`target_asset_revision` 精确指向部件绑定的版本（字段名以 `0001/0002` 建表 DDL 为准）。
 - 所有路径字段只存项目相对路径（正斜杠），不存项目绝对路径。
 
+
+## 7. 阶段 3 数据库结构（迁移版本 v4，业务 `schema_version=1`）
+
+- 迁移文件：`backend/app/db/project_migrations/0004_scenes_motion.sql`；`LATEST_PROJECT_DB_VERSION = 4`；`0001`/`0002`/`0003` 迁移文件内容与哈希保持不变。导出的 JSON Schema 总数为 **163 份**（含阶段 3 场景/时间轴/表情映射/模板 Schema）。
+
+### 五张新表（DDL 要点与代码一致）
+1. `scenes`：`scene_id TEXT PRIMARY KEY`、`name`、`description DEFAULT ''`、`width/height INTEGER CHECK (>0 AND %2=0)`、`bg_r/g/b/a`（0..1）、`camera_x, camera_y, camera_zoom (>0), camera_rotation`、`schema_version DEFAULT 1`、`revision CHECK (>=1)`、`created_at, updated_at`；索引 `idx_scenes_updated(updated_at)`。
+2. `scene_nodes`：`node_id TEXT PRIMARY KEY`；`scene_id REFERENCES scenes(scene_id) ON DELETE RESTRICT`；`node_kind CHECK IN ('background_image','prop_image','character_instance')`；`parent_node_id`；`asset_id, asset_revision`（可空，非空须 `>=1`）；`character_id REFERENCES characters(character_id) ON DELETE RESTRICT`；`base_expression`（限 8 预设字面量）；`base_width/base_height >0`、`pos_x/pos_y`、`scale_x/scale_y`、`rotation_deg`、`anchor_x/anchor_y ∈ [0,1]`、`lock_aspect_ratio ∈ {0,1}`、`layer_order`、`visible/locked ∈ {0,1}`、`opacity ∈ [0,1]`；约束：
+   - `UNIQUE(scene_id, node_id)`；
+   - 跨字段 CHECK：`character_instance` 必须 `character_id IS NOT NULL AND asset_id IS NULL AND asset_revision IS NULL`；图片节点反之；
+   - 复合外键 `FOREIGN KEY (scene_id, parent_node_id) REFERENCES scene_nodes(scene_id, node_id)`（父节点同场景）；
+   - 复合外键 `FOREIGN KEY (asset_id, asset_revision) REFERENCES asset_revisions(asset_id, asset_revision)`（钉住真实不可变版本）。
+3. `scene_timelines`：`scene_id TEXT PRIMARY KEY REFERENCES scenes(scene_id) ON DELETE RESTRICT`、`duration_us INTEGER >= 0`、`events_json TEXT NOT NULL DEFAULT '[]'`（存 `TimelineEventEntity` 列表 JSON，支持 `microsecond` 与 `frame` 混排）、`revision INTEGER >= 1`、`updated_at`。
+4. `character_expression_maps`：`character_id TEXT PRIMARY KEY REFERENCES characters(character_id) ON DELETE RESTRICT`、`payload_json TEXT NOT NULL`（存 8 预设 `ExpressionMapping` 列表）、`revision INTEGER >= 1`、`updated_at`。
+5. `action_presets`（仅存自定义模板）：`action_id TEXT PRIMARY KEY`、`name`、`description DEFAULT ''`、`duration_us INTEGER > 0`、`events_json TEXT DEFAULT '[]'`（`ActionPresetEvent` 列表）、`schema_version DEFAULT 1`、`revision >= 1`、`created_at, updated_at`。
+
+### `asset_references` 扩展（v3→v4 重建保行）
+- `source_type` CHECK 全集：`'project_font', 'character_component', 'expression_part', 'scene_background', 'scene_prop', 'timeline_audio'`。
+- `ref_role` CHECK 全集：`'font_file', 'component_image', 'prop_image', 'background_image', 'audio_clip', 'effect_file'`。
+- 复合外键 `(target_asset_id, target_asset_revision)` 仍指向 `asset_revisions`，`ON DELETE RESTRICT`；主键 `(source_type, source_id, target_asset_id, target_asset_revision, ref_role)` 天然支持同一图片版本被多个表情或多个来源去重引用。
+- 阶段 3 写入映射：
+  - 场景背景图：`('scene_background', node_id, asset_id, asset_revision, 'background_image')`
+  - 场景道具图：`('scene_prop', node_id, asset_id, asset_revision, 'prop_image')`
+  - 表情覆盖换图：`('expression_part', component_id, asset_id, asset_revision, 'component_image')`
+
+### 场景与时间轴 JSON 快照契约
+- `scenes/<scene_id>.json`：`_snapshot`（`object_type='scene'`, `object_id=<scene_id>`, `schema_version=1`, `revision`, `content_sha256`, `updated_at` 等）+ `data: SceneDefinition`。
+- `scenes/<scene_id>.timeline.json`：`_snapshot`（`object_type='scene_timeline'`, `object_id=<scene_id>`, `schema_version=1`, `revision` 为**时间轴自身** `scene_timelines.revision`, `content_sha256`）+ `data`（`scene_id, duration_us, events`）。
+- `json_snapshots` 行按 `(object_type, object_id)` 分别登记两类快照；备份恢复、删除场景隔离、另存副本重导出与打开对账均以 SQLite 中各自 revision 与重算哈希为唯一准绳。所有持久化路径字段为项目相对正斜杠路径。

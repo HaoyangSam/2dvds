@@ -139,3 +139,48 @@
 ### 8.5 GPU 与硬件加速边界（阶段 2 复核）
 - 阶段 2 的 Pillow 解码校验、SHA-256、SQLite 事务、角色 IR 矩阵编译与 Konva 2D 画布绘制均为 CPU/IO/GPU 合成常规负载；本机 GT 730（2GB）不满足现代 NVENC 编码条件，且 2D 画布未使用自定义 WebGL 计算管线，**阶段 2 未接入也不虚报任何独显加速**。NVENC/QSV/AMF 编码器自检回退留待第 7 阶段导出实测。
 
+
+## 9. 阶段 3 架构增量（场景、时间轴求值、表情映射与动作模板）
+
+### 9.1 数据与迁移边界
+- `0004_scenes_motion.sql` 将项目库 DDL 版本升至 **v4**，业务 `project_meta.schema_version` 保持 **1**。新增五表：`scenes`（主键 `scene_id`）、`scene_nodes`（主键 `node_id`，`UNIQUE(scene_id, node_id)`，复合外键 `(scene_id, parent_node_id)` 保证父节点同场景、`(asset_id, asset_revision)` 保证钉住真实素材版本）、`scene_timelines`（主键 `scene_id`，事件存 `events_json`）、`character_expression_maps`（主键 `character_id`，`payload_json`）、`action_presets`（主键 `action_id`，仅自定义模板入库，内置模板由代码常量提供只读列表）。
+- `asset_references` 在同迁移事务内以「建新表 `asset_references_v4` → 全行复制 → DROP 旧表 → RENAME → 重建索引」扩展 CHECK，无需 `executescript`、无隐式 COMMIT：v3→v4 迁移前后既有引用行集合完全相等；`atomic_batch=True` 下后续任一迁移失败整批回滚到原版本且旧表完好。
+- 各聚合 `revision` 相互独立：场景 `scenes.revision`、时间轴 `scene_timelines.revision`、表情映射 `character_expression_maps.revision`、自定义模板 `action_presets.revision` 各自递增，均不修改项目 `project_meta.revision` 或角色 `characters.revision`。
+
+### 9.2 场景坐标、相机与变换规则
+- 复用 1A 内核：左上角原点、+X 右、+Y 下、角度制顺时针为正、Konva `offset` 锚点语义；节点局部矩阵 `M_local = T(x,y)·R(deg)·S(sx,sy)·T(-ax*base_w, -ay*base_h)`，世界矩阵 `M_world = M_parent_world·M_local`。
+- 相机为世界坐标观察点语义（默认 `x=0, y=0, zoom=1, rotation_deg=0`）：视图矩阵 `M_view = T(W/2,H/2)·S(zoom)·R(-rot)·T(-cam.x,-cam.y)`，因此默认相机下世界原点 `(0,0)` 落在画布中心 `(W/2,H/2)`；后端 `renderers/scene_ir.py` 与前端 `modules/motion/sceneEvalModel.ts` 完全一致。新建场景节点默认落点取相机观察点 `(cam.x, cam.y)`，避免默认相机下落到画布右下画面外（3-T5 E2E 实测发现并修复）。
+- 显示宽高 `display_width/height = base_width/height * |scale_x/scale_y|`：用户改显示宽高只换算 `scale_x/scale_y`，负 `scale_x` 镜像保持负号；`lock_aspect_ratio=True` 显式按比例联动 `scale_y`（保留符号），`False` 时 `scale_y` 不变；`base_width/base_height` 永不改变。
+- 绘制顺序为父先子后（树深度优先），同级按 `(layer_order, node_id)` 升序；循环（自环、A→B→A）、缺失父节点、重复 `node_id` 在 Schema/树校验层拒绝且不产生半提交。
+
+### 9.3 求值纯函数与场景 IR
+- `core/timeline_eval.py`：
+  - `evaluate_timeline_at(events, nodes, camera, time_us/frame_index, fps_num, fps_den, seed)` 按精确 `Fraction` 计算事件本地进度 `u`；缓动 `linear`、`ease_in_out`、`ease_out` 在 `u=0/1` 精确等于起终点。
+  - motion **状态延续**：事件区间起点状态取「该 start 时刻已结束事件终值覆盖后的状态」（区间前保持静态/前序终值，区间后保持目标终值）；部分 `target_*` 字段（如只给 `target_rotation`）不影响 `x/y/scale/opacity` 其余通道字段。
+  - 确定性裁决：允许多事件重叠时按 `(priority 降序, start 降序, id 升序)` 取最高优先级事件；`camera_shake` 由固定 `seed` 驱动，同 seed 输出逐字节一致、不同 seed 偏移不同。
+  - expression 在 `[start, end)` 内生效并覆盖实例 `base_expression`，非命中区间回退 `base_expression`；`apply_expression_overrides` 深拷贝合并不修改原部件列表，只替换显式给出的覆盖字段与换图 `(asset_id, asset_revision)`。
+- `renderers/scene_ir.py` `compile_scene_ir`：输出 `RenderSceneSnapshot`（首个节点 `kind='background'` 底色节点；背景图节点 `kind='background'`、道具图 `kind='image'` 且 `asset_ref` 钉住版本；角色实例为每个部件输出 `kind='character_part'` 节点，ID 为 `<node_id>:<component_id>` 防止多实例 ID 冲突）。`world_matrix` 由相机矩阵、场景父链矩阵、实例局部矩阵与角色内部件世界矩阵依次合成（误差 `<1e-6`），`opacity` 为链上乘积，不可见父链下 `visible=False`。后端与前端 `sceneEvalModel.ts` 共享 `timeline_eval_vectors.json`（10 向量）与 `scene_eval_vectors.json`（3 向量）双端测试。
+
+### 9.4 时间轴事件约束与重叠规则
+- 支持 `motion`（目标必须存在场景 `node_id`）、`expression`（目标必须为 `character_instance` 节点，背景/道具目标返回 `TIMELINE_TARGET_TYPE_MISMATCH`）、`camera`（目标必须 `target_instance_id='scene_camera'`）。本阶段明确拒绝 `lip_sync` 事件与 `anchor_mode='audio_relative'`（`TIMELINE_EVENT_KIND_UNSUPPORTED`/422，零行写入、不消耗 `command_id`）。
+- 重叠按项目 `fps_num/fps_den` 精确 `Fraction` 计算起止微秒分数并判半开区间 `[start, end)`：同 `(target_instance_id, channel)` 重叠且非双方 `allow_overlap=True` 时抛 `409 TIMELINE_OVERLAP_CONFLICT`（`details` 含冲突事件对完整 ID），`scene_timelines` 无新行/revision 不变；不同通道或不同目标重叠合法；双方 `allow_overlap=True` 保存成功并带 `warnings` `TIMELINE_OVERLAP_WARNING`。
+- 事件列表内事件 `id` 必须唯一（Schema 层拒绝重复事件 ID）。
+
+### 9.5 快照、事务、引用保护、备份恢复与另存
+- 场景快照 `scenes/<scene_id>.json`（`object_type='scene'`）与时间轴快照 `scenes/<scene_id>.timeline.json`（`object_type='scene_timeline'`）均带 `_snapshot`（`object_id, schema_version, revision, content_sha256` 等）+ `data` 信封。`json_snapshots` 分别记录两类快照的 `revision/content_sha256/status`（`pending_export/synced/export_failed`）。
+- 保存协议与角色一致：DB 事务提交成功即事实成立；磁盘导出失败返回 HTTP 200 `committed=true, snapshot_synced=false` 与 `SNAPSHOT_EXPORT_FAILED` 警告，`POST .../snapshot-retry`（场景与时间轴各自独立端点）从 DB 重新导出且不增 `revision`。打开项目时 `reconcile_scene_snapshots` 对缺失/损坏/revision 或哈希不一致的快照自动从 DB 重建并返回 `SCENE_SNAPSHOT_REPAIRED` 警告，前端弹 `open-snapshot-repair-notice` 弹窗展示修复数量；过期孤儿快照跳过（`SCENE_SNAPSHOT_STALE_SKIPPED`/`TIMELINE_SNAPSHOT_STALE_SKIPPED`）；磁盘扫描严格按 `_snapshot.object_type ∈ {'scene','scene_timeline'}` 白名单，绝不动用户在 `scenes/` 自放的普通 JSON。
+- 引用清理边界：
+  - 场景节点引用图片写 `asset_references`：背景图 `source_type='scene_background', ref_role='background_image'`，道具图 `source_type='scene_prop', ref_role='prop_image'`，均钉住节点绑定的 `asset_revision`；角色实例引用角色外键，`ON DELETE RESTRICT` 加服务层 `CHARACTER_IN_USE`（`details` 含场景 ID/名称/实例数）双重保护。
+  - 表情映射换图引用写 `source_type='expression_part', ref_role='component_image'`，`source_id` 对应被覆盖部件：保存时按该角色所有表情换图精确集合重建该标签行（去重），绝不删除 `character_component` 行或其他表情仍在引用的行；删除角色时同步清理 `expression_part` 行。
+  - 删除场景清理 `scene_nodes`、`scene_timelines` 与该场景的 `asset_references`、`json_snapshots` 行（不删角色本身的表情映射表），磁盘 `.json` 与 `.timeline.json` 移入 `backups/orphan_quarantine/` 保持可读，绝不物理销毁。
+- 备份恢复：手动备份含全部五表与不可变资产；恢复先生成 `pre_restore` 在线保护备份，换库后 `apply_migrations(..., atomic_batch=True)` 自动把旧备份库（如 v3）升级至当前 v4（补建空新表并保留恢复出的角色/资产），再重绑定连接、同步 `project.json`、角色与场景/时间轴 JSON，并将备份后新建而备份中不存在的场景/时间轴 JSON 从 `scenes/` 隔离移走（可读的隔离副本保留在 `backups/orphan_quarantine/`）。前端恢复成功后清空全部 `HistoryScopeManager` 历史栈并递增生命周期 epoch 重挂载编辑器。
+- 另存为：生成新 `project_id` 与 `provenance.origin_project_id`，复制 `assets/`（含全部不可变版本图片）与业务表行；副本软件 JSON 快照由副本 DB 重新导出（无旧 revision 幽灵 JSON），所有 `asset_revisions.relative_path` 保持项目相对路径不依赖绝对路径。
+
+### 9.6 前端预览、撤销作用域与拆包
+- `ScenePreviewKonva.tsx` 为原生 Konva（未引入 `react-konva`）共享预览组件：场景页（拖拽节点、选中矩形高亮）与动作表情页（时间轴求值预览 `useTimelinePreview`、表情映射静态预览）复用同一渲染逻辑；图片经 `useAssetPreviewBlob` 走 `asset_revision` 为键的 LRU Blob 缓存（默认 32MB / 256 条），内容接口带 `asset_revision` 参数支持 ETag/304。
+- 时间轴预览仅在渲染层计算求值与预览 IR，不回写静态草稿字段、不新增草稿 dirty；播放按计时器推进游标，暂停后游标保持不变、停止回 0；`+1帧` 用 `frameIndexFromUsExplicit(currentUs, ..., 'half_even')` 精确取最近帧号再前进一帧，避免微秒舍入误差导致 30fps 第 1 帧（33333 µs）floor 回 0 卡帧（3-T5 修复，步进为 half_even 最近帧号语义，30fps 下连续两帧实测 `33333 → 66667`）。
+- 四个新作用域 key：`scene_assembly:<scene_id>`、`scene_timeline:<scene_id>`、`expression_map:<character_id>`、`action_preset:<action_id>`，与既有 `PROJECT_SETTINGS_SCOPE`（`project_settings`，及项目维度 key）、`character_assembly:<character_id>` 完全隔离；`App.tsx` 快捷键分发仅作用于当前激活页注册的编辑器 handle，关闭项目/切换/另存/恢复备份统一 `clearAll()` 清空全部栈。场景/表情映射页面为保留草稿常驻挂载，切回页面时 `useEffect` 只刷新素材/角色/模板下拉候选列表（`refreshAssetsAndChars`/`refreshPresets`），不覆盖本地未保存草稿。
+- 生产构建对 `SceneAssemblyPage`、`MotionExpressionPage`、`ScenePreviewKonva` 等做独立懒加载拆包（实测产物 19.47 / 71.31 / 27.10 kB，gzip 7.53 / 23.48 / 10.00 kB）；主入口 chunk 615.25 kB 的 >500 kB 警告继续记入 `TD-010`。
+
+### 9.7 GPU 与硬件加速边界（阶段 3 复核）
+- 阶段 3 的 Pillow 图片处理、SQLite 事务、精确 `Fraction` 时间轴求值、场景 IR 矩阵编译与 Konva 2D 绘制均为 CPU 与常规浏览器 2D 渲染负载；本机 GT 730（2GB）不满足现代 NVENC 条件，**未接入也不虚报任何独显/NVENC 加速**。`AdapterSwitchConfig.enabled` 保持默认 `False`，外部文本/多模态/图像生成模型与 TTS 适配器未调用外部服务。NVENC/QSV/AMF 实测回退留待第 7 阶段（`TD-005`）。

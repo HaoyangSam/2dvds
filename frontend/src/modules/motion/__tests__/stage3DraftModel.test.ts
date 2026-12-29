@@ -37,8 +37,30 @@ test('四个新作用域 key 前缀独立，与项目设置栈、角色装配栈
   assert.equal(mgr.undo(sKey, { v: 1 }).state.v, 0, '场景栈仍可独立撤销');
   assert.equal(mgr.canUndo(sKey), false);
   assert.equal(mgr.canRedo(sKey), true);
+  // 另两个新作用域（动作模板草稿、表情映射草稿）与项目设置、角色装配栈同样独立可逆、互不串栈
+  const pKey = actionPresetScope('p1');
+  const eKey = expressionMapScope('c1');
+  const prjKey = `${PROJECT_SETTINGS_SCOPE}:x`;
+  const chrKey = characterAssemblyScope('x');
+  mgr.record(pKey, { v: 100 }, { v: 101 }, { label: '模板改时长' });
+  mgr.record(eKey, { v: 200 }, { v: 201 }, { label: '表情覆盖改角度' });
+  mgr.record(prjKey, { v: 1 }, { v: 2 }, { label: '项目设置改名称' });
+  mgr.record(chrKey, { v: 300 }, { v: 301 }, { label: '角色部件移位' });
+  assert.equal(mgr.undo(eKey, { v: 201 }).state.v, 200);
+  assert.equal(mgr.undo(pKey, { v: 101 }).state.v, 100);
+  assert.equal(mgr.canRedo(pKey), true);
+  assert.equal(mgr.canUndo(pKey), false);
+  assert.equal(mgr.undo(prjKey, { v: 2 }).state.v, 1);
+  assert.equal(mgr.undo(chrKey, { v: 301 }).state.v, 300);
+  assert.equal(mgr.canRedo(eKey), true);
+  assert.equal(mgr.redo(eKey, { v: 200 }).state.v, 201);
+
   mgr.clearAll();
   assert.equal(mgr.canRedo(sKey), false, 'clearAll 后所有栈清空');
+  assert.equal(mgr.canUndo(pKey), false);
+  assert.equal(mgr.canRedo(pKey), false);
+  assert.equal(mgr.canRedo(eKey), false);
+  assert.equal(mgr.canRedo(chrKey), false);
 });
 
 test('场景草稿：默认尺寸、添加/删除父子提升、防环重设父级、显示宽换算不改 base 与镜像符号、显式升级素材版本', () => {

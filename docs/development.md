@@ -149,7 +149,7 @@ cd ..
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_tests.ps1
 ```
-顺序为：Schema 导出与 `contracts/schemas/*.json` 一致性核对（当前共 **132** 份）→ pytest 全量 → `tsc --noEmit` → Node `test:core`（当前 **40** 个测试）→ `vite build`。末尾打印「阶段 1A 与阶段 1B 全部统一回归验收通过」为历史提示文案，实际同时执行了阶段 2 测试（`test_stage2_*.py`）。
+顺序为：Schema 导出与 `contracts/schemas/*.json` 一致性核对（当前共 **163** 份）→ pytest 全量（阶段 3 末实测 **131 passed, 1 warning**）→ `tsc --noEmit` → Node `test:core`（当前 **49 pass / 0 fail**，含 1 个 suite）→ `vite build`。末尾打印「阶段 1A 与阶段 1B 全部统一回归验收通过」为历史提示文案，实际同时执行了阶段 2（`test_stage2_*.py`）与阶段 3（`test_stage3_*.py`）测试。
 
 ### 阶段 2 性能基准脚本
 ```powershell
@@ -166,3 +166,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_tests.ps1
   `APP_PORT=8000, CDP_PORT=9333, E2E_TMP=<tmp>, E2E_PROJ_DIR=<tmp>\proj, E2E_SAVEAS_DIR=<tmp>\proj_saveas, E2E_SHOT_DIR=<repo>\docs\stage-reports\screenshots-2, E2E_ASSETS_DIR=<tmp>\assets_in` → `node scripts/stage2_e2e_cdp.mjs`。
 - 脚本结束时关闭自身 CDP WebSocket 并显式 `process.exit`；若 `failed>0` 或未捕获异常 `uncaughtExceptionsCount>0` 返回非零退出码。验收完成后需关闭测试 Chrome 与 8000 服务并删除临时 `<tmp>`。
 
+
+## 阶段 3 开发、测试与验收复现
+
+- **迁移与数据库**：新建项目自动为 DB v4（`schema_version=1`），旧项目打开时若未确认迁移会提示；测试/诊断脚本需在导入 `app.main` 之前设置 `DVDS_HOME` 环境变量（或 `AppConfig(dvds_home=...)` 显式传给 `create_app(cfg)`），避免 import 模块级默认实例在 `%LOCALAPPDATA%` 下建日志目录。
+- **阶段 3 性能基准（纯函数层）**：
+  ```powershell
+  .\backend\.venv\Scripts\python.exe backend\scripts\benchmark_stage3.py
+  ```
+  自动创建 `%TEMP%\dvds_bench3_*` 独立目录（含 `DVDS_HOME` 与临时项目）测量 4 组指标（100 条混合 mode 重叠校验 200 次、50 实例×10 部件+1 背景图+200 事件 `compile_scene_ir` 50 次、表情覆盖合并 10,000 次吞吐、20 事件模板铺入 10,000 次吞吐），覆写 `docs/stage-reports/3-benchmark-raw.json` 并在 `finally` 中删除临时根目录（`cleanup.temp_root_removed: true`）。
+  - 另附服务层 HTTP 对照补充原始数据 `docs/stage-reports/3-benchmark-service-supplement.json`（100 条混合非重叠事件经完整 `PUT .../timeline`：Pydantic 解析 + SQLite 事务 + 精确分数重叠扫描 + JSON 快照原子落盘的 50 次实测），用于与纯函数扫描对比分层解释磁盘/事务开销。
+- **一键真实 Chrome CDP E2E（推荐）**：
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\admin\Documents\2dvds\scripts\run_stage3_e2e.ps1
+  ```
+  脚本零第三方 npm 依赖（Node 22 原生 `fetch`/`WebSocket` + Chrome CDP，SQLite 断言通过 `backend/.venv` Python 只读 `mode=ro` 连接查询），自动完成：创建 `%TEMP%\dvds_s3_e2e_<8hex>` 独立根目录并用 Pillow 生成 6 张测试 PNG → 用 `scripts/start_app.ps1 -Port 8000 -DvdsHome <tmp>\dvds_home -NoBuildCheck` 启动单端口生产服务 → 用本机 Chrome（`--remote-debugging-port=9333` 独立 user-data-dir）跑 `scripts/stage3_e2e_cdp.mjs` 的 21 步全流程验收 → 将 `e2e_results.json` 拷回 `docs/stage-reports/3-e2e-raw.json` → 关闭 8000/9333 监听与测试 Chrome/服务子进程并删除临时根目录。全过时自动清理 progress 文件且不产生 `99_e2e_failure.png`；若失败退出码非 0，保留 `docs/stage-reports/3-e2e-progress.json` 供排查。
+- **验收文档**：`docs/stage3-plan.md`（锁定的 A–K 标准）、`docs/stage-reports/3.md`（逐条三态验收报告）、`docs/stage-reports/screenshots-3/`（11 张实测截图）。

@@ -97,3 +97,23 @@
 ### 目录落盘规则说明
 - 1B 遗留的根级空目录 `characters/parts/` 与 `assets/fonts/` 保持原样不删；阶段 2 **不**在 `characters/parts/` 或 `assets/characters/parts/` 存图片二进制，避免与角色 JSON 快照混放或创建多余空目录。所有光栅素材图片统一落 `assets/images/<asset_id>_v<rev>.<ext>`。
 
+
+## 阶段 3 新增模块索引
+
+### 后端
+- 数据库与迁移：`backend/app/db/project_migrations/0004_scenes_motion.sql`（`migrator.py` `LATEST_PROJECT_DB_VERSION=4`，0001–0003 文件 SHA-256 未动）。
+- Schema：`schemas/scene.py`（`SceneDefinition`、`SceneNode`、`CameraState`、保存/视图请求响应、JSON 快照信封）、`schemas/motion.py`（时间轴保存视图、表情映射与覆盖、内置/自定义 `ActionPreset` 与 `ActionPresetEvent`）；`schemas/asset.py` 扩展 `source_type`/`ref_role` 字面量。
+- 纯内核：`core/timeline_eval.py`（`evaluate_timeline_at`、`validate_scene_timeline_events`、`apply_expression_overrides`）、`core/action_presets.py`（内置 ≥6 模板、`instantiate_action_preset`、`preset_from_timeline_events` 片段存模板）、`renderers/scene_ir.py`（`compile_scene_ir`）；1A 时间分数与变换矩阵内核复用不改。
+- 仓储与服务：`repositories/scene_repo.py`（五表 SQL 读写与 `asset_references` 同步）、`services/scene_service.py`、`services/scene_snapshot_service.py`（双快照导出、重试、对账、隔离）、`services/motion_service.py`（时间轴、表情映射、动作模板 CRUD）；`project_service.py` / `backup_service.py` 接入场景对账、备份恢复 v3→v4 迁移与幽灵双 JSON 隔离、另存副本场景快照重导出。
+- API 路由：`api/v1/scenes.py`（12 个端点）与 `api/v1/motion.py`（9 个端点），注册于 `app/main.py`。
+- 测试：`tests/test_stage3_t1_core.py`（11 项迁移/Schema/纯函数/共享向量测试）、`tests/test_stage3_scenes.py`（8 项场景全链路测试）、`tests/test_stage3_motion.py`（7 项表情/时间轴/模板/全生命周期测试）、`tests/test_stage3_acceptance_supplement.py`（5 项 T5 细分子项补充验收：D.3 标签与移除保留磁盘、D.4 场景引用图缺失/篡改、E.5 双 JSON 隔离与 DB 清理、H.1 shake 种子与规范化 SHA-256、I.1 多 LOD+五表精确恢复+双幽灵 JSON 隔离）；基准脚本 `backend/scripts/benchmark_stage3.py`。
+- 契约共享向量：`contracts/vectors/timeline_eval_vectors.json`（10 条）、`contracts/vectors/scene_eval_vectors.json`（3 条）；导出 Schema 共 **163 份**。
+
+### 前端
+- 类型与客户端：`api/types.ts`、`api/client.ts` 新增阶段 3 类型与场景/时间轴/表情映射/模板 API 封装及快照对账字段。
+- 纯模型与草稿：`modules/motion/sceneEvalModel.ts`（TS 端时间轴求值、场景 IR 编译、矩阵与确定性 shake）、`modules/motion/stage3DraftModel.ts`（场景草稿增删/重设父/显示尺寸换算/显式升级素材版本、时间轴草稿增删改与片段存模板、模板铺入、表情映射草稿校验合并、显式舍入帧号换算等游标纯函数）；`editor/scopeHistory.ts` 新增 4 个作用域 key 构造函数。
+- 页面与画布：`modules/scene/ScenePreviewKonva.tsx`（共享 Konva 预览组件）、`modules/scene/SceneAssemblyPage.tsx`（场景列表/新建/删除、画布拖拽、节点树与属性面板、父子/相机/显示宽高/镜像锁比例编辑、素材版本钉住与升级、快照重试、时间轴引用节点删除确认、编辑器 handle 快捷键集成）、`modules/motion/MotionExpressionPage.tsx`（`角色表情映射` 与 `场景时间轴` 两个子标签：8 预设表情覆盖编辑与预览；时间轴轨道列表/游标/播放暂停停止/±帧步进/事件属性编辑/模板铺入/片段存模板/409 硬重叠与 409 乐观锁冲突弹窗）。
+- 生命周期与导航：`App.tsx` 接入 6 项 `WORKSPACE_NAV_ITEMS` 中 5 个真实页路由、未保存切换/关闭三选守卫、快捷键分发、六作用域清栈、`open-snapshot-repair-notice` 快照修复提示弹窗；`modules/character/CharacterAssemblyPage.tsx` 增加 `CHARACTER_IN_USE` 引用场景详情弹窗（`char-in-use-error`）；`workspace/navConfig.ts` 将 `scenes`、`motions` 标为已实现并保留 `LEFT_NAV_ITEMS` 不动。
+
+### 验收脚本
+- `scripts/run_stage3_e2e.ps1` + `scripts/stage3_e2e_cdp.mjs`：一键创建临时 `DVDS_HOME` 与 PIL 测试图，在 8000 单端口起生产服务并启真实 Chrome（9333 CDP），执行 21 步全流程浏览器验收，落盘 `docs/stage-reports/3-e2e-raw.json` 与 `docs/stage-reports/screenshots-3/*.png`，结束后关闭服务与浏览器、删除临时目录（失败时保留 progress JSON 供诊断并删除失败截图残留）。

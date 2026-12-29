@@ -9,7 +9,9 @@
 - **阶段 1A-3（可靠性机制）：已完成并通过全部测试**，详见 `docs/stage-reports/1A-3.md`。
 - **阶段 1A-4（前端基础接入与 1A 统一验收）：已完成并通过全部测试与浏览器实测**，详见 `docs/stage-reports/1A-4.md`。
 - **阶段 1A 全部完成**；1B（字体扫描/导入预览与正式桌面工作区，**不含角色基础编辑**）已按 T1→T4 顺序开发完成并通过统一门禁与真实 Chrome 全流程验收，详见 `docs/stage-reports/1B.md`。
-- **当前停点**：阶段 1B 完成后停下等待用户确认，未提前开发阶段 2（角色资产/部件装配）及以后业务。
+- **阶段 2（素材库基础 + 角色资产与角色装配）：已完成并通过 A–K 验收与真实 Chrome 全流程实测**，详见 `docs/stage-reports/2.md`。
+- **阶段 3（场景资产 + 动作与表情）：已完成并通过 A–K 验收、统一五步门禁与真实 Chrome 21/21 全流程实测**，详见 `docs/stage-reports/3.md`。
+- **当前停点**：阶段 3 完成后停下等待用户确认，未提前开发阶段 4（文字排版/后续阶段）业务功能。
 
 ## 1B 新增实现内容（已本地提交）
 
@@ -92,3 +94,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\admin\Documents\2dv
 - **新增固定依赖**：后端 `pillow==13.0.0`，前端 `konva==10.14.0`（原生 Konva + React ref/effect 封装，未引入 `react-konva`）。
 - 阶段 2 验收报告与原始证据：`docs/stage-reports/2.md`、`2-benchmark-raw.json`、`2-e2e-raw.json` 与 `docs/stage-reports/screenshots-2/`。
 
+
+## 阶段 3（已交付：场景资产 + 动作与表情）
+
+- **导航与真实页面**：左侧导航严格保持 `项目主页 / 角色资产 / 场景资产 / 动作与表情 / 视频制作 / 素材库` 6 项顺序；前五项均为真实页面（无「未实现」占位），仅「视频制作」诚实显示「未实现 · 计划阶段 5」且只有返回主页按钮。`LEFT_NAV_ITEMS` 与 `workspaceModel.test.ts` 保持零改动。
+- **数据库迁移 v4（业务 `schema_version=1`）**：新增 `0004_scenes_motion.sql` 建立 `scenes`、`scene_nodes`、`scene_timelines`、`character_expression_maps`、`action_presets` 五张表；同事务建新表复制全行重建 `asset_references` 扩展 CHECK（不丢行），扩展 `source_type`（含 `scene_background`/`scene_prop`/`expression_part`）与 `ref_role`（含 `background_image`/`prop_image`）。v1/v2/v3 旧库未确认只读预检不写库，确认后 `pre_migrate` 保护备份并 `atomic_batch=True` 原子升级；v3 备份恢复到 v4 项目自动迁移补空表。
+- **场景模型与坐标/变换**：新建场景默认尺寸取项目 `width/height`（奇数/非正尺寸拒绝），三类节点 `background_image`、`prop_image`、`character_instance` 严格跨字段校验与数据库复合外键；支持场景父子层级（防自环/多级环/缺父/跨场景父）、相机（`camera_x/y/zoom/rotation` 观察点语义，`M_view = T(W/2,H/2)·S(zoom)·R(-rot)·T(-cam.x,-cam.y)`）。节点显示宽高只换算 `scale_x/scale_y`（负缩放保留镜像符号，`lock_aspect_ratio` 显式控制联动），永不改 `base_width/base_height`。
+- **素材不可变版本钉住与引用保护**：场景背景/道具钉住 `(asset_id, asset_revision)`；素材替换出 v2 后场景仍绑 v1 并提示「有新版本」，显式点升级并保存才改绑 v2 并同步 `asset_references`。引用标签精确显示 `场景「场景名」背景/道具节点「节点名」`；被场景引用素材删除返回 `409 ASSET_IN_USE`，移除登记绝不物理删除磁盘文件；场景引用图移走/篡改在完整性报告报 `missing_file`/`sha256_mismatch`；旧版本 `/content?asset_revision=1` 支持 ETag/304 与字节 SHA-256 校验。
+- **角色与节点引用保护**：被场景角色实例引用的角色禁止删除（`409 CHARACTER_IN_USE`，弹窗列出引用场景名/ID/实例数）。删除被时间轴引用的场景节点先提示 `409 SCENE_NODE_REFERENCED_BY_TIMELINE` 及事件 ID 列表，用户确认后传 `remove_orphan_timeline_events=True` 在同一事务内清理事件并令场景与时间轴 `revision` 各 `+1`、两份 JSON 同步落盘。
+- **角色表情映射（8 预设）**：仅允许 `normal/happy/sad/angry/surprised/hesitant/afraid/embarrassed` 8 种字面量；支持换部件图（钉版本）、位移/旋转/缩放/不透明度覆盖；独立 `revision` 乐观锁与幂等（不改角色 `revision`）。纯函数 `apply_expression_overrides` 不可变合并；换图版本写入 `asset_references`（`source_type='expression_part'`, `ref_role='component_image'`，按主键去重），移除覆盖时精确回收不再被任何表情引用的行，绝不动 `character_component` 行。
+- **场景时间轴与动作模板**：支持 `motion`/`expression`/`camera`（`camera_pan`/`camera_zoom`/`camera_shake` 固定 seed）事件，`microsecond` 与 `frame` 两种 `TimeSpan` 混合存储并按项目 `fps_num/fps_den` 用精确 `Fraction` 判半开区间重叠（29.97fps NTSC 边界不误判）。同 `(target_instance_id, channel)` 硬冲突返回 `409 TIMELINE_OVERLAP_CONFLICT` 并列完整事件对 ID、DB 零写入；双方 `allow_overlap=True` 返回 `TIMELINE_OVERLAP_WARNING` 软提示。`lip_sync` 与 `audio_relative` 本阶段明确拒绝（`TIMELINE_EVENT_KIND_UNSUPPORTED`/422）。内置 ≥6 个只读模板，支持自定义模板 CRUD（时长边界/乐观锁/幂等校验）、按游标铺入与「片段存为模板」（起点归零、时长不变）。
+- **确定性求值与同源场景 IR**：`evaluate_timeline_at` 与 `compile_scene_ir` 纯函数输出确定性规范化 JSON（两次 SHA-256 一致、不改入参），motion 支持 `linear`/`ease_in_out`/`ease_out`、状态延续与 `(priority 降序, start 降序, id 升序)` 裁决；表情区间生效、区间外回退 `base_expression`；场景 IR 首节点为 `background` 底色，部件节点 `kind='character_part'`、ID `<node_id>:<component_id>` 避免多实例冲突，矩阵链含相机矩阵与父子/实例/部件局部矩阵。10 条 `timeline_eval_vectors.json` + 3 条 `scene_eval_vectors.json` 在 Python pytest 与前端 Node 双端通过（容差 `<1e-6`）。
+- **独立 JSON 快照、对账恢复与生命周期集成**：场景 `scenes/<scene_id>.json` 与时间轴 `scenes/<scene_id>.timeline.json` 带 `_snapshot` 信封（`object_type='scene'/'scene_timeline'`）与各自独立 `revision`，写入 `json_snapshots`；磁盘写失败不阻塞 DB 提交（200 + `snapshot_synced=false` + `SNAPSHOT_EXPORT_FAILED`）并支持 `snapshot-retry`。正常关闭后篡改这两类 JSON，重开自动从 SQLite 重建并弹窗提示 `SCENE_SNAPSHOT_REPAIRED`（DB 不回退，用户自放的普通 JSON 绝不触碰）。手动备份/恢复（含 `pre_restore` 保护备份与幽灵双 JSON 隔离）与「文件 → 另存为…」（新 `project_id`、`origin_project_id` 指向原项目、全部不可变图片版本 SHA-256 一致、副本 JSON 由副本 DB 全新导出）均已在后端与真实浏览器实测。
+- **前端实时预览与六作用域撤销**：场景页与动作表情页共用 Konva `ScenePreviewKonva` 预览（图片 Blob LRU 缓存 32MB/256 条，预览不污染草稿 dirty）。支持播放/暂停/停止、游标拖动、`+1帧` 精确 half_even 步进（30fps 连续两帧游标 `33333`、`66667` µs，不卡首帧）。新增 `scene_assembly:`、`scene_timeline:`、`expression_map:`、`action_preset:` 四个独立撤销作用域，与项目设置、角色装配栈互不串栈；关闭/恢复/另存清空全部栈。
+- **验收证据与文档**：统一五步门禁全过（Schema 163 份、pytest **131 passed**、Node **49 pass / 0 fail**、`tsc` 0 错误、`vite build` 成功）；真实 Chrome 单端口 8000 CDP E2E **21/21 PASS**（0 未捕获异常、0 `console.error`）；可复现基准 `backend/scripts/benchmark_stage3.py` 自清理临时目录并落盘 `docs/stage-reports/3-benchmark-raw.json`。完整报告：`docs/stage-reports/3.md`、`3-e2e-raw.json`、`docs/stage-reports/screenshots-3/`。

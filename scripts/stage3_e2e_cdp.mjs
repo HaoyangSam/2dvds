@@ -374,8 +374,9 @@ function dbQuery(dbPath, sql, params = []) {
 
 async function canvasVisualHash() {
   return evalJs(`(() => {
-    const host = document.querySelector('[data-testid="scene-preview-canvas"]');
-    if (!host) return 'no-canvas-host';
+    const hosts = Array.from(document.querySelectorAll('[data-testid="scene-preview-canvas"]')).filter((h) => h.getBoundingClientRect().width > 0);
+    const host = hosts[0];
+    if (!host) return 'no-visible-canvas-host';
     const canvases = Array.from(host.querySelectorAll('canvas'));
     const c = canvases[canvases.length - 1] || host.querySelector('canvas');
     if (!c) return 'no-canvas';
@@ -677,9 +678,9 @@ async function main() {
   await waitFor(`document.querySelector('[data-testid="asset-current-rev-${propAsset.asset_id}"]')?.innerText.includes('v2')`, 'prop asset current revision v2', 20000);
 
   const v1Url = `${BASE}/api/v1/projects/${projectId}/assets/${propAsset.asset_id}/content?asset_revision=1`;
-  const r1Full = await fetch(v1Url);
-  const r1Buf = Buffer.from(await r1Full.arrayBuffer());
-  const etag1 = r1Full.headers.get('etag');
+  const v1Full = await fetch(v1Url);
+  const r1Buf = Buffer.from(await v1Full.arrayBuffer());
+  const etag1 = v1Full.headers.get('etag');
   const r1Cond = await fetch(v1Url, { headers: { 'If-None-Match': etag1 } });
   const v1ShaMatches = crypto.createHash('sha256').update(r1Buf).digest('hex') === sha256File(path.join(ASSETS_DIR, 'prop_orange_box.png'));
 
@@ -703,7 +704,7 @@ async function main() {
     v1Full.status === 200 && v1ShaMatches && r1Cond.status === 304 &&
     boundRevTagBefore.includes('v1') && newerTagVisible && boundRevTagAfterClick.includes('v2') &&
     apiAssetRevBeforeSave === 1 && propSavedRev === 2 && refTargetRevs.length === 1 && refTargetRevs[0] === 2,
-    { statusV1: r1Full.status, v1ShaMatches, condStatus: r1Cond.status, boundRevTagBefore, boundRevTagAfterClick, apiAssetRevBeforeSave, propSavedRev, refTargetRevs });
+    { statusV1: v1Full.status, v1ShaMatches, condStatus: r1Cond.status, boundRevTagBefore, boundRevTagAfterClick, apiAssetRevBeforeSave, propSavedRev, refTargetRevs });
   await screenshot('04_scene_upgraded_to_v2.png');
 
   // ---------- 8. 时间轴：添加 motion/expression/camera_zoom、硬重叠拒绝、消除重叠+铺入模板后保存成功 ----------
@@ -748,6 +749,7 @@ async function main() {
   await clickSelector('[data-testid="save-timeline-btn"]');
   await waitFor(`!!document.querySelector('[data-testid="timeline-overlap-modal-content"]')`, 'timeline hard overlap modal', 12000);
   const overlapModalText = await evalJs(`document.querySelector('[data-testid="timeline-overlap-modal-content"]').innerText`);
+  const overlapTitleText = await evalJs(`document.querySelector('[data-testid="timeline-overlap-modal-content"]')?.closest('.ant-modal-content')?.querySelector('.ant-modal-title')?.innerText || ''`);
   await screenshot('05_timeline_overlap_rejected.png');
   const tlDbRevAfterRejected = dbQuery(DB_FILE, 'SELECT COALESCE(MAX(revision), 0) FROM scene_timelines WHERE scene_id=?', [sceneId])[0][0];
   const overlapContainsEvIds = overlapModalText.includes(secondPosEvId.slice(0, 18));
@@ -786,10 +788,10 @@ async function main() {
   const tlView = (await apiJson('GET', `/api/v1/projects/${projectId}/scenes/${sceneId}/timeline`)).body;
 
   record('G-timeline-events-template-preset-overlap-409-rejected-then-fixed-saved-json-and-scene-rev-independent',
-    overlapBeforeClick.length >= 2 && overlapModalText.includes('TIMELINE_OVERLAP_CONFLICT') && tlDbRevAfterRejected === 0 && hardOverlapRemaining === 0 &&
+    overlapBeforeClick.length >= 2 && overlapTitleText.includes('TIMELINE_OVERLAP_CONFLICT') && overlapContainsEvIds && tlDbRevAfterRejected === 0 && hardOverlapRemaining === 0 &&
     tlView1.revision === 1 && tlView.revision >= 2 && tlJsonOnDisk1._snapshot.revision === 1 &&
     sceneRevAfterTlSave === sceneRevBeforeTl && customPresetCount >= 1,
-    { overlapBeforeClick, overlapModalTitleHasCode: overlapModalText.slice(0, 120), overlapContainsEvIds, tlDbRevAfterRejected, hardOverlapRemaining, tlRev1: tlView1.revision, tlRevAfterFragment: tlView.revision, tlDiskRev: tlJsonOnDisk1._snapshot.revision, sceneRevBeforeTl, sceneRevAfterTlSave, customPresetCount, eventCount: tlView.events.length });
+    { overlapBeforeClick, overlapTitleText, overlapModalBody: overlapModalText.slice(0, 160), overlapContainsEvIds, tlDbRevAfterRejected, hardOverlapRemaining, tlRev1: tlView1.revision, tlRevAfterFragment: tlView.revision, tlDiskRev: tlJsonOnDisk1._snapshot.revision, sceneRevBeforeTl, sceneRevAfterTlSave, customPresetCount, eventCount: tlView.events.length });
 
   // ---------- 9. 实时预览：播放/暂停/停止、游标拖到中点与表情区间、拖回0恢复、+1帧精确步进、预览不改 dirty ----------
   // 重新读取对齐到帧后保存的时间轴事件，精确计算第一 motion 区间与表情区间中点
@@ -822,6 +824,7 @@ async function main() {
   await setInput('[data-testid="timeline-cursor-us-input"]', midExprT);
   await sleep(500);
   const atExpr = await readEvalNode();
+  const hashExpr = await canvasVisualHash();
   await screenshot('06_timeline_preview_expr_interval.png');
 
   await setInput('[data-testid="timeline-cursor-us-input"]', 0);
@@ -854,12 +857,12 @@ async function main() {
 
   record('H-timeline-realtime-preview-play-pause-frame-step-restore-zero-no-draft-dirty',
     Math.abs(atMotionMid.x - static0.x) > 5 && hashMotionMid !== hashStatic0 &&
-    atExpr.expr === 'happy' && static0.expr !== 'happy' &&
+    atExpr.expr === 'happy' && static0.expr !== 'happy' && hashExpr !== hashStatic0 &&
     Math.abs(backTo0.x - static0.x) < 1e-3 && backTo0.expr === static0.expr && hashBack0 === hashStatic0 &&
     cursorF1 === expF1 && cursorF2 === expF2 &&
     playBtnTxt.includes('播放中') && cursorDuringPlay > 0 && cursorAfterPauseWait === cursorAtPause && cursorAfterStop === 0 &&
     tlDirtyAfterAllPreview === false,
-    { static0, atMotionMid, atExpr, backTo0, hashStatic0, hashMotionMid, hashBack0, cursorF1, expF1, cursorF2, expF2, playBtnTxt, cursorDuringPlay, cursorAtPause, cursorAfterPauseWait, cursorAfterStop, tlDirtyAfterAllPreview });
+    { static0, atMotionMid, atExpr, backTo0, hashStatic0, hashMotionMid, hashExpr, hashBack0, cursorF1, expF1, cursorF2, expF2, playBtnTxt, cursorDuringPlay, cursorAtPause, cursorAfterPauseWait, cursorAfterStop, tlDirtyAfterAllPreview });
 
   // ---------- 10. 角色删除保护 CHARACTER_IN_USE 弹窗 ----------
   await clickNav('角色资产');
@@ -871,7 +874,7 @@ async function main() {
   await waitFor(`!!document.querySelector('.ant-popover button.ant-btn-primary, .ant-popconfirm button.ant-btn-primary')`, 'character delete popconfirm', 8000);
   await evalJs(`(() => { const b = document.querySelector('.ant-popconfirm button.ant-btn-primary') || document.querySelector('.ant-popover button.ant-btn-primary'); b.click(); return true; })()`);
   await waitFor(`!!document.querySelector('[data-testid="char-in-use-error"]')`, 'CHARACTER_IN_USE modal visible', 12000);
-  const inUseText = await evalJs(`document.querySelector('[data-testid="char-in-use-error"]').innerText`);
+  const inUseText = await evalJs(`(() => { const el = document.querySelector('[data-testid="char-in-use-error"]'); const modal = el?.closest('.ant-modal-content') || el; return modal ? modal.innerText : ''; })()`);
   await screenshot('07_character_in_use_blocked.png');
   await closeVisibleModal();
   const charStillExists = (await apiJson('GET', `/api/v1/projects/${projectId}/characters/${charId}`)).status === 200;
@@ -901,6 +904,24 @@ async function main() {
     scAfterDel.revision === sceneRevBeforeDelNode + 1 && tlAfterDel.revision === tlRevBeforeDelNode + 1 &&
     scDiskAfterDel._snapshot.revision === scAfterDel.revision && tlDiskAfterDel._snapshot.revision === tlAfterDel.revision,
     { orphanConfirmText: orphanConfirmText.slice(0, 200), sceneRevBefore: sceneRevBeforeDelNode, sceneRevAfter: scAfterDel.revision, tlRevBefore: tlRevBeforeDelNode, tlRevAfter: tlAfterDel.revision, remainingEventsOnChar: tlAfterDel.events.filter((e) => e.target_instance_id === charNodeId).length });
+
+  // 补充实测：场景页同事务清理已使服务端时间轴前进到 r3，常驻时间轴页内存草稿仍为旧 base_revision；
+  // 触发一次过期写入验证 409 冲突弹窗（服务端不被覆盖）并点“加载服务端最新版本”同步草稿。
+  await clickNav('动作与表情');
+  await clickMotionTab('场景时间轴');
+  await waitFor(`!!document.querySelector('[data-testid="timeline-duration-us-input"]')`, 'timeline visible after node deletion', 15000);
+  const durInputBefore = Number(await getVal('[data-testid="timeline-duration-us-input"]'));
+  await setInput('[data-testid="timeline-duration-us-input"]', durInputBefore + 1000);
+  await clickSelector('[data-testid="save-timeline-btn"]');
+  await waitFor(`!!document.querySelector('[data-testid="timeline-conflict-reload-btn"]')`, 'timeline stale-write conflict modal', 12000);
+  const tlConflictAlertText = await evalJs(`document.querySelector('[data-testid="timeline-conflict-reload-btn"]').closest('.ant-modal-content').innerText`);
+  await screenshot('07b_timeline_revision_conflict_409.png');
+  await clickSelector('[data-testid="timeline-conflict-reload-btn"]');
+  await waitFor(`!document.querySelector('[data-testid="timeline-dirty-tag"]')`, 'timeline reloaded clean from server after conflict', 10000);
+  const tlRevAfterConflictReload = (await apiJson('GET', `/api/v1/projects/${projectId}/scenes/${sceneId}/timeline`)).body.revision;
+  record('G-timeline-stale-draft-save-409-revision-conflict-and-reload-latest',
+    tlConflictAlertText.includes('revision') && tlRevAfterConflictReload === tlAfterDel.revision,
+    { tlConflictAlertText: tlConflictAlertText.slice(0, 200), tlRevAfterConflictReload });
 
   // ---------- 12. 手动备份 -> 改场景+改时间轴+留未保存草稿 -> 浏览器恢复 -> 数据回备份态且 Ctrl+Z 失效 ----------
   const propNodeId = propChip.id;
@@ -1068,20 +1089,35 @@ async function main() {
   const copyScJson = JSON.parse(fs.readFileSync(path.join(SAVEAS, 'scenes', `${sceneId}.json`), 'utf8'));
   const copyCharJson = JSON.parse(fs.readFileSync(path.join(SAVEAS, 'characters', `${charId}.json`), 'utf8'));
 
-  // 图片全部不可变版本文件逐一存在且 SHA-256 与原项目一致
   const copyLibAssets = (await apiJson('GET', `/api/v1/projects/${newProjectId}/assets?asset_type=image&limit=100`)).body.items || [];
-  const origLibAssets = (await apiJson('GET', `/api/v1/projects/${projectId}/assets?asset_type=image&limit=100`)).body.items || [];
+  // 图片不可变版本文件逐一在磁盘核对相对路径与 SHA-256（不受原项目已关闭会话影响）
+  const listRelFiles = (rootDir) => {
+    const out = [];
+    const walk = (cur, rel) => {
+      if (!fs.existsSync(cur)) return;
+      for (const ent of fs.readdirSync(cur, { withFileTypes: true })) {
+        const p = path.join(cur, ent.name);
+        const r = rel ? `${rel}/${ent.name}` : ent.name;
+        if (ent.isDirectory()) walk(p, r);
+        else out.push(r);
+      }
+    };
+    walk(rootDir, '');
+    return out.sort();
+  };
+  const origAssetFiles = listRelFiles(path.join(PROJ, 'assets'));
+  const copyAssetFileSet = new Set(listRelFiles(path.join(SAVEAS, 'assets')));
   let checkedVersionFiles = 0;
   let versionHashMismatches = 0;
-  for (const a of origLibAssets) {
-    const vs = (await apiJson('GET', `/api/v1/projects/${projectId}/assets/${a.asset_id}/versions`)).body.items || [];
-    for (const v of vs) {
-      const origP = path.join(PROJ, v.relative_path);
-      const copyP = path.join(SAVEAS, v.relative_path);
+  for (const rel of origAssetFiles) {
+    const origP = path.join(PROJ, 'assets', rel);
+    const copyP = path.join(SAVEAS, 'assets', rel);
+    if (rel.endsWith('.png') || rel.endsWith('.jpg') || rel.endsWith('.jpeg') || rel.endsWith('.webp')) {
       checkedVersionFiles++;
-      if (!fs.existsSync(copyP) || !fs.existsSync(origP) || sha256File(origP) !== sha256File(copyP)) versionHashMismatches++;
+      if (!copyAssetFileSet.has(rel) || !fs.existsSync(copyP) || sha256File(origP) !== sha256File(copyP)) versionHashMismatches++;
     }
   }
+  const copyLibAssetCount = copyLibAssets.length;
 
   const emEqual = JSON.stringify(beforeSaveAsEm.expressions) === JSON.stringify(copyEm.expressions);
   const customNamesMatch = JSON.stringify((beforeSaveAsPresets.custom_items || []).map((p) => p.name).sort()) === JSON.stringify((copyPresets.custom_items || []).map((p) => p.name).sort());
@@ -1092,8 +1128,8 @@ async function main() {
       emEqual && customNamesMatch && (copyPresets.custom_items || []).length >= 1 &&
       copyChars.some((c) => c.character_id === charId) &&
       copyScJson._snapshot.revision === copyScene.revision && copyCharJson._snapshot.revision != null &&
-      checkedVersionFiles >= 6 && versionHashMismatches === 0),
-    { newProjectId, origin_project_id: copyCur.project.provenance?.origin_project_id, sceneRevMatch: copyScene.revision === beforeSaveAsScene.revision, tlRevMatch: copyTl.revision === beforeSaveAsTl.revision, emEqual, customNamesMatch, customPresetCountCopy: (copyPresets.custom_items || []).length, checkedVersionFiles, versionHashMismatches, copyScDiskRev: copyScJson._snapshot.revision });
+      checkedVersionFiles >= 6 && versionHashMismatches === 0 && copyLibAssetCount === 5),
+    { newProjectId, origin_project_id: copyCur.project.provenance?.origin_project_id, sceneRevMatch: copyScene.revision === beforeSaveAsScene.revision, tlRevMatch: copyTl.revision === beforeSaveAsTl.revision, emEqual, customNamesMatch, customPresetCountCopy: (copyPresets.custom_items || []).length, checkedVersionFiles, versionHashMismatches, copyLibAssetCount, copyScDiskRev: copyScJson._snapshot.revision });
 
   await clickNav('场景资产');
   await sleep(900);
