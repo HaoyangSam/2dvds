@@ -145,6 +145,7 @@ def save_subtitle_track(service: ProjectService, scene_id: str, req: SaveSubtitl
             with immediate_transaction(conn) as tx:
                 _ensure_v5(tx)
                 scene_defn = scene_service._get_defn_or_404(tx, scene_id)
+                anchor_map = {**ssnap.read_audio_anchor_map_conn(tx, scene_id), **_anchor_map(req.audio_anchor_starts_us)}
                 prior_json = motion_service._check_prior_command(tx, req.command_id, SAVE_SUB_OP, fingerprint)
                 if prior_json is not None:
                     stored = SaveSubtitleTrackResult.model_validate_json(prior_json)
@@ -435,7 +436,7 @@ def shift_subtitle_track(service: ProjectService, scene_id: str, req: SubtitleSh
                         else:
                             new_events.append(ev)
                     new_events = sorted(new_events, key=lambda e: e.id)
-                    validate_scene_timeline_events(scene_defn, scene_defn.nodes, new_events, fps_num, fps_den)
+                    validate_scene_timeline_events(scene_defn, scene_defn.nodes, new_events, fps_num, fps_den, audio_anchor_starts_us=ssnap.read_audio_anchor_map_conn(tx, scene_id))
                     new_duration_us = max(old_duration_us, max((e.span.end_us for e in new_events if e.span.mode == "microsecond"), default=0))
 
                     now_str = _now_iso()
@@ -534,4 +535,5 @@ def export_subtitle_track_srt(
         _ensure_v5(conn)
         scene_service._get_defn_or_404(conn, scene_id)
         cues = [c for c in ssnap.read_subtitle_cues_conn(conn, scene_id) if c.enabled]
-    return serialize_srt(cues, fps_num, fps_den, audio_anchor_starts_us)
+        audio_map = {**ssnap.read_audio_anchor_map_conn(conn, scene_id), **dict(audio_anchor_starts_us or {})}
+    return serialize_srt(cues, fps_num, fps_den, audio_map)

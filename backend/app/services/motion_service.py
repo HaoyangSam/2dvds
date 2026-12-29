@@ -133,9 +133,9 @@ def get_scene_timeline(service: ProjectService, scene_id: str) -> SceneTimelineV
         return _timeline_view_from_row(scene_id, r)
 
 
-def _soft_overlap_warnings(events, fps_num: int, fps_den: int) -> list[ApiWarning]:
+def _soft_overlap_warnings(events, fps_num: int, fps_den: int, audio_anchor_starts_us=None) -> list[ApiWarning]:
     out: list[ApiWarning] = []
-    for c in soft_overlap_conflicts(events, fps_num, fps_den):
+    for c in soft_overlap_conflicts(events, fps_num, fps_den, audio_anchor_starts_us):
         out.append(
             ApiWarning(
                 code="TIMELINE_OVERLAP_WARNING",
@@ -164,12 +164,13 @@ def save_scene_timeline(service: ProjectService, scene_id: str, req: SaveSceneTi
             with immediate_transaction(conn) as tx:
                 _ensure_schema4(tx)
                 scene_defn = scene_service._get_defn_or_404(tx, scene_id)
+                audio_map = ssnap.read_audio_anchor_map_conn(tx, scene_id)
 
                 prior_json = _check_prior_command(tx, req.command_id, "save_scene_timeline", fingerprint)
                 if prior_json is not None:
                     stored = SaveSceneTimelineResult.model_validate_json(prior_json)
                     replay_view = stored.timeline
-                    soft_warns = _soft_overlap_warnings(stored.timeline.events, fps_num, fps_den)
+                    soft_warns = _soft_overlap_warnings(stored.timeline.events, fps_num, fps_den, audio_map)
                 else:
                     trow = tx.execute("SELECT * FROM scene_timelines WHERE scene_id=?", (scene_id,)).fetchone()
                     current_rev = int(trow["revision"]) if trow is not None else 0
@@ -183,8 +184,8 @@ def save_scene_timeline(service: ProjectService, scene_id: str, req: SaveSceneTi
                             details={"scene_id": scene_id, "base_revision": req.base_revision, "current_revision": current_rev},
                         )
                     # 强校验：事件类型/锚点/目标类型匹配/硬重叠（失败抛 DomainError 回滚整事务，不消耗 command_id）
-                    validate_scene_timeline_events(scene_defn, scene_defn.nodes, req.events, fps_num, fps_den)
-                    soft_warns = _soft_overlap_warnings(req.events, fps_num, fps_den)
+                    validate_scene_timeline_events(scene_defn, scene_defn.nodes, req.events, fps_num, fps_den, audio_anchor_starts_us=audio_map)
+                    soft_warns = _soft_overlap_warnings(req.events, fps_num, fps_den, audio_map)
 
                     now_str = _now_iso()
                     next_rev = current_rev + 1

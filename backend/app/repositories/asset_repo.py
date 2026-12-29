@@ -48,6 +48,9 @@ def insert_asset_with_initial_version(
     contains_text: bool | None = None,
     tags: list[str] | None = None,
     owner_character_id: str | None = None,
+    duration_us: int | None = None,
+    sample_rate: int | None = None,
+    channels: int | None = None,
 ) -> None:
     conn.execute(
         "INSERT INTO assets (asset_id, asset_type, owner_character_id, current_revision, sha256, byte_size, mime_type, source, "
@@ -59,9 +62,9 @@ def insert_asset_with_initial_version(
         ),
     )
     conn.execute(
-        "INSERT INTO asset_revisions (asset_id, asset_revision, relative_path, sha256, byte_size, width, height, created_at) "
-        "VALUES (?, 1, ?, ?, ?, ?, ?, ?)",
-        (asset_id, relative_path, sha256, byte_size, width, height, created_at),
+        "INSERT INTO asset_revisions (asset_id, asset_revision, relative_path, sha256, byte_size, width, height, duration_us, sample_rate, channels, created_at) "
+        "VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (asset_id, relative_path, sha256, byte_size, width, height, duration_us, sample_rate, channels, created_at),
     )
 
 
@@ -76,11 +79,14 @@ def insert_asset_version(
     width: int | None,
     height: int | None,
     created_at: str,
+    duration_us: int | None = None,
+    sample_rate: int | None = None,
+    channels: int | None = None,
 ) -> None:
     conn.execute(
-        "INSERT INTO asset_revisions (asset_id, asset_revision, relative_path, sha256, byte_size, width, height, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (asset_id, asset_revision, relative_path, sha256, byte_size, width, height, created_at),
+        "INSERT INTO asset_revisions (asset_id, asset_revision, relative_path, sha256, byte_size, width, height, duration_us, sample_rate, channels, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (asset_id, asset_revision, relative_path, sha256, byte_size, width, height, duration_us, sample_rate, channels, created_at),
     )
 
 

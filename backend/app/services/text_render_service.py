@@ -561,7 +561,7 @@ def run_text_preflight(service: ProjectService, scene_id: str, req: TextPrefligh
 
         text_nodes = [n for n in scene.nodes if n.node_kind == "text" and n.text is not None]
         node_by_id = {n.node_id: n for n in text_nodes}
-        anchor_map = {it.audio_clip_instance_id: int(it.start_us) for it in req.audio_anchor_starts_us}
+        anchor_map = {**ssnap.read_audio_anchor_map_conn(conn, scene_id), **{it.audio_clip_instance_id: int(it.start_us) for it in req.audio_anchor_starts_us}}
 
         missing_fonts_map: dict[str, TextPreflightFontIssue] = {}
         mismatch_fonts_map: dict[str, TextPreflightFontIssue] = {}

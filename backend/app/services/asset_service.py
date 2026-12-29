@@ -207,6 +207,9 @@ def _row_to_item(conn: sqlite3.Connection, asset_row: sqlite3.Row, ver_row: sqli
         tags=tags,
         width=int(ver_row["width"]) if ver_row is not None and ver_row["width"] is not None else None,
         height=int(ver_row["height"]) if ver_row is not None and ver_row["height"] is not None else None,
+        duration_us=int(ver_row["duration_us"]) if ver_row is not None and "duration_us" in ver_row.keys() and ver_row["duration_us"] is not None else None,
+        sample_rate=int(ver_row["sample_rate"]) if ver_row is not None and "sample_rate" in ver_row.keys() and ver_row["sample_rate"] is not None else None,
+        channels=int(ver_row["channels"]) if ver_row is not None and "channels" in ver_row.keys() and ver_row["channels"] is not None else None,
         relative_path=str(ver_row["relative_path"]) if ver_row is not None else "",
         reference_count=0,
         created_at=str(asset_row["created_at"]),
@@ -299,6 +302,14 @@ def collect_asset_references(conn: sqlite3.Connection, asset_id: str) -> list[As
                 label = f"场景「{sr['scene_name']}」文字节点「{sr['node_name']}」（字体）"
             else:
                 label = f"场景文字节点字体引用（{source_id}）"
+        elif source_type == "timeline_audio":
+            has_tbl = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='scene_audio_clips'").fetchone()
+            ar = conn.execute(
+                "SELECT c.label AS clip_label, s.name AS scene_name FROM scene_audio_clips c "
+                "JOIN scenes s ON s.scene_id=c.scene_id WHERE c.clip_instance_id=? LIMIT 1",
+                (source_id,),
+            ).fetchone() if has_tbl else None
+            label = f"场景「{ar['scene_name']}」音频片段「{ar['clip_label']}」（{source_id}）" if ar is not None and ar["clip_label"] else f"音频轨片段（{source_id}）"
         else:
             label = f"{source_type} 引用 {source_id}（{ref_role}）"
         seen[key] = AssetLibraryReferenceItem(
@@ -362,7 +373,7 @@ def list_library_assets(
         _ensure_db_version(conn, 2)
         total = int(conn.execute(f"SELECT COUNT(*) FROM assets a{where_sql}", params).fetchone()[0])
         rows = conn.execute(
-            f"SELECT a.*, r.relative_path, r.width, r.height FROM assets a "
+            f"SELECT a.*, r.relative_path, r.width, r.height, r.duration_us, r.sample_rate, r.channels FROM assets a "
             f"LEFT JOIN asset_revisions r ON r.asset_id=a.asset_id AND r.asset_revision=a.current_revision"
             f"{where_sql} ORDER BY a.updated_at DESC, a.asset_id ASC LIMIT ? OFFSET ?",
             [*params, limit, offset],

@@ -366,6 +366,7 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     def api_resolve_orphan(req: OrphanResolveRequest) -> OrphanResolveResult:
         return resolve_orphan_file(service, req)
 
+    from app.api.v1 import audio as audio_routes
     from app.api.v1 import assets as assets_routes
     from app.api.v1 import characters as characters_routes
     from app.api.v1 import fonts as fonts_routes
@@ -378,6 +379,7 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     app.include_router(fonts_routes.router)
     app.include_router(system_routes.router)
     app.include_router(assets_routes.router)
+    app.include_router(audio_routes.router)
     app.include_router(characters_routes.router)
     app.include_router(scenes_routes.router)
     app.include_router(motion_routes.router)

@@ -26,6 +26,9 @@ class AssetLibraryItem(BaseSchema):
     tags: list[str] = Field(default_factory=list)
     width: int | None = Field(default=None, gt=0)
     height: int | None = Field(default=None, gt=0)
+    duration_us: int | None = Field(default=None, gt=0)
+    sample_rate: int | None = Field(default=None, gt=0)
+    channels: int | None = Field(default=None, gt=0)
     relative_path: str
     reference_count: int = Field(default=0, ge=0)
     created_at: str

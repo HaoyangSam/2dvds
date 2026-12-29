@@ -35,6 +35,13 @@ from app.schemas.subtitle import (
     SubtitleTrackView,
     subtitle_snapshot_relative_path,
 )
+from app.schemas.audio import (
+    AudioClip,
+    AudioTrackSnapshotData,
+    AudioTrackSnapshotFile,
+    AudioTrackView,
+    audio_snapshot_relative_path,
+)
 from app.schemas.text import ColorValue, TextNodeContent
 from app.schemas.timeline import TimelineEventEntity
 from app.services.character_snapshot_service import move_file_to_quarantine
@@ -42,6 +49,7 @@ from app.services.character_snapshot_service import move_file_to_quarantine
 OBJECT_TYPE_SCENE = "scene"
 OBJECT_TYPE_SCENE_TIMELINE = "scene_timeline"
 OBJECT_TYPE_SCENE_SUBTITLE = "scene_subtitle"
+OBJECT_TYPE_SCENE_AUDIO = "scene_audio"
 
 _EVENTS_ADAPTER: TypeAdapter = TypeAdapter(list[TimelineEventEntity])
 
@@ -516,6 +524,179 @@ def _is_timeline_file_consistent(project_dir: Path, scene_id: str, rev: int, sha
         return False
 
 
+# ---- 场景音频轨行读写与 JSON 快照（DB v6） ----
+
+
+def canonical_audio_clips(clips: list[AudioClip]) -> list[AudioClip]:
+    return sorted(clips, key=lambda c: (c.track_lane, c.start_us, c.clip_instance_id))
+
+
+def row_to_audio_clip(r: sqlite3.Row) -> AudioClip:
+    return AudioClip(
+        clip_instance_id=str(r["clip_instance_id"]),
+        scene_id=str(r["scene_id"]),
+        asset_id=str(r["asset_id"]),
+        asset_revision=int(r["asset_revision"]),
+        track_lane=int(r["track_lane"]),
+        start_us=int(r["start_us"]),
+        duration_us=int(r["duration_us"]),
+        source_offset_sample=int(r["source_offset_sample"]),
+        sample_rate=int(r["sample_rate"]),
+        sample_count=int(r["sample_count"]),
+        volume=float(r["volume"]),
+        muted=bool(r["muted"]),
+        label=str(r["label"]),
+    )
+
+
+def read_audio_clips_conn(conn: sqlite3.Connection, scene_id: str) -> list[AudioClip]:
+    rows = conn.execute(
+        "SELECT * FROM scene_audio_clips WHERE scene_id=? ORDER BY track_lane ASC, start_us ASC, clip_instance_id ASC",
+        (scene_id,),
+    ).fetchall()
+    return [row_to_audio_clip(r) for r in rows]
+
+
+def insert_audio_clip_row(conn: sqlite3.Connection, clip: AudioClip) -> None:
+    conn.execute(
+        "INSERT INTO scene_audio_clips (clip_instance_id, scene_id, asset_id, asset_revision, track_lane, start_us, duration_us, "
+        "source_offset_sample, sample_rate, sample_count, volume, muted, label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            clip.clip_instance_id, clip.scene_id, clip.asset_id, clip.asset_revision, clip.track_lane, clip.start_us, clip.duration_us,
+            clip.source_offset_sample, clip.sample_rate, clip.sample_count, clip.volume, 1 if clip.muted else 0, clip.label,
+        ),
+    )
+
+
+def read_audio_anchor_map_conn(conn: sqlite3.Connection, scene_id: str) -> dict[str, int]:
+    has_tbl = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='scene_audio_clips'").fetchone()
+    if not has_tbl:
+        return {}
+    return {
+        str(r["clip_instance_id"]): int(r["start_us"])
+        for r in conn.execute("SELECT clip_instance_id, start_us FROM scene_audio_clips WHERE scene_id=?", (scene_id,)).fetchall()
+    }
+
+
+def read_audio_track_view_conn(conn: sqlite3.Connection, scene_id: str) -> AudioTrackView:
+    from datetime import datetime as _dt
+    r = conn.execute("SELECT revision, updated_at FROM scene_audio_tracks WHERE scene_id=?", (scene_id,)).fetchone()
+    clips = read_audio_clips_conn(conn, scene_id) if r is not None else []
+    rev = int(r["revision"]) if r is not None else 0
+    updated_at = _dt.fromisoformat(str(r["updated_at"])) if r is not None and r["updated_at"] else None
+    dur_hint = max((c.start_us + c.duration_us for c in clips), default=0)
+    return AudioTrackView(
+        scene_id=scene_id, exists=r is not None, revision=rev, clips=clips,
+        duration_hint_us=dur_hint, updated_at=updated_at,
+    )
+
+
+def expected_audio_content_sha(scene_id: str, clips: list[AudioClip]) -> str:
+    data = AudioTrackSnapshotData(scene_id=scene_id, clips=canonical_audio_clips(clips))
+    return content_sha256_hex(data.model_dump(mode="json"))
+
+
+def export_audio_snapshot_file(project_dir: Path, scene_id: str, clips: list[AudioClip], revision: int) -> str:
+    data = AudioTrackSnapshotData(scene_id=scene_id, clips=canonical_audio_clips(clips))
+    sha = content_sha256_hex(data.model_dump(mode="json"))
+    envelope = AudioTrackSnapshotFile(
+        snapshot_info=ProjectSnapshotHeader(
+            object_type=OBJECT_TYPE_SCENE_AUDIO,
+            object_id=scene_id,
+            schema_version=1,
+            revision=revision,
+            content_sha256=sha,
+        ),
+        data=data,
+    )
+    write_json_atomic(project_dir / audio_snapshot_relative_path(scene_id), envelope.model_dump(mode="json", by_alias=True))
+    return sha
+
+
+def upsert_audio_snapshot_row(
+    conn: sqlite3.Connection,
+    *,
+    scene_id: str,
+    revision: int,
+    content_sha: str,
+    status: str,
+    now_str: str,
+    last_error: str | None = None,
+) -> None:
+    conn.execute(
+        "INSERT INTO json_snapshots (object_type, object_id, relative_path, schema_version, revision, content_sha256, status, updated_at, last_error) "
+        "VALUES ('scene_audio', ?, ?, 1, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(object_type, object_id) DO UPDATE SET relative_path=excluded.relative_path, schema_version=excluded.schema_version, "
+        "revision=excluded.revision, content_sha256=excluded.content_sha256, status=excluded.status, updated_at=excluded.updated_at, last_error=excluded.last_error",
+        (scene_id, audio_snapshot_relative_path(scene_id), revision, content_sha, status, now_str, last_error),
+    )
+
+
+def sync_audio_snapshot(
+    project_dir: Path,
+    db_path: Path,
+    scene_id: str,
+    clips: list[AudioClip],
+    revision: int,
+    busy_timeout_ms: int = 5000,
+) -> list[ApiWarning]:
+    now_str = _now_iso()
+    try:
+        with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
+            row = conn.execute("SELECT revision FROM scene_audio_tracks WHERE scene_id=?", (scene_id,)).fetchone()
+            if row is None:
+                return [ApiWarning(code="AUDIO_SNAPSHOT_STALE_SKIPPED", message=f"场景 {scene_id} 音频轨已被删除，跳过旧快照写出")]
+            if int(row["revision"]) > revision:
+                return [
+                    ApiWarning(
+                        code="SNAPSHOT_NEWER_REVISION_PRESENT",
+                        message=f"场景 {scene_id} 音频轨已有更高 revision 提交，跳过旧版本快照覆盖",
+                    )
+                ]
+        sha = export_audio_snapshot_file(project_dir, scene_id, clips, revision)
+        with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
+            with immediate_transaction(conn) as tx:
+                tx.execute(
+                    "UPDATE json_snapshots SET status='synced', content_sha256=?, last_error=NULL, updated_at=? "
+                    "WHERE object_type='scene_audio' AND object_id=? AND revision <= ?",
+                    (sha, now_str, scene_id, revision),
+                )
+        return []
+    except Exception as exc:
+        err_text = f"{type(exc).__name__}: {exc}"
+        try:
+            with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
+                with immediate_transaction(conn) as tx:
+                    tx.execute(
+                        "UPDATE json_snapshots SET status='export_failed', last_error=?, updated_at=? WHERE object_type='scene_audio' AND object_id=?",
+                        (err_text[:2000], now_str, scene_id),
+                    )
+        except Exception:
+            pass
+        return [
+            ApiWarning(
+                code="SNAPSHOT_EXPORT_FAILED",
+                message=f"音频轨 JSON 快照写出失败，但 SQLite 已成功提交（场景 {scene_id} revision={revision}）：{err_text}",
+                suggestion="可用音频轨快照重试接口或重新打开项目自动重建",
+            )
+        ]
+
+
+def _is_audio_file_consistent(root: Path, scene_id: str, rev: int, content_sha: str) -> bool:
+    try:
+        raw = read_json_file(root / audio_snapshot_relative_path(scene_id))
+        if not isinstance(raw, dict):
+            return False
+        parsed = AudioTrackSnapshotFile.model_validate(raw)
+        if parsed.snapshot_info.object_type != OBJECT_TYPE_SCENE_AUDIO or parsed.snapshot_info.object_id != scene_id:
+            return False
+        if parsed.snapshot_info.revision != rev:
+            return False
+        return content_sha256_hex(parsed.data.model_dump(mode="json")) == content_sha == parsed.snapshot_info.content_sha256
+    except Exception:
+        return False
+
+
 def reconcile_scene_snapshots(project_dir: Path, db_path: Path, busy_timeout_ms: int = 5000) -> tuple[int, list[ApiWarning]]:
     """打开项目/恢复/另存为后对账 scene 与 scene_timeline 快照：缺失/过期/损坏由 DB 重建，孤儿移入隔离区。
 
@@ -535,8 +716,13 @@ def reconcile_scene_snapshots(project_dir: Path, db_path: Path, busy_timeout_ms:
             for sr in conn.execute("SELECT scene_id, revision FROM scene_subtitle_tracks ORDER BY scene_id ASC").fetchall():
                 live_sub[str(sr["scene_id"])] = int(sr["revision"])
         live_sub_ids = set(live_sub.keys())
+        live_aud: dict[str, int] = {}
+        if db_ver >= 6:
+            for ar in conn.execute("SELECT scene_id, revision FROM scene_audio_tracks ORDER BY scene_id ASC").fetchall():
+                live_aud[str(ar["scene_id"])] = int(ar["revision"])
+        live_aud_ids = set(live_aud.keys())
         tracked = conn.execute(
-            "SELECT object_type, object_id, relative_path FROM json_snapshots WHERE object_type IN ('scene', 'scene_timeline', 'scene_subtitle')"
+            "SELECT object_type, object_id, relative_path FROM json_snapshots WHERE object_type IN ('scene', 'scene_timeline', 'scene_subtitle', 'scene_audio')"
         ).fetchall()
         stale_tracked = [
             (str(t["object_type"]), str(t["object_id"]), str(t["relative_path"]))
@@ -544,6 +730,7 @@ def reconcile_scene_snapshots(project_dir: Path, db_path: Path, busy_timeout_ms:
             if (str(t["object_type"]) == OBJECT_TYPE_SCENE and str(t["object_id"]) not in live_scene_ids)
             or (str(t["object_type"]) == OBJECT_TYPE_SCENE_TIMELINE and str(t["object_id"]) not in live_tl_ids)
             or (str(t["object_type"]) == OBJECT_TYPE_SCENE_SUBTITLE and (db_ver < 5 or str(t["object_id"]) not in live_sub_ids))
+            or (str(t["object_type"]) == OBJECT_TYPE_SCENE_AUDIO and (db_ver < 6 or str(t["object_id"]) not in live_aud_ids))
         ]
 
     warnings: list[ApiWarning] = []
@@ -574,6 +761,8 @@ def reconcile_scene_snapshots(project_dir: Path, db_path: Path, busy_timeout_ms:
                 elif otype == OBJECT_TYPE_SCENE_TIMELINE and oid and oid not in live_tl_ids:
                     move_file_to_quarantine(project_dir, rel)
                 elif otype == OBJECT_TYPE_SCENE_SUBTITLE and oid and oid not in live_sub_ids:
+                    move_file_to_quarantine(project_dir, rel)
+                elif otype == OBJECT_TYPE_SCENE_AUDIO and oid and (db_ver < 6 or oid not in live_aud_ids):
                     move_file_to_quarantine(project_dir, rel)
             except Exception:
                 continue
@@ -667,6 +856,35 @@ def reconcile_scene_snapshots(project_dir: Path, db_path: Path, busy_timeout_ms:
                 warnings.extend(warns)
             else:
                 repaired += 1
+
+    if db_ver >= 6 and live_aud:
+        for sid in sorted(live_aud.keys()):
+            with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
+                clips = read_audio_clips_conn(conn, sid)
+                srow = conn.execute(
+                    "SELECT revision, content_sha256, status FROM json_snapshots WHERE object_type='scene_audio' AND object_id=?",
+                    (sid,),
+                ).fetchone()
+            rev = live_aud[sid]
+            expected_sha = expected_audio_content_sha(sid, clips)
+            need = (
+                srow is None
+                or int(srow["revision"]) != rev
+                or str(srow["content_sha256"]) != expected_sha
+                or str(srow["status"]) != "synced"
+                or not _is_audio_file_consistent(project_dir, sid, rev, expected_sha)
+            )
+            if need:
+                with closing(open_connection(db_path, busy_timeout_ms=busy_timeout_ms)) as conn:
+                    with immediate_transaction(conn) as tx:
+                        upsert_audio_snapshot_row(
+                            tx, scene_id=sid, revision=rev, content_sha=expected_sha, status="pending_export", now_str=_now_iso()
+                        )
+                w_list = sync_audio_snapshot(project_dir, db_path, sid, clips, rev, busy_timeout_ms=busy_timeout_ms)
+                if w_list:
+                    warnings.extend(w_list)
+                else:
+                    repaired += 1
 
     if repaired > 0:
         warnings.append(

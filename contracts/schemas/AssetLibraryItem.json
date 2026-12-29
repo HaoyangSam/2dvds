@@ -24,6 +24,19 @@
       "title": "Byte Size",
       "type": "integer"
     },
+    "channels": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Channels"
+    },
     "contains_text": {
       "anyOf": [
         {
@@ -44,6 +57,19 @@
       "minimum": 1,
       "title": "Current Revision",
       "type": "integer"
+    },
+    "duration_us": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Duration Us"
     },
     "height": {
       "anyOf": [
@@ -99,6 +125,19 @@
     "relative_path": {
       "title": "Relative Path",
       "type": "string"
+    },
+    "sample_rate": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sample Rate"
     },
     "sha256": {
       "pattern": "^[0-9a-f]{64}$",

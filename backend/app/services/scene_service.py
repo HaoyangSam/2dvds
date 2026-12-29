@@ -33,6 +33,7 @@ from app.schemas.motion import (
     SceneTimelineSnapshotData,
     SceneTimelineSnapshotStatusResponse,
 )
+from app.schemas.audio import audio_snapshot_relative_path
 from app.schemas.subtitle import subtitle_snapshot_relative_path
 from app.schemas.scene import (
     CameraState,
@@ -420,7 +421,7 @@ def save_scene(service: ProjectService, scene_id: str, req: SaveSceneRequest) ->
                             kept_events = [ev for ev in old_events if ev.id not in drop_ids]
                             # 删除事件后仍须保证剩余事件满足目标与重叠约束
                             kept_nodes = req.nodes
-                            validate_scene_timeline_events(None, kept_nodes, kept_events, fps_num, fps_den)
+                            validate_scene_timeline_events(None, kept_nodes, kept_events, fps_num, fps_den, audio_anchor_starts_us=ssnap.read_audio_anchor_map_conn(tx, scene_id))
                             removed_count = len(orphan_ev)
                             new_tl_rev = tl_rev + 1
                             out_tl_rev = new_tl_rev
@@ -613,17 +614,26 @@ def delete_scene(service: ProjectService, scene_id: str) -> SceneDeleteResult:
                 if current_db_version(tx, PROJECT_MIGRATIONS_DIR) >= 5:
                     tx.execute("DELETE FROM subtitle_cues WHERE scene_id=?", (scene_id,))
                     tx.execute("DELETE FROM scene_subtitle_tracks WHERE scene_id=?", (scene_id,))
+                if current_db_version(tx, PROJECT_MIGRATIONS_DIR) >= 6:
+                    old_clip_rows = tx.execute("SELECT clip_instance_id FROM scene_audio_clips WHERE scene_id=?", (scene_id,)).fetchall()
+                    for cr in old_clip_rows:
+                        tx.execute(
+                            "DELETE FROM asset_references WHERE source_type='timeline_audio' AND source_id=?",
+                            (str(cr["clip_instance_id"]),),
+                        )
+                    tx.execute("DELETE FROM scene_audio_clips WHERE scene_id=?", (scene_id,))
+                    tx.execute("DELETE FROM scene_audio_tracks WHERE scene_id=?", (scene_id,))
                 old_nodes = [ssnap.row_to_scene_node(r) for r in scene_repo.list_scene_node_rows(tx, scene_id)]
                 if old_nodes:
                     old_topo_ids = [n.node_id for n in topological_scene_nodes(old_nodes)]
                     scene_repo.delete_scene_node_references(tx, scene_id)
                     scene_repo.delete_all_scene_nodes(tx, scene_id, list(reversed(old_topo_ids)))
                 tx.execute("DELETE FROM scene_timelines WHERE scene_id=?", (scene_id,))
-                tx.execute("DELETE FROM json_snapshots WHERE object_type IN ('scene', 'scene_timeline', 'scene_subtitle') AND object_id=?", (scene_id,))
+                tx.execute("DELETE FROM json_snapshots WHERE object_type IN ('scene', 'scene_timeline', 'scene_subtitle', 'scene_audio') AND object_id=?", (scene_id,))
                 tx.execute("DELETE FROM scenes WHERE scene_id=?", (scene_id,))
 
         q_paths: list[str] = []
-        for rel in (scene_snapshot_relative_path(scene_id), scene_timeline_snapshot_relative_path(scene_id), subtitle_snapshot_relative_path(scene_id)):
+        for rel in (scene_snapshot_relative_path(scene_id), scene_timeline_snapshot_relative_path(scene_id), subtitle_snapshot_relative_path(scene_id), audio_snapshot_relative_path(scene_id)):
             qr = csnap.move_file_to_quarantine(root, rel)
             if qr is not None:
                 q_paths.append(qr)
@@ -785,10 +795,12 @@ def preview_ir_saved(
             ssnap.read_subtitle_cues_conn(conn, scene_id)
             if current_db_version(conn, PROJECT_MIGRATIONS_DIR) >= 5 else None
         )
+        audio_map = ssnap.read_audio_anchor_map_conn(conn, scene_id)
     return compile_scene_ir(
         defn, chars, events, maps, media,
         time_us=time_us, frame_index=frame_index, seed=seed,
         subtitle_cues=sub_cues,
+        audio_anchor_starts_us=audio_map,
     )
 
 
@@ -796,11 +808,12 @@ def preview_ir_draft(service: ProjectService, req: SceneTimelinePreviewRequest) 
     media = service.get_current().project.settings
     fps_num, fps_den = int(media.fps_num), int(media.fps_den)
     validate_scene_tree(req.scene.nodes)
-    validate_scene_timeline_events(req.scene, req.scene.nodes, req.timeline_events, fps_num, fps_den)
     with service.operation_lock, closing(_open_conn(service)) as conn:
         _ensure_scene_schema(conn)
+        db_audio_map = ssnap.read_audio_anchor_map_conn(conn, req.scene.id)
+        anchor_map = {**db_audio_map, **{it.audio_clip_instance_id: it.start_us for it in (req.audio_anchor_starts_us or [])}}
+        validate_scene_timeline_events(req.scene, req.scene.nodes, req.timeline_events, fps_num, fps_den, audio_anchor_starts_us=anchor_map)
         chars, maps = load_characters_and_expression_maps(conn, req.scene.nodes)
-    anchor_map = {it.audio_clip_instance_id: it.start_us for it in (req.audio_anchor_starts_us or [])}
     return compile_scene_ir(
         req.scene, chars, req.timeline_events, maps, media,
         time_us=req.time_us, frame_index=req.frame_index, seed=req.seed,

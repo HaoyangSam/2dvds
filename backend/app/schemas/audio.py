@@ -203,3 +203,7 @@ class AudioAdapterInfo(BaseSchema):
 class AudioAdaptersStatusResponse(BaseSchema):
     adapters: list[AudioAdapterInfo]
     status_message: str = "模型功能尚未配置"
+
+
+def audio_snapshot_relative_path(scene_id: str) -> str:
+    return f"scenes/{scene_id}.audio.json"

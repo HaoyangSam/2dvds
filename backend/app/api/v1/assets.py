@@ -16,7 +16,7 @@ from app.schemas.asset_library import (
     ReplaceAssetVersionResult,
     UpdateAssetMetaRequest,
 )
-from app.services import asset_service
+from app.services import asset_service, audio_service
 
 router = APIRouter()
 
@@ -109,6 +109,14 @@ def api_replace_asset_file(
     expected_asset_revision: int | None = Form(default=None, ge=1),
 ) -> ReplaceAssetVersionResult:
     _assert_project_id(request, project_id)
+    if asset_service.get_library_asset(_service(request), asset_id).asset_type == "audio":
+        return audio_service.replace_audio_file(
+            _service(request),
+            asset_id,
+            filename=file.filename,
+            file_obj=file.file,
+            expected_asset_revision=expected_asset_revision,
+        )
     return asset_service.replace_asset_file(
         _service(request),
         asset_id,
@@ -145,6 +153,10 @@ def api_get_asset_content(
 ) -> Response:
     _assert_project_id(request, project_id)
     path, sha, mime, _size = asset_service.get_asset_version_content(_service(request), asset_id, asset_revision)
+    if str(path.suffix).lower() == ".wav":
+        mime = "audio/wav"
+    elif str(path.suffix).lower() == ".mp3":
+        mime = "audio/mpeg"
     etag = f'"{sha}"'
     inm = request.headers.get("if-none-match", "")
     cache_headers = {"ETag": etag, "Cache-Control": "private, max-age=0, must-revalidate", "X-Content-Type-Options": "nosniff"}
