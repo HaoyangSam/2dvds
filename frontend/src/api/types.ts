@@ -79,6 +79,7 @@ export interface CreateProjectRequest {
 
 export interface OpenProjectRequest {
   directory: string;
+  confirm_migration?: boolean;
 }
 
 export interface OpenProjectResult {
@@ -86,6 +87,20 @@ export interface OpenProjectResult {
   session_id: string;
   snapshots_repaired: boolean;
   warnings: ApiWarning[];
+  default_font_id: string | null;
+  db_schema_version: number;
+  migrated_from_db_version?: number | null;
+}
+
+export interface ProjectInspectResult {
+  directory: string;
+  project_id: string;
+  name: string;
+  revision: number;
+  schema_version: number;
+  db_schema_version: number;
+  target_db_schema_version: number;
+  requires_migration: boolean;
 }
 
 export interface SaveProjectRequest {
@@ -108,12 +123,14 @@ export interface SaveProjectResult {
 
 export interface CurrentProjectResponse {
   project: ProjectEntity;
+  open_directory: string;
+  session_id: string | null;
+  default_font_id: string | null;
+  db_schema_version: number;
 }
 
 export interface CloseProjectResponse {
   closed: boolean;
-  project_id: string | null;
-  closed_cleanly: boolean;
 }
 
 export interface BackupResult {
@@ -122,7 +139,7 @@ export interface BackupResult {
   project_id: string;
   revision: number;
   created_at: string;
-  kind: 'manual' | 'pre_restore';
+  kind: 'manual' | 'pre_restore' | 'pre_migrate';
   size_bytes: number;
   sha256: string;
   integrity_check_ok: boolean;
@@ -277,4 +294,213 @@ export interface OrphanResolveResult {
   resolved: boolean;
   target_relative_path: string;
   moved_to_relative_path: string | null;
+}
+
+// ==================== 1B 扩展类型 ====================
+
+export interface AppRuntimeSettings {
+  max_font_upload_mb: number;
+  autosave_enabled: boolean;
+  autosave_interval_sec: number;
+  include_imported_fonts_in_package: boolean;
+  font_preview_cache_budget_mb: number;
+}
+
+export interface AppRuntimeSettingsPatch {
+  max_font_upload_mb?: number | null;
+  autosave_enabled?: boolean | null;
+  autosave_interval_sec?: number | null;
+  include_imported_fonts_in_package?: boolean | null;
+  font_preview_cache_budget_mb?: number | null;
+}
+
+export interface HardwareAccelerationSettings {
+  video_encoder_mode: 'auto' | 'cpu' | 'hardware';
+  preferred_encoder: 'auto' | 'libx264' | 'h264_nvenc' | 'h264_qsv' | 'h264_amf';
+  browser_render_mode: 'auto' | 'gpu' | 'cpu';
+  max_parallel_frame_workers: number;
+  frame_buffer_count: number;
+}
+
+export interface GpuDeviceInfo {
+  name: string;
+  adapter_vendor: string;
+  driver_version: string | null;
+  dedicated_memory_mb: number | null;
+  is_virtual_adapter: boolean;
+}
+
+export interface HardwareProfile {
+  cpu_logical_cores: number;
+  total_memory_mb: number;
+  gpus: GpuDeviceInfo[];
+  ffmpeg_path_configured: string | null;
+  probed_at: string;
+  notes: string[];
+}
+
+export interface RecentProjectItem {
+  project_id: string;
+  name: string;
+  root_path: string;
+  last_opened_at: string | null;
+  last_known_valid: boolean;
+}
+
+export interface RecentProjectListResponse {
+  items: RecentProjectItem[];
+}
+
+export interface ProjectHealthCheckItem {
+  check_key: string;
+  label: string;
+  status: 'ok' | 'warning' | 'error';
+  detail: string;
+}
+
+export interface ProjectHealthCheckResult {
+  project_id: string;
+  checked_at: string;
+  overall_status: 'ok' | 'warning' | 'error';
+  items: ProjectHealthCheckItem[];
+}
+
+export interface ProjectSnapshotStatusResponse {
+  status: string;
+  revision: number;
+  expected_revision: number;
+  content_sha256: string | null;
+  updated_at: string | null;
+}
+
+export interface FontLicenseInfo {
+  fs_type: number | null;
+  fs_type_flags: string[];
+  embedded_license_text: string | null;
+  embedded_license_url: string | null;
+  user_license_note: string;
+  user_reviewed_at: string | null;
+}
+
+export interface ProjectFontItem {
+  font_id: string;
+  font_asset_id: string | null;
+  asset_revision: number | null;
+  source_type: 'system' | 'project_imported';
+  system_font_key: string | null;
+  family_name: string;
+  subfamily_name: string;
+  postscript_name: string | null;
+  weight: number;
+  italic: boolean;
+  face_index: number;
+  is_variable: boolean;
+  wght_min: number | null;
+  wght_max: number | null;
+  font_version: string | null;
+  expected_sha256: string | null;
+  relative_path: string | null;
+  original_filename: string | null;
+  is_default: boolean;
+  license: FontLicenseInfo;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectFontPage {
+  total: number;
+  offset: number;
+  limit: number;
+  items: ProjectFontItem[];
+}
+
+export interface SystemFontItem {
+  font_key: string;
+  family_name: string;
+  subfamily_name: string;
+  full_name?: string | null;
+  postscript_name: string | null;
+  weight: number;
+  italic: boolean;
+  face_index: number;
+  is_variable: boolean;
+  wght_min: number | null;
+  wght_max: number | null;
+  font_version: string | null;
+  fs_type: number | null;
+  fs_type_flags: string[];
+  embedded_license_text: string | null;
+  embedded_license_url: string | null;
+  file_sha256: string | null;
+  file_size: number;
+  supported: boolean;
+  unsupported_reason: string | null;
+}
+
+export interface SystemFontPage {
+  total: number;
+  offset: number;
+  limit: number;
+  items: SystemFontItem[];
+}
+
+export interface SystemFontScanSummary {
+  scanned_files: number;
+  parsed_font_files: number;
+  cached_font_files_reused: number;
+  skipped_unsupported_files: number;
+  total_faces: number;
+  supported_faces: number;
+  duration_ms: number;
+}
+
+export interface FontImportResult {
+  font: ProjectFontItem;
+  deduplicated: boolean;
+  message: string;
+}
+
+export interface FontLicenseUpdateRequest {
+  user_license_note?: string | null;
+  confirm_license_reviewed?: boolean;
+}
+
+export interface AssetReferenceItem {
+  ref_kind: 'default_font' | 'asset_reference';
+  source_type: string;
+  source_id: string;
+  label: string;
+  target_asset_id: string;
+  target_asset_revision: number;
+}
+
+export interface FontReferencesResponse {
+  font_id: string;
+  references: AssetReferenceItem[];
+  removable: boolean;
+}
+
+export interface FontRemoveResult {
+  removed: boolean;
+  font_id: string;
+  message: string;
+}
+
+export type FontDependencyStatus = 'resolved' | 'missing' | 'version_mismatch';
+
+export interface FontDependencyItem {
+  font_id: string;
+  status: FontDependencyStatus;
+  used_by: string[];
+  message: string;
+  suggestion: string;
+}
+
+export interface FontDependencyReport {
+  project_id: string;
+  checked_at: string;
+  resolved_count: number;
+  missing_count: number;
+  version_mismatch_count: number;
+  items: FontDependencyItem[];
 }

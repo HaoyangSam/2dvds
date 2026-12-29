@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -24,7 +24,8 @@ from app.schemas.persistence import (
     SaveProjectRequest,
     SaveProjectResult,
 )
-from app.schemas.management import ProjectInspectRequest, ProjectInspectResult
+from app.schemas.management import ProjectInspectRequest, ProjectInspectResult, ProjectSnapshotStatusResponse
+from app.db.connection import open_connection
 from app.schemas.reliability import (
     AutosaveDraftRequest,
     BackupListResponse,
@@ -228,6 +229,31 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     def close_project() -> CloseProjectResponse:
         return service.close_project()
 
+    def _read_snapshot_status() -> ProjectSnapshotStatusResponse:
+        _, db_path = service.require_open_paths()
+        with closing(open_connection(db_path, busy_timeout_ms=service._config.sqlite_busy_timeout_ms)) as conn:
+            entity, _ = service._read_entity_locked(conn)
+            row = conn.execute(
+                "SELECT status, revision, content_sha256, updated_at FROM json_snapshots WHERE object_type='project' AND object_id=?",
+                (entity.id,),
+            ).fetchone()
+        return ProjectSnapshotStatusResponse(
+            status=row["status"] if row else "pending_export",
+            revision=int(row["revision"]) if row else 0,
+            expected_revision=entity.revision,
+            content_sha256=row["content_sha256"] if row else None,
+            updated_at=row["updated_at"] if row else None,
+        )
+
+    @app.post("/api/v1/projects/snapshot/retry", response_model=ProjectSnapshotStatusResponse)
+    def api_retry_snapshot() -> ProjectSnapshotStatusResponse:
+        service.sync_snapshot_now()
+        return _read_snapshot_status()
+
+    @app.get("/api/v1/projects/snapshot/status", response_model=ProjectSnapshotStatusResponse)
+    def api_snapshot_status() -> ProjectSnapshotStatusResponse:
+        return _read_snapshot_status()
+
     @app.post("/api/v1/projects/backup", response_model=BackupResult)
     def api_create_backup() -> BackupResult:
         return create_backup(service)
@@ -285,6 +311,45 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
 
     app.include_router(fonts_routes.router)
     app.include_router(system_routes.router)
+
+    # 1B 单端口生产部署：若前端已 npm run build 生成 frontend/dist，则由同一 Uvicorn 进程同时服务静态文件与 /api
+    # 仅在 dist 目录已存在时挂载（绝不 mkdir、绝不产生文件系统副作用）；未打包 dist 时后端仍纯 API 模式独立可用
+    import os
+    from pathlib import Path
+
+    from fastapi.responses import FileResponse
+    from fastapi.staticfiles import StaticFiles
+
+    default_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    dist_dir = Path(os.environ.get("DVDS_FRONTEND_DIST", str(default_dist))).resolve()
+    index_html = dist_dir / "index.html"
+    if dist_dir.is_dir() and index_html.is_file():
+        assets_dir = dist_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend_assets")
+
+        @app.get("/{full_path:path}")
+        def serve_spa_or_file(full_path: str) -> Any:
+            # 未匹配的 API 路径必须返回 JSON 404，绝不能返回 index.html 造成假成功
+            if full_path.startswith("api/") or full_path == "api" or full_path.startswith("openapi.json"):
+                return JSONResponse(
+                    status_code=404,
+                    content={
+                        "error": {
+                            "code": "API_NOT_FOUND",
+                            "category": "not_found",
+                            "message": f"接口不存在：/{full_path}",
+                            "source": "http",
+                            "suggestion": None,
+                            "request_id": request_id_var.get() if "request_id_var" in globals() else None,
+                            "details": [],
+                        }
+                    },
+                )
+            candidate = (dist_dir / full_path).resolve()
+            if full_path and candidate.is_relative_to(dist_dir) and candidate.is_file():
+                return FileResponse(candidate)
+            return FileResponse(index_html)
 
     return app
 

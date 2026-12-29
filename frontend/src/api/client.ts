@@ -1,5 +1,22 @@
 /** 统一前端 API 客户端（1A-4）：request_id 透传、ErrorResponse 解析、warnings 回调、超时控制。 */
 import type {
+  AppRuntimeSettings,
+  AppRuntimeSettingsPatch,
+  FontDependencyReport,
+  FontImportResult,
+  FontLicenseUpdateRequest,
+  FontReferencesResponse,
+  FontRemoveResult,
+  HardwareAccelerationSettings,
+  HardwareProfile,
+  ProjectHealthCheckResult,
+  ProjectInspectResult,
+  ProjectSnapshotStatusResponse,
+  ProjectFontItem,
+  ProjectFontPage,
+  RecentProjectListResponse,
+  SystemFontPage,
+  SystemFontScanSummary,
   ApiWarning,
   AutosaveDraftRequest,
   BackupListResponse,
@@ -99,26 +116,32 @@ export class ApiClient {
     this.onWarning = options.onWarning;
   }
 
-  private async request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown, requestId?: string): Promise<T> {
+  private async request<T>(
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    path: string,
+    body?: unknown,
+    requestId?: string,
+  ): Promise<T> {
     const rid = requestId ?? generateRequestId();
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+    const timeout = isFormData ? Math.max(this.timeoutMs, 60_000) : this.timeoutMs;
+    const timer = setTimeout(() => controller.abort(), timeout);
+    const headers: Record<string, string> = { 'X-Request-ID': rid };
+    if (!isFormData) headers['Content-Type'] = 'application/json';
     let response: Response;
     try {
       response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method,
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Request-ID': rid,
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers,
+        body: isFormData ? (body as FormData) : body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
       });
     } catch (cause) {
       const isTimeout = cause instanceof Error && cause.name === 'AbortError';
       throw new ApiClientError({
         code: isTimeout ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR',
-        message: isTimeout ? `请求超过 ${this.timeoutMs}ms 未响应` : `无法连接到后端服务：${cause instanceof Error ? cause.message : String(cause)}`,
+        message: isTimeout ? `请求超过 ${timeout}ms 未响应` : `无法连接到后端服务：${cause instanceof Error ? cause.message : String(cause)}`,
         category: 'network',
         source: 'api_client',
         requestId: rid,
@@ -244,5 +267,181 @@ export class ApiClient {
 
   resolveOrphan(req: OrphanResolveRequest): Promise<OrphanResolveResult> {
     return this.request('POST', '/files/resolve-orphan', req);
+  }
+
+  inspectProject(directory: string): Promise<ProjectInspectResult> {
+    return this.request('POST', '/projects/inspect', { directory });
+  }
+
+  discardRecoveryDraft(snapshotId: string): Promise<RecoveryDraftInfo> {
+    return this.request('POST', `/projects/recovery/drafts/${encodeURIComponent(snapshotId)}/discard`, {});
+  }
+
+  getSnapshotStatus(): Promise<ProjectSnapshotStatusResponse> {
+    return this.request('GET', '/projects/snapshot/status');
+  }
+
+  retrySnapshotSync(): Promise<ProjectSnapshotStatusResponse> {
+    return this.request('POST', '/projects/snapshot/retry', {});
+  }
+
+  getProjectHealthCheck(): Promise<ProjectHealthCheckResult> {
+    return this.request('GET', '/projects/health-check');
+  }
+
+  getRuntimeSettings(): Promise<AppRuntimeSettings> {
+    return this.request('GET', '/system/settings');
+  }
+
+  updateRuntimeSettings(patch: AppRuntimeSettingsPatch): Promise<AppRuntimeSettings> {
+    return this.request('PUT', '/system/settings', patch);
+  }
+
+  getHardwareProfile(): Promise<HardwareProfile> {
+    return this.request('GET', '/system/hardware');
+  }
+
+  getHardwareSettings(): Promise<HardwareAccelerationSettings> {
+    return this.request('GET', '/system/hardware-settings');
+  }
+
+  saveHardwareSettings(settings: HardwareAccelerationSettings): Promise<HardwareAccelerationSettings> {
+    return this.request('PUT', '/system/hardware-settings', settings);
+  }
+
+  listRecentProjects(limit = 20): Promise<RecentProjectListResponse> {
+    return this.request('GET', `/system/recent-projects?limit=${limit}`);
+  }
+
+  scanSystemFonts(): Promise<SystemFontScanSummary> {
+    return this.request('POST', '/system/fonts/scan', {});
+  }
+
+  listSystemFonts(params: { offset?: number; limit?: number; q?: string; include_unsupported?: boolean } = {}): Promise<SystemFontPage> {
+    const sp = new URLSearchParams();
+    sp.set('offset', String(params.offset ?? 0));
+    sp.set('limit', String(params.limit ?? 50));
+    if (params.q) sp.set('q', params.q);
+    if (params.include_unsupported) sp.set('include_unsupported', 'true');
+    return this.request('GET', `/system/fonts?${sp.toString()}`);
+  }
+
+  registerSystemFonts(projectId: string, fontKeys: string[]): Promise<ProjectFontItem[]> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/fonts/register-system`, { font_keys: fontKeys });
+  }
+
+  listProjectFonts(
+    projectId: string,
+    params: { offset?: number; limit?: number; q?: string; source_type?: string } = {},
+  ): Promise<ProjectFontPage> {
+    const sp = new URLSearchParams();
+    sp.set('offset', String(params.offset ?? 0));
+    sp.set('limit', String(params.limit ?? 50));
+    if (params.q) sp.set('q', params.q);
+    if (params.source_type) sp.set('source_type', params.source_type);
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/fonts?${sp.toString()}`);
+  }
+
+  getProjectFont(projectId: string, fontId: string): Promise<ProjectFontItem> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/fonts/${encodeURIComponent(fontId)}`);
+  }
+
+  importedFontFileUrl(projectId: string, fontId: string, sha256?: string | null): string {
+    const v = sha256 ? `?v=${encodeURIComponent(sha256.slice(0, 8))}` : '';
+    return `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/fonts/${encodeURIComponent(fontId)}/file${v}`;
+  }
+
+  uploadFont(
+    projectId: string,
+    file: File,
+    options: { userLicenseNote?: string; confirmLicenseReviewed?: boolean; onProgress?: (percent: number) => void } = {},
+  ): Promise<FontImportResult> {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('user_license_note', options.userLicenseNote ?? '');
+    form.append('confirm_license_reviewed', options.confirmLicenseReviewed ? 'true' : 'false');
+    const url = `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/fonts/import`;
+    if (typeof XMLHttpRequest === 'undefined') {
+      return this.request('POST', `/projects/${encodeURIComponent(projectId)}/fonts/import`, form);
+    }
+    return new Promise<FontImportResult>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url);
+      xhr.setRequestHeader('X-Request-ID', generateRequestId());
+      xhr.timeout = 120_000;
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && options.onProgress) {
+          options.onProgress(Math.min(100, Math.round((ev.loaded / ev.total) * 100)));
+        }
+      };
+      xhr.onload = () => {
+        let payload: unknown = null;
+        try {
+          payload = JSON.parse(xhr.responseText);
+        } catch {
+          payload = null;
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(payload as FontImportResult);
+          return;
+        }
+        if (isErrorResponseShape(payload)) {
+          const e = payload.error;
+          reject(
+            new ApiClientError({
+              code: e.code,
+              message: e.message,
+              category: e.category,
+              source: e.source,
+              suggestion: e.suggestion,
+              requestId: e.request_id ?? xhr.getResponseHeader('X-Request-ID'),
+              status: xhr.status,
+              details: Array.isArray(e.details) ? e.details : [],
+            }),
+          );
+        } else {
+          reject(
+            new ApiClientError({
+              code: `HTTP_${xhr.status}`,
+              message: `上传失败（HTTP ${xhr.status}）`,
+              status: xhr.status,
+              requestId: xhr.getResponseHeader('X-Request-ID'),
+            }),
+          );
+        }
+      };
+      xhr.onerror = () =>
+        reject(new ApiClientError({ code: 'NETWORK_ERROR', message: '字体上传网络连接失败', category: 'network', status: 0 }));
+      xhr.ontimeout = () =>
+        reject(new ApiClientError({ code: 'REQUEST_TIMEOUT', message: '字体上传超时（120s）', category: 'network', status: 0 }));
+      xhr.send(form);
+    });
+  }
+
+  setDefaultFont(projectId: string, fontId: string | null, baseRevision: number): Promise<SaveProjectResult> {
+    return this.request('PUT', `/projects/${encodeURIComponent(projectId)}/fonts/default`, {
+      font_id: fontId,
+      base_revision: baseRevision,
+    });
+  }
+
+  updateFontLicense(projectId: string, fontId: string, req: FontLicenseUpdateRequest): Promise<ProjectFontItem> {
+    return this.request(
+      'PATCH',
+      `/projects/${encodeURIComponent(projectId)}/fonts/${encodeURIComponent(fontId)}/license`,
+      req,
+    );
+  }
+
+  getFontReferences(projectId: string, fontId: string): Promise<FontReferencesResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/fonts/${encodeURIComponent(fontId)}/references`);
+  }
+
+  removeProjectFont(projectId: string, fontId: string): Promise<FontRemoveResult> {
+    return this.request('DELETE', `/projects/${encodeURIComponent(projectId)}/fonts/${encodeURIComponent(fontId)}`);
+  }
+
+  checkFontDependencies(projectId: string): Promise<FontDependencyReport> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/fonts/missing-check`);
   }
 }

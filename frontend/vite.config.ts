@@ -22,7 +22,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           react: ['react', 'react-dom'],
-          antd: ['antd'],
+          // antd 交由 Rollup 按 React.lazy 动态加载面板自然拆分，避免整库打入首屏单一大包（TD-010）
         },
       },
     },

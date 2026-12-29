@@ -172,6 +172,14 @@ class SetDefaultFontRequest(BaseSchema):
     base_revision: int = Field(ge=1)
 
 
+class ProjectSnapshotStatusResponse(BaseSchema):
+    status: str
+    revision: int = Field(ge=0)
+    expected_revision: int = Field(ge=1)
+    content_sha256: str | None = None
+    updated_at: str | None = None
+
+
 class AssetReferenceItem(BaseSchema):
     ref_kind: Literal["default_font", "asset_reference"]
     source_type: str
