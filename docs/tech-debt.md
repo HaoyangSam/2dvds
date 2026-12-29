@@ -10,3 +10,5 @@
 | TD-004 | 中（阶段受限） | 系统存在约 192 个老式 `.fon` 位图字体（如部分点阵字体），自由光栅字体引擎解析 `.fon` 成本高且画布内意义有限；`.ttc` 合集上传导入涉及多 face 共享文件授权与体积复杂度。 | 按已批准方案：1B 扫描跳过 `.fon` 并在报告标注不支持；`.ttc` 支持系统扫描 `face_index` 与 CSS 预览，上传导入 `.ttc` 在 1B 明确拒绝并给出提示。 |
 | TD-005 | 低 | 本机存在 GameViewer 远程显示虚拟适配器，后续浏览器 Canvas/WebGL 加速可能走软件渲染；本机 GT 730 无现代 NVENC，独显加速只能留待 RTX 4060 Laptop 设备实测。 | 不在 1A 伪造 GPU 性能数据；第 7 阶段编码器做实测探测 `auto`（nvenc → qsv/amf → libx264）并记录实际生效编码器。 |
 | TD-006 | 低 | 重设父级保持世界变换返回矩阵级 `M_local`（含必要切变分量），若未来前端属性面板只暴露 TRS 滑块，直接把该矩阵写回 TRS 输入框会丢失切变。 | 在后续画布属性面板设计中将“重设父级后的变换矩阵”与可编辑 TRS 解耦（允许保留矩阵值或以提示告知存在非均匀缩放切变），1A 纯内核已提供精确矩阵接口。 |
+| TD-007 | 低 | Starlette `1.11.2`（随 `fastapi==0.170.1`）的 `TestClient` 会发出 `StarletteDeprecationWarning`：提示未来用 `httpx2` 替代 `httpx` 驱动 TestClient。当前 49 项测试（含 TestClient 与真实 Uvicorn 进程 HTTP 测试）全部通过。 | 严格遵守既定技术栈不中途换依赖，继续保留 `httpx==0.29.0` 并通过真实 Uvicorn 子进程测试交叉验证真实 HTTP 链路；后续升级 FastAPI/Starlette 时统一评估。 |
+| TD-008 | 已修复归档 | 1A-2 测试曾发现 import `app.main`（模块级 `create_app()`）会初始化默认文件日志并创建真实 `%LOCALAPPDATA%\2dvds\logs` 空日志文件。 | 已改为仅在运行目录已由 lifespan 创建后才挂文件句柄；误建的 0 字节空目录已非递归安全清理，并新增子进程回归测试 `test_import_and_create_app_have_zero_filesystem_side_effects` 永久防止复发。 |

@@ -1,8 +1,25 @@
 # API 与错误契约
 
-## 1A-1 当前状态
+## 当前状态（1A-2 已实现）
 
-1A-1 **不启动 FastAPI 服务、不实现任何业务路由**。当前已固化的接口层 Schema 为：
+已启动可用的最小 FastAPI 应用（`app.main:create_app`，Uvicorn 实测启动并通过真实 TCP HTTP 测试）：
+
+| 方法 | 路径 | 请求体 | 响应模型 | 说明 |
+|---|---|---|---|---|
+| GET | `/api/v1/health` | 无 | `HealthResponse` | 返回 `status='ok'`、应用版本与核心 schema 版本 |
+| POST | `/api/v1/projects` | `CreateProjectRequest` | `OpenProjectResult` | 在指定空目录（或尚不存在目录）新建并打开项目 |
+| POST | `/api/v1/projects/open` | `OpenProjectRequest` | `OpenProjectResult` | 打开已有项目目录；自动执行迁移检查与快照对账修复 |
+| GET | `/api/v1/projects/current` | 无 | `CurrentProjectResponse` | 读取当前打开项目（来自 SQLite） |
+| PUT | `/api/v1/projects/current` | `SaveProjectRequest` | `SaveProjectResult` | 基于 `base_revision` 保存并返回最新 revision 与快照同步状态 |
+| POST | `/api/v1/projects/close` | 无 | `CloseProjectResponse` | 正常关闭当前项目（会话置 `closed`，不递增内容 revision） |
+
+### 请求与响应要点
+- `SaveProjectRequest`：`base_revision`、`command_id`（8–128 位字母数字下划线连字符）、`name`、`description`、`settings`、可选 `default_font_id`（显式传 `null` 表示清空，不传字段表示保持不变）。
+- `SaveProjectResult`：`committed`（数据库事务是否已提交）、`snapshot_synced`（`project.json` 是否同步成功）、`idempotent_replay`（是否命中 `operation_journal` 幂等重放）、`revision`、`project`、`warnings`。
+- 所有请求经中间件分配 `request_id` 并在响应头 `X-Request-ID` 返回；错误响应中的 `error.request_id` 与响应头一致。
+- `app.main` 模块导入与 `create_app()` **零文件系统副作用**（有子进程回归测试保证）；运行目录只在 lifespan 启动时创建，测试全部指向临时目录。
+
+## 1A-1 基础 Schema 与通用错误
 
 - `ErrorResponse`：`{ error: ApiErrorPayload }`
   - `ApiErrorPayload`：`code`、`category`、`message`、`source`、`suggestion`、`request_id`（可空）、`details: ErrorDetailItem[]`（`{key, value}` 字符串键值对列表，不使用自由字典）。
@@ -25,7 +42,19 @@
 | 插件 | `PLUGIN_API_VERSION_MISMATCH` / `PLUGIN_PARAMS_MODEL_INVALID` / `PLUGIN_PARAMS_NOT_STRICT` / `PLUGIN_FACTORY_INVALID` | 接口版本不兼容或参数模型未满足强类型约束 |
 | 适配器 | `MODEL_NOT_ENABLED` | 外部模型/工具 `enabled=False` 时调用接口 |
 
-## 后续业务 API 规划（未实现）
+## 1A-2 新增错误码
 
-- 1A-2：`GET /api/v1/health`，项目新建/列表/打开/读取/保存（带 `base_revision` 乐观锁与 `command_id` 幂等键）/正常关闭。乐观锁失败返回明确 revision 冲突错误，快照导出失败在 `warnings` 中返回 `SNAPSHOT_EXPORT_FAILED` 但 `committed=true`。
-- 1A-3：在线备份/恢复、另存为、自动保存草稿与恢复分档（`/diff`、合并预览载入）、会话心跳与接管。
+| 错误码 | HTTP 状态 | 含义 |
+|---|---|---|
+| `DB_NOT_FOUND` | 404 | 目标目录不含 `project.sqlite3` |
+| `PROJECT_NOT_OPEN` / `PROJECT_ALREADY_OPEN` | 409 | 未打开项目或已有项目处于打开状态 |
+| `PROJECT_DIR_NOT_EMPTY` | 409 | 新建项目目标目录非空（保护已有用户文件） |
+| `REVISION_CONFLICT` | 409 | 保存 `base_revision` 与数据库当前 revision 不一致 |
+| `COMMAND_CONFLICT` | 409 | 相同 `command_id` 携带了不同的请求载荷 |
+| `UNSUPPORTED_PROJECT_VERSION` / `UNSUPPORTED_PROJECT_SCHEMA` | 409 | 项目版本高于当前软件支持范围，拒绝降级破坏 |
+| `PATH_ESCAPE_FORBIDDEN` / `PATH_TRAVERSAL_FORBIDDEN` | 403 | junction/symlink 或 `..` 越出项目根 |
+| `REQUEST_VALIDATION_ERROR` | 422 | Pydantic 字段、类型或约束校验失败 |
+
+## 后续业务 API 规划（未实现，属 1A-3）
+
+- 1A-3：在线备份/恢复确认、另存为、自动保存草稿与恢复分档（`/diff`、合并预览载入）、会话心跳/超时/接管、文件账本对账接口。

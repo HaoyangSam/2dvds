@@ -33,5 +33,5 @@ try {
     Pop-Location
 }
 
-Write-Host "全部 1A-1 验收测试通过。"
+Write-Host "全部底层回归验收测试通过（含 1A-1 与 1A-2）。"
 exit 0

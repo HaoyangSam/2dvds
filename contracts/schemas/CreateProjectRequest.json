@@ -1,0 +1,158 @@
+{
+  "$defs": {
+    "ProjectMediaSettings": {
+      "additionalProperties": false,
+      "description": "集中管理的画面与媒体规格，分辨率/帧率等不硬编码在业务逻辑中。",
+      "properties": {
+        "audio_channels": {
+          "default": 2,
+          "enum": [
+            1,
+            2
+          ],
+          "title": "Audio Channels",
+          "type": "integer"
+        },
+        "audio_codec": {
+          "const": "aac",
+          "default": "aac",
+          "title": "Audio Codec",
+          "type": "string"
+        },
+        "audio_sample_rate": {
+          "default": 48000,
+          "enum": [
+            44100,
+            48000
+          ],
+          "title": "Audio Sample Rate",
+          "type": "integer"
+        },
+        "color": {
+          "$ref": "#/$defs/VideoColorSettings"
+        },
+        "container": {
+          "const": "mp4",
+          "default": "mp4",
+          "title": "Container",
+          "type": "string"
+        },
+        "fps_den": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Fps Den",
+          "type": "integer"
+        },
+        "fps_num": {
+          "default": 30,
+          "exclusiveMinimum": 0,
+          "title": "Fps Num",
+          "type": "integer"
+        },
+        "height": {
+          "default": 1080,
+          "exclusiveMinimum": 0,
+          "title": "Height",
+          "type": "integer"
+        },
+        "par_den": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Par Den",
+          "type": "integer"
+        },
+        "par_num": {
+          "default": 1,
+          "exclusiveMinimum": 0,
+          "title": "Par Num",
+          "type": "integer"
+        },
+        "video_codec": {
+          "const": "h264",
+          "default": "h264",
+          "title": "Video Codec",
+          "type": "string"
+        },
+        "width": {
+          "default": 1920,
+          "exclusiveMinimum": 0,
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "title": "ProjectMediaSettings",
+      "type": "object"
+    },
+    "VideoColorSettings": {
+      "additionalProperties": false,
+      "description": "分离工作色彩空间、输出原色、传递特性、矩阵与像素格式。\n\n默认组合（sRGB 工作空间 + BT.709 原色 + iec61966-2-1(sRGB) 传递 + BT.709 YUV 矩阵）\n物理自洽：sRGB 与 BT.709 色域原色相同，传递曲线一致，导出仅需做 RGB→BT.709 YUV 矩阵转换。",
+      "properties": {
+        "output_matrix": {
+          "const": "bt709",
+          "default": "bt709",
+          "title": "Output Matrix",
+          "type": "string"
+        },
+        "output_primaries": {
+          "const": "bt709",
+          "default": "bt709",
+          "title": "Output Primaries",
+          "type": "string"
+        },
+        "output_transfer": {
+          "default": "iec61966-2-1",
+          "enum": [
+            "iec61966-2-1",
+            "bt709"
+          ],
+          "title": "Output Transfer",
+          "type": "string"
+        },
+        "pixel_format": {
+          "const": "yuv420p",
+          "default": "yuv420p",
+          "title": "Pixel Format",
+          "type": "string"
+        },
+        "working_color_space": {
+          "const": "srgb",
+          "default": "srgb",
+          "title": "Working Color Space",
+          "type": "string"
+        }
+      },
+      "title": "VideoColorSettings",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Description",
+      "type": "string"
+    },
+    "directory": {
+      "minLength": 1,
+      "title": "Directory",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "settings": {
+      "$ref": "#/$defs/ProjectMediaSettings"
+    }
+  },
+  "required": [
+    "directory",
+    "name"
+  ],
+  "title": "CreateProjectRequest",
+  "type": "object"
+}

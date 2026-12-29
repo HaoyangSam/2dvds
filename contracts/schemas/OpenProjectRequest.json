@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "directory": {
+      "minLength": 1,
+      "title": "Directory",
+      "type": "string"
+    }
+  },
+  "required": [
+    "directory"
+  ],
+  "title": "OpenProjectRequest",
+  "type": "object"
+}

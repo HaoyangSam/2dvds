@@ -9,30 +9,26 @@
 ├── backend/
 │   ├── requirements.txt / requirements-lock.txt / pytest.ini
 │   ├── app/
+│   │   ├── main.py                  # create_app 工厂、中间件 request_id、统一错误处理（模块导入零文件副作用）
 │   │   ├── core/
-│   │   │   ├── errors.py          # DomainError（code/category/message/source/suggestion/details）
-│   │   │   ├── timebase.py        # 纯时间内核（Fraction 精确计算 + 整数刻度重叠加速）
-│   │   │   └── transform.py       # 纯二维变换与父子层级矩阵内核
-│   │   ├── schemas/               # 全部继承 BaseSchema 的强类型契约
-│   │   │   ├── base.py            # BaseSchema / EntityMeta / new_id / utc_now
-│   │   │   ├── geometry.py        # GeometrySize / Transform2D / LayerState / DisplaySize / Affine2D / HierarchyNode
-│   │   │   ├── time.py            # MicrosecondSpan / FrameSpan / SampleSpan / AudioAnchor / RationalValue / Overlap*
-│   │   │   ├── timeline.py        # event_kind 判别联合事件与强类型 params
-│   │   │   ├── project.py         # ProjectEntity / ProjectMediaSettings / VideoColorSettings / ProjectProvenance
-│   │   │   ├── asset.py           # AssetEntity / AssetVersion / ResourceRef / AssetReference 与路径校验
-│   │   │   ├── font.py            # FontEntity / FontRef / FontLicenseInfo / FontDependency*
-│   │   │   ├── text.py            # TextEntity / TextStyle / ColorValue / StrokeStyle / ShadowStyle
-│   │   │   ├── system.py          # HardwareProfile / HardwareAccelerationSettings / GpuDeviceInfo / PluginInfo
-│   │   │   ├── api.py             # ErrorResponse / ApiErrorPayload / ApiWarning / AdapterSwitchConfig
-│   │   │   └── __init__.py        # SCHEMA_EXPORTS（52 项）与 build_json_schemas()
-│   │   ├── plugins/registry.py    # PluginRegistry / PluginRegistration
-│   │   ├── renderers/
-│   │   │   ├── ir.py              # RenderNode / RenderSceneSnapshot（纯数据 IR）
-│   │   │   └── base.py            # RendererBackend 抽象接口（渲染器不接触 DB）
-│   │   └── adapters/
-│   │       ├── ai/base.py         # 文本/多模态/生图抽象接口 + ensure_adapter_enabled
-│   │       ├── tts/base.py        # TTSAdapter 接口 + VoiceConfig（device: cpu/cuda/auto）
-│   │       └── alignment/base.py  # AlignmentAdapter 接口
+│   │   │   ├── errors.py            # DomainError
+│   │   │   ├── timebase.py          # 纯时间内核
+│   │   │   ├── transform.py         # 纯二维变换内核
+│   │   │   ├── config.py            # AppConfig 与 DVDS_HOME（1A-2）
+│   │   │   ├── paths.py             # Windows 路径/保留名/junction 沙箱检查（1A-2）
+│   │   │   ├── logging.py           # JSON 脱敏日志与 request_id ContextVar（1A-2）
+│   │   │   └── atomic_io.py         # fsync + os.replace 原子写与规范化 SHA-256（1A-2）
+│   │   ├── db/
+│   │   │   ├── connection.py        # WAL/FULL 连接工厂与 BEGIN IMMEDIATE 短事务（1A-2）
+│   │   │   ├── migrator.py          # 版本迁移与 SQL SHA-256 校验（1A-2）
+│   │   │   └── migrations/0001_core.sql
+│   │   ├── services/
+│   │   │   ├── project_service.py   # 新建/打开/读取/保存/关闭、乐观锁与幂等（1A-2）
+│   │   │   └── snapshot_service.py  # project.json 信封导出与一致性检查（1A-2）
+│   │   ├── schemas/                 # 全部继承 BaseSchema（含 persistence.py，共 62 项导出）
+│   │   ├── plugins/registry.py      # 插件注册内核
+│   │   ├── renderers/               # IR 纯数据模型与 RendererBackend 接口
+│   │   └── adapters/                # 外部模型接口契约与默认关闭守卫
 │   ├── scripts/
 │   │   ├── export_schemas.py      # 导出 JSON Schema 到 contracts/schemas
 │   │   ├── generate_vectors.py    # 生成共享黄金向量到 contracts/vectors
@@ -55,8 +51,7 @@
 └── scripts/run_tests.ps1          # 1A-1 一键验收脚本（UTF-8 BOM）
 ```
 
-## 后续阶段规划目录（1A-1 未创建业务实现）
+## 后续阶段规划目录（1A-2 结束时仍未创建业务实现）
 
-- 1A-2：`app/core/config.py`、`app/core/logging.py`、`app/core/paths.py`、`app/db/`（连接、迁移器、`migrations/0001_core.sql`）、`app/services/project_service.py`、最小 `app/main.py` 与 `/api/v1/health` + 项目 CRUD 路由。
-- 1A-3：备份/另存为/恢复、自动保存草稿与分档合并、会话管理、`file_operation_journal` 对账隔离。
+- 1A-3：在线备份/恢复确认、另存为、自动保存草稿与恢复分档合并、会话心跳/超时/接管、`file_operation_journal` 孤儿文件对账与隔离。
 - 1B：字体解析（`fonttools`、`brotli`、`python-multipart`）与系统字体扫描/字体库面板、完整桌面工作区。角色 `parts/`、`assets/fonts/` 等项目子目录按资产规范在 1B 落盘创建，1A 不预先建立深套空目录。

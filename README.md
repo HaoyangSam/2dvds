@@ -5,7 +5,16 @@
 ## 当前进度
 
 - **阶段 1A-1（纯底层内核与 Schema）：已完成并通过全部测试**，详见 `docs/stage-reports/1A-1.md`。
-- 尚未开始：1A-2（SQLite 持久化）、1A-3（WAL/备份/恢复/可靠性）、1A-4（前端基础接入与联调）。未经确认不进入 1A-2。
+- **阶段 1A-2（基础持久化与最小 API）：已完成并通过全部测试**，详见 `docs/stage-reports/1A-2.md`。
+- 尚未开始：1A-3（WAL 崩溃恢复/在线备份/另存为/自动保存与恢复分档/会话接管/文件账本对账）、1A-4（前端基础接入与联调）。未经确认不进入下一阶段。
+
+## 1A-2 新增实现内容
+
+- `AppConfig`（`DVDS_HOME` 可覆盖）、脱敏 JSON 日志（`request_id` 贯穿）、Windows 保留名/尾随点空格检查与 junction `resolve()` 越界防护。
+- SQLite 连接（`WAL + synchronous=FULL + foreign_keys=ON + busy_timeout=5000`）、版本化迁移器（SHA-256 防篡改 + 高版本数据库拒绝降级打开）、`0001_core.sql` 建立 8 张核心表。
+- `ProjectService`：新建（拒绝覆盖非空目录）、打开、读取、保存（`project_meta.revision` 乐观锁 + `command_id` 幂等去重与 `COMMAND_CONFLICT` 防护）、正常关闭。
+- JSON 快照：`project.json` 带 `_snapshot` 头原子写入；快照写失败保留 DB 提交并返回 `SNAPSHOT_EXPORT_FAILED` 警告，重开或幂等重放时从 DB 自动修复；手工篡改 `project.json` 不会反噬数据库。
+- 最小 FastAPI：`/api/v1/health` 与 `/api/v1/projects*` CRUD 路由，统一 `ErrorResponse` 错误契约与 `X-Request-ID`。共 62 份 JSON Schema。
 
 ## 1A-1 已实现内容
 

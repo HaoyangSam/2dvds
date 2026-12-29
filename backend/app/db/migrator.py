@@ -1,0 +1,155 @@
+"""版本化 SQLite 迁移器：记录 SQL SHA-256 防篡改，应用后做完整性检查。"""
+from __future__ import annotations
+
+import hashlib
+import re
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+from app.core.errors import DomainError
+from app.db.connection import immediate_transaction
+
+_MIGRATION_FILE_RE = re.compile(r"^(\d{4})_[a-z0-9_]+\.sql$")
+DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+LATEST_KNOWN_VERSION = 1
+
+
+@dataclass(frozen=True)
+class MigrationInfo:
+    version: int
+    name: str
+    path: Path
+    sha256: str
+
+
+def discover_migrations(migrations_dir: Path = DEFAULT_MIGRATIONS_DIR) -> list[MigrationInfo]:
+    if not migrations_dir.is_dir():
+        raise DomainError("MIGRATION_DIR_MISSING", f"迁移目录不存在：{migrations_dir}", category="database", source="migrator")
+    items: list[MigrationInfo] = []
+    for path in migrations_dir.glob("*.sql"):
+        match = _MIGRATION_FILE_RE.match(path.name)
+        if not match:
+            raise DomainError("MIGRATION_FILENAME_INVALID", f"迁移文件名不符合 NNNN_name.sql 规范：{path.name}", source="migrator")
+        items.append(
+            MigrationInfo(
+                version=int(match.group(1)),
+                name=path.name,
+                path=path,
+                sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+            )
+        )
+    items.sort(key=lambda m: m.version)
+    versions = [m.version for m in items]
+    if len(versions) != len(set(versions)):
+        raise DomainError("MIGRATION_VERSION_DUPLICATE", "迁移版本号重复", source="migrator")
+    return items
+
+
+def _ensure_migrations_table(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+            version INTEGER PRIMARY KEY,
+            name TEXT NOT NULL UNIQUE,
+            applied_at TEXT NOT NULL,
+            checksum_sha256 TEXT NOT NULL
+        )
+        """
+    )
+
+
+def verify_applied_migrations(
+    conn: sqlite3.Connection,
+    migrations: list[MigrationInfo],
+    *,
+    allow_newer_than_code: bool = False,
+) -> int:
+    """校验已应用迁移的哈希与完整性，返回当前数据库版本。"""
+    row = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='schema_migrations'").fetchone()
+    if row is None:
+        return 0
+    known_by_version = {m.version: m for m in migrations}
+    latest_known = max(known_by_version.keys(), default=0)
+    max_version = 0
+    for applied in conn.execute("SELECT version, name, checksum_sha256 FROM schema_migrations ORDER BY version").fetchall():
+        version = int(applied["version"])
+        max_version = max(max_version, version)
+        known = known_by_version.get(version)
+        if known is None:
+            if not allow_newer_than_code and version > latest_known:
+                raise DomainError(
+                    "UNSUPPORTED_PROJECT_VERSION",
+                    f"该项目数据库版本 {version} 高于当前软件支持的版本 {latest_known}，为防止数据损坏已拒绝打开",
+                    category="compatibility",
+                    source="migrator",
+                    suggestion="请使用更新版本的软件打开此项目，不要降级覆盖",
+                )
+            raise DomainError("MIGRATION_RECORD_ORPHAN", f"数据库记录了未知迁移版本 {version}（{applied['name']}）", source="migrator")
+        if applied["checksum_sha256"] != known.sha256:
+            raise DomainError(
+                "MIGRATION_CHECKSUM_MISMATCH",
+                f"迁移 {known.name} 的哈希与已应用记录不一致，疑似迁移文件被篡改",
+                category="security",
+                source="migrator",
+            )
+    return max_version
+
+
+def apply_migrations(
+    conn: sqlite3.Connection,
+    migrations_dir: Path = DEFAULT_MIGRATIONS_DIR,
+) -> int:
+    migrations = discover_migrations(migrations_dir)
+    _ensure_migrations_table(conn)
+    current_version = verify_applied_migrations(conn, migrations)
+    applied_rows = {int(r["version"]) for r in conn.execute("SELECT version FROM schema_migrations").fetchall()}
+
+    for mig in migrations:
+        if mig.version in applied_rows:
+            continue
+        if mig.version <= current_version:
+            raise DomainError("MIGRATION_GAP_DETECTED", f"迁移版本存在缺口：{mig.version}", source="migrator")
+        sql_script = mig.path.read_text(encoding="utf-8")
+        # sqlite3 executescript 会隐式提交当前事务，因此先进入显式 BEGIN IMMEDIATE 再逐语句执行，
+        # 确保 0001 建表与 schema_migrations 记录在同一事务内原子提交。
+        with immediate_transaction(conn) as tx:
+            for statement in _split_sql_statements(sql_script):
+                tx.execute(statement)
+            tx.execute(
+                "INSERT INTO schema_migrations (version, name, applied_at, checksum_sha256) VALUES (?, ?, ?, ?)",
+                (mig.version, mig.name, datetime.now(timezone.utc).isoformat(), mig.sha256),
+            )
+        current_version = mig.version
+
+    fk_errors = conn.execute("PRAGMA foreign_key_check").fetchall()
+    if fk_errors:
+        raise DomainError("DB_FOREIGN_KEY_VIOLATION", f"数据库外键约束检查失败：{fk_errors[:3]}", category="database", source="migrator")
+    check_row = conn.execute("PRAGMA integrity_check").fetchone()
+    if not check_row or check_row[0] != "ok":
+        raise DomainError("DB_INTEGRITY_CHECK_FAILED", "数据库 integrity_check 未通过", category="database", source="migrator")
+    return current_version
+
+
+def _split_sql_statements(script: str) -> list[str]:
+    """按 sqlite3.complete_statement 切分 SQL 语句，兼容多行与注释。"""
+    statements: list[str] = []
+    buffer = ""
+    for line in script.splitlines(keepends=True):
+        buffer += line
+        if sqlite3.complete_statement(buffer):
+            if _has_non_comment_sql(buffer):
+                statements.append(buffer.strip())
+            buffer = ""
+    if buffer.strip() and _has_non_comment_sql(buffer):
+        statements.append(buffer.strip())
+    return statements
+
+
+def _has_non_comment_sql(text: str) -> bool:
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.startswith("--"):
+            return True
+    return False

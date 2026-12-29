@@ -12,6 +12,18 @@ from .api import AdapterSwitchConfig, ApiErrorPayload, ApiWarning, ErrorDetailIt
 from .base import EntityMeta
 from .font import FontDependencyReport, FontEntity, FontLicenseInfo, FontRef
 from .geometry import Affine2D, DisplaySize, GeometrySize, HierarchyNode, LayerState, Transform2D
+from .persistence import (
+    CloseProjectResponse,
+    CreateProjectRequest,
+    CurrentProjectResponse,
+    HealthResponse,
+    OpenProjectRequest,
+    OpenProjectResult,
+    ProjectSnapshotFile,
+    ProjectSnapshotHeader,
+    SaveProjectRequest,
+    SaveProjectResult,
+)
 from .project import ProjectEntity, ProjectMediaSettings, ProjectProvenance, VideoColorSettings
 from .system import GpuDeviceInfo, HardwareAccelerationSettings, HardwareProfile, PluginInfo
 from .text import ColorValue, ShadowStyle, StrokeStyle, TextEntity, TextStyle
@@ -90,6 +102,16 @@ SCHEMA_EXPORTS: dict[str, Any] = {
     "ErrorResponse": ErrorResponse,
     "ApiWarning": ApiWarning,
     "AdapterSwitchConfig": AdapterSwitchConfig,
+    "ProjectSnapshotHeader": ProjectSnapshotHeader,
+    "ProjectSnapshotFile": ProjectSnapshotFile,
+    "CreateProjectRequest": CreateProjectRequest,
+    "OpenProjectRequest": OpenProjectRequest,
+    "SaveProjectRequest": SaveProjectRequest,
+    "SaveProjectResult": SaveProjectResult,
+    "OpenProjectResult": OpenProjectResult,
+    "CurrentProjectResponse": CurrentProjectResponse,
+    "CloseProjectResponse": CloseProjectResponse,
+    "HealthResponse": HealthResponse,
 }
 
 

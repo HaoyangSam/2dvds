@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "app_version": {
+      "default": "0.1.0",
+      "title": "App Version",
+      "type": "string"
+    },
+    "core_schema_version": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Core Schema Version",
+      "type": "integer"
+    },
+    "status": {
+      "const": "ok",
+      "default": "ok",
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "title": "HealthResponse",
+  "type": "object"
+}
