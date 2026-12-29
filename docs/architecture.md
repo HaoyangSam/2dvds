@@ -213,3 +213,34 @@
 - `SceneAssemblyPage.tsx` 新建文字节点默认 `base_width=round(W*0.6)`、位置取相机观察点 `(camera.x, camera.y + offset)`，修复了 4-T4 初版误用 `x=W/2` 导致默认相机下文字落到画布最右侧的问题；`SubtitleTrackTab` 一键默认字幕节点同理取 `base_width=round(W*0.7)`、位于相机观察点下方 `0.32H`（均为阶段 4 自身节点逻辑修正，不改阶段 3 普通节点落点）。
 - `editor/scopeHistory.ts` 仅追加导出 `subtitleTrackScope(sceneId)`（`subtitle_track:<sceneId>`），`HistoryScopeManager` 类体未改；`App.tsx` 提供 `subtitleHistoryRef` 并在 `clearAllWorkspaceHistories` 中一并 `clearAll()`。字幕草稿未保存切场景弹三选按钮（取消 / 放弃 / 保存并切换）。`TimelineTab` 本地事件重叠不在前端硬拦截（保存时由后端裁决）；`ev-text-channel-select` 用于修改当前选中事件的参数通道。
 
+## 11. 阶段 5 架构增量（音频、音频相对时间锚点与嘴型视素）
+
+### 11.1 数据权威与迁移边界
+- SQLite 仍为唯一事实源：新增 `0006_audio.sql` 将项目库迁移版本从 5 升至 **6**（`LATEST_PROJECT_DB_VERSION == 6`），业务 `schema_version` 与 `project.json` 仍为 **1**。`0001`–`0005` SQL 零字节改动。
+- 新增表 `scene_audio_tracks`（场景级独立音轨聚合与 `revision`）、`scene_audio_clips`（`UNIQUE(scene_id, clip_instance_id)`，复合外键 `(asset_id, asset_revision)` 引用 `asset_revisions` 钉住不可变音频版本，`track_lane` 0..15），并在 `character_components` 增加可空 `viseme` 列。引用同时写入 `asset_references`（`source_type='timeline_audio'`, `ref_role='audio_clip'`）。
+- 音频二进制仍存于项目目录 `assets/audio/`（不入 SQLite BLOB），`asset_revisions` 记录音频元数据（`sample_rate`、`channels`、`duration_us`、文件 `sha256`）；`asset_service` 扩展支持 `asset_type='audio'` 的版本替换、历史版本查询、引用保护与完整性检测。
+
+### 11.2 音频解析与波形分层
+- WAV：标准库 `wave` + `audioop` 解析 PCM（8/16/24/32-bit）帧数、采样率、声道、精确分数时长（`Fraction(total_samples*10**6, sample_rate)` 半向上）与后端 `backend_pcm` 波形峰值（默认 128 桶，值域 `[0,1]`）。元数据缓存不跳过完整性 `sha256` 校验。
+- MP3：纯 Python 帧头解析 + Xing/Info/VBRI 头 + 逐帧扫描精确计数 `total_samples`（含帧填充），计算 `duration_us`；后端不伪造 PCM 波形，返回 `waveform_peaks=null, waveform_source='browser_decode'`，真实波形与播放由浏览器 Web Audio `decodeAudioData` + `computePeakBuckets` 完成并明确标注来源。
+- 不调用系统/Trae `ffmpeg`、`ffprobe` 或任何外部音频解码进程，不依赖 `librosa`/`pydub`，纯后端可在无 FFmpeg 的 Windows Python 3.11 环境运行。
+
+### 11.3 `audio_relative` 统一解析与 `AUDIO_CLIP_IN_USE` 原子保护
+- 时间轴事件与字幕 cue 共享同一解析公式：`resolved_start_us = audio_anchor_starts_us[clip_id] + anchor.offset_us`，绝对区间 `[resolved_start_us, resolved_start_us + duration_us)`；`audio_relative` 下 **`span.start_us` 绝不重复叠加**，`span.duration_us` 支持 `FrameSpan` 精确 `Fraction` 换算（如 NTSC 30000/1001 下 1 帧 = `100000/3003` µs）。
+- 未提供/找不到片段映射或解析绝对起点 `< 0` 时返回 409 `AUDIO_ANCHOR_UNRESOLVED` 且零写入（绝不当 `t=0` 静默激活）；保存时间轴与字幕时服务端从 SQLite 音频片段自动合并起点映射，跨会话关闭重开无需 UI 重填内存映射。
+- 保存音频轨移除被字幕或时间轴引用的片段时：`on_remove_anchor='reject'` 返回 409 `AUDIO_CLIP_IN_USE`（details 含 `subtitle_cue_ids`、`timeline_event_ids`），音频轨、字幕轨、时间轴三者 revision 均不变；`on_remove_anchor='unanchor_to_absolute'` 在单事务内按当前锚点起点把引用改写为 `absolute`（保留 `duration_us`）后再删片段，保持解锚前后区间与求值完全一致。
+- 音频轨拥有独立 `revision` 乐观锁、`command_id` 幂等键、独立 `audio_track:<scene_id>` 前端撤销作用域与独立 JSON 快照 `scenes/<scene_id>.audio.json`（`object_type='scene_audio'`，快照失败不损坏 SQLite 事实源，可经 `POST .../audio-track/snapshot-retry` 恢复 `synced`）。
+
+### 11.4 嘴型视素 `viseme` 与 IR 求值
+- `VisemeName` 严格 8 值：`A / E / I / O / U / MBP / FV / REST`。`lip_sync` 时间轴事件仅允许 `event_kind='lip_sync' && channel='lip_sync'` 且目标为 `character_instance`（道具/文字/背景目标返回 422 `TIMELINE_TARGET_TYPE_MISMATCH`）；动作模板白名单不含 `lip_sync`。
+- 区间结束采用保持末态/回落语义：同一角色在 `[0,1s)` A、`[1s,2s)` O、`[2s,3s)` 无事件时，`evaluate_timeline_at` 视素分别为 `A`、`O` 与回落 `REST`；从未被 `lip_sync` 关联的角色不进入 `visemes` 字典。
+- 覆盖顺序：先 `apply_expression_overrides`（表情部件覆盖）再 `apply_viseme_overrides`（嘴型显隐），纯函数不修改传入组件对象。有匹配 viseme 部件时仅该 viseme 部件 `visible=True`；无匹配部件时回落 `REST` 部件；连 `REST` 也未配置时保持 tagged 部件原可见性；未标 `viseme` 的普通部件（如身体）不受影响。
+- 前端预览与渲染修复（5-T5 收尾实测发现并修复，含 Node 回归测试）：
+  1. `compileSceneIr` 原 `else` 分支把非图片节点一律当角色实例处理，遇到 `text` 字幕节点会抛 `CHARACTER_NOT_FOUND`；已收窄为 `else if (node.node_kind === 'character_instance')` 显式分支。
+  2. `sceneEvalModel.ts` 新增 `evaluateTimelinePreviewSafe`：草稿中瞬时未解析锚点不再使 `TimelinePreviewSummary` / `ScenePreviewKonva` 渲染崩溃，回退基础场景态并返回错误码（`TimelinePreviewSummary` 显示非阻断警告 `timeline-preview-anchor-warning`）。
+  3. 有声同步预览的 `activeCueTexts` 修正为遍历 `Map` 的 `Array.from(subEval.activeByNode.values())`（此前误用 `Object.values` 导致激活字幕数=1 但文本显示「（无）」）；本地 IR 求值异常通过 `data-local-ir-error` 属性透明暴露，不再静默吞错。
+
+### 11.5 有声同步合成预览与性能/硬件加速口径
+- `AudioTrackTab` 的「有声同步合成预览」用单一共享 Web Audio `AudioContext` 时钟驱动播放游标（seek 时调度各片段 `AudioBufferSourceNode`，按 `start_us`、`source_offset_sample`、`sample_count` 精确裁剪播放并乘 `volume`/静音开关），UI 动画帧读取同一游标驱动本地 `evaluateTimelineAt`/`compileSceneIr` 与 `ScenePreviewKonva` 渲染画面、嘴型与激活字幕；暂停冻结游标、恢复继续、停止归零并停止/断开全部活动源节点。`AudioBufferLruCache` 容量上限 8 防多素材撑爆内存。HTTP `preview-ir` 在播放期间低频节流请求存在短暂网络滞后，本地 IR 每帧与游标严格同步，暂停/停止后两者一致。
+- 阶段 5 全部为纯 CPU 计算（Python 后端解析与校验、Node/浏览器波形、Web Audio 解码与调度），基准 `pure_cpu=true, gpu_used=false`；无独显加速虚报。编码加速偏好（GPU）仅为项目设置预留项，阶段 7 成片编码阶段生效。
+- TTS 与强制对齐：`TTSAdapter`/`AlignmentAdapter` 接口契约与 Schema 完整，默认 `enabled=False, device='cpu'`；`GET /api/v1/audio-adapters` 查询状态，`POST` 对合法参数返回 503 `MODEL_FEATURE_NOT_CONFIGURED`、非法参数返回 422；`InMemoryMock*` 仅在 pytest 内存中验证契约，不落文件、不写 `assets` 表。

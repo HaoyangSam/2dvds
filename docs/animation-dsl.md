@@ -80,3 +80,22 @@
 
 - 外部 DSL「秒」字符串到帧/微秒的剧本级编译器、可视化关键帧曲线编辑器、GSAP 驱动渲染与成片逐帧导出留待后续视频制作阶段（当前在浏览器内以游标/计时器位置实时调用求值函数做预览）。
 - 重叠事件的自动裁剪/拆段 UI（当前由用户在时间轴编辑事件中调整起止或时长消除硬重叠，或显式勾选双方 `allow_overlap`）；`lip_sync` 口型状态机与 `audio_relative` 音频对齐随音频阶段开放。
+
+## 阶段 5 已实现的 `lip_sync` 与 `audio_relative` 求值（已实测）
+
+> 本节更新上文「后续未实现部分」中关于 `lip_sync` 与 `audio_relative` 的预留说明——两者在阶段 5 已实现并通过双端共享向量与 Chrome E2E 验证；外部「秒」剧本编译器、关键帧曲线编辑器、GSAP 驱动与成片逐帧导出仍未实现。
+
+### 1. 时间轴 `lip_sync` 事件
+- 结构：`event_kind='lip_sync'`、`channel='lip_sync'`、`target_instance_id` 必须为 `character_instance` 的 `node_id`、`params = { kind: 'lip_sync', viseme: 'A'|'E'|'I'|'O'|'U'|'MBP'|'FV'|'REST' }`。
+- 负边界：`lip_sync` 目标为道具/文字/背景节点返回 422 `TIMELINE_TARGET_TYPE_MISMATCH`，目标节点不存在返回 422 `TIMELINE_TARGET_NOT_FOUND`，`channel != 'lip_sync'` 在 Schema 层 422 拒绝；动作模板事件白名单不包含 `lip_sync`。
+- 求值语义：`evaluate_timeline_at`（Python）与 TS `evaluateTimelineAt` 对共享向量 `contracts/vectors/stage5_audio_vectors.json` 结果一致。角色首次关联 `lip_sync` 后，在区间内返回对应 `viseme`，在最后一个事件结束后回落 `'REST'`（如 `[0,1s)` A、`[1s,2s)` O、`[2s,3s)` 无事件 → `A / O / REST`）；未被任何 `lip_sync` 事件关联的角色不出现在 `result.visemes` 中。
+- IR 联动：`compile_scene_ir` / 前端 `compileSceneIr` 先应用表情覆盖再应用 `apply_viseme_overrides`：匹配 `viseme` 的 tagged 部件 `visible=True`，其余 tagged 嘴型部件 `visible=False`；无匹配时回落 `viseme='REST'` 部件；`REST` 也未配置时保持 tagged 部件原可见性；未标 `viseme` 的部件（如身体）显隐不受影响。
+
+### 2. `audio_relative` 事件锚点与预览安全回退
+- 锚点结构：`anchor = { anchor_mode: 'audio_relative', audio_clip_instance_id: '<acl_...>', offset_us: int }`；`span.duration_us` 仍为时长事实源（`FrameSpan` 在 NTSC 帧率下按精确 `Fraction` 换算微秒，多次平移无累计浮点误差）。
+- 解析公式（与字幕 `resolve_cue_bounds_us` 完全同构）：
+  `resolved_start_us = anchorStartsUs[audio_clip_instance_id] + offset_us`
+  `resolved_end_us = resolved_start_us + duration_us`
+  区间 `[resolved_start_us, resolved_end_us)`，**不叠加 `span.start_us`**。
+- 未解析保护：保存时若引用的片段不在当前场景音频轨中，或预览/求值未提供该片段映射，返回 409 `AUDIO_ANCHOR_UNRESOLVED`（Schema 校验/求值错误码一致），绝不静默当 `t=0`；`offset_us` 使绝对起点 `< 0` 时同样拒绝。运动事件在真实区间结束后采用「保持末态」语义（例如锚点窗口 `[1.3s, 2.1s)`、目标旋转 45°，则 0.5s 为 0°、1.5s 为 11.25°、8.4s 保持 45°——若在 8.4s 重启窗口说明错误叠加了 `span.start_us`）。
+- 前端预览安全函数 `evaluateTimelinePreviewSafe`（`sceneEvalModel.ts`）：正常时返回 `{ok:true, result, errorCode:null}`；草稿存在未解析锚点导致 `DomainError` 时捕获并回退到基础场景求值结果，返回 `{ok:false, result:fallback, errorCode}`，保证时间轴摘要与 Konva 画布在编辑中间态不崩溃。

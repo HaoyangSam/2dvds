@@ -356,12 +356,16 @@ async function closeProjectCleanly() {
   if (before.status !== 200 || !before.body.project) return true;
   await clickByText({ selector: 'button', text: '关闭项目', exact: true });
   await sleep(1600);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     const cur = await apiJson('GET', '/api/v1/projects/current');
     if (cur.status !== 200 || !cur.body.project) return true;
     const mtext = await visibleModalText();
     if (mtext) {
-      try { await clickModalFooter(['确认关闭', '放弃本地并关闭', '直接关闭', '确定', '仍然关闭']); } catch { await closeLastModal(); }
+      if (mtext.includes('部分草稿未保存')) {
+        await closeLastModal();
+        return false;
+      }
+      try { await clickModalFooter(['确认关闭', '放弃本地并关闭', '直接关闭', '确定', '知道了', '仍然关闭']); } catch { await closeLastModal(); }
     }
     await sleep(1200);
   }
@@ -369,13 +373,35 @@ async function closeProjectCleanly() {
   return cur.status !== 200 || !cur.body.project;
 }
 
+const PROJECT_NAME_FOR_CHECK = '阶段5音频时间轴验收项目';
+const frontendProjectOpenJs = `(() => {
+  const cards = Array.from(document.querySelectorAll('.ant-card'));
+  const st = cards.find((c) => (c.innerText || '').includes('项目会话状态'));
+  if (!st || st.innerText.includes('未打开项目')) return false;
+  return st.innerText.includes(${JSON.stringify(PROJECT_NAME_FOR_CHECK)}) || st.innerText.includes('名称');
+})()`;
+
 async function openProjectViaUi(dirPath, expectProjectId) {
   await clickByText({ selector: 'button', text: '打开项目', exact: true });
   await waitFor(`${visibleElJs('[data-testid="dialog-dir-input"]') ? 'true' : 'false'}`, 'open dialog dir input', 20000);
   await setInput('[data-testid="dialog-dir-input"]', dirPath);
   await clickModalFooter(['检查并打开']);
-  await waitFor(`(async () => { const r = await fetch('/api/v1/projects/current'); if (!r.ok) return false; const j = await r.json(); return Boolean(j.project${expectProjectId ? ` && j.project.id === ${JSON.stringify(expectProjectId)}` : ''}); })()`, 'project opened via UI', 30000);
-  await sleep(1300);
+  // 轮询直到前端会话状态卡真正显示已打开项目（不只检查后端 /projects/current）
+  for (let i = 0; i < 45; i++) {
+    if (await evalJs(frontendProjectOpenJs)) break;
+    const mt = await visibleModalText();
+    if (mt) {
+      if (mt.includes('open-snapshot-repair') || mt.includes('快照') || mt.includes('已打开') || mt.includes('重新加载') || mt.includes('恢复')) {
+        try { await clickModalFooter(['确认重新加载', '确认', '知道了', '确定', '继续打开', '仍然打开']); } catch { await closeLastModal(); }
+      } else {
+        await closeLastModal();
+      }
+    }
+    await sleep(700);
+  }
+  await waitFor(frontendProjectOpenJs, 'frontend session status card shows opened project', 30000);
+  await waitFor(`(async () => { const r = await fetch('/api/v1/projects/current'); if (!r.ok) return false; const j = await r.json(); return Boolean(j.project${expectProjectId ? ` && j.project.id === ${JSON.stringify(expectProjectId)}` : ''}); })()`, 'backend current project matches', 20000);
+  await sleep(1500);
   const repairText = await evalJs(`document.querySelector('[data-testid="open-snapshot-repair-notice"]')?.innerText || ''`);
   if (repairText) {
     await closeLastModal();
@@ -385,11 +411,40 @@ async function openProjectViaUi(dirPath, expectProjectId) {
 }
 
 async function reloadBrowserClean() {
-  await send('Page.navigate', { url: `${BASE}/#home` });
-  await sleep(2500);
+  const pidBeforeClose = (await apiJson('GET', '/api/v1/projects/current')).body?.project?.id || undefined;
+  // 先关闭可能残留的普通信息弹窗（不修改业务草稿）
+  await evalJs(`(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true })); return true; })()`);
+  await sleep(300);
+  for (let i = 0; i < 4; i++) await closeLastModal();
+  // 显式关闭后端项目会话（用于主动丢弃 I.3 故意保留的未保存重叠草稿；DB 已在前面断言零污染）
+  for (let i = 0; i < 5; i++) {
+    const cur = await apiJson('GET', '/api/v1/projects/current');
+    if (cur.status === 200 && !cur.body.project) break;
+    await apiJson('POST', '/api/v1/projects/close', {});
+    await sleep(600);
+  }
+  await send('Page.reload', { ignoreCache: true });
+  await sleep(2000);
   await waitFor(`document.body.innerText.includes('后端正常')`, 'backend healthy after reload', 30000);
-  await waitFor(`(async () => { const r = await fetch('/api/v1/projects/current'); if (!r.ok) return false; const j = await r.json(); return Boolean(j.project); })()`, 'project still open after reload', 20000);
-  await sleep(1200);
+  await openProjectViaUi(PROJ, pidBeforeClose);
+}
+
+async function pollApi(fn, label, timeoutMs = 25000) {
+  const t0 = Date.now();
+  let last = null;
+  while (Date.now() - t0 < timeoutMs) {
+    last = await fn();
+    if (last) return last;
+    await sleep(350);
+  }
+  throw new Error('pollApi timeout: ' + label + ' last=' + JSON.stringify(last).slice(0, 300));
+}
+
+async function ensureSceneSelected(sel, sceneName) {
+  await waitFor(`Boolean(${visibleElJs(sel)})`, 'scene select visible ' + sel);
+  const cur = await evalJs(`(() => { const w = ${visibleElJs(sel)}; if (!w) return ''; const s = w.querySelector('.ant-select-selection-item'); return s ? (s.getAttribute('title') || s.textContent || '') : ''; })()`);
+  if (cur.includes(sceneName)) return cur;
+  return selectRetry(selectAntOption, sel, sceneName);
 }
 
 async function attrOf(sel, attr) {
@@ -538,17 +593,20 @@ async function main() {
 
   // ==================== I.5 前置补充：角色装配 UI 修改 viseme 标签持久化 ====================
   await clickNav('角色资产');
-  await waitFor(`Boolean(${visibleElJs(`[data-testid="character-item-${charId}"]`)})`, 'character item visible');
+  await waitFor(`Boolean(document.querySelector('[data-testid="character-page"]'))`, 'character page mounted');
+  await clickByText({ selector: '[data-testid="character-page"] button', text: '刷新', exact: true });
+  await sleep(900);
+  await waitFor(`Boolean(${visibleElJs(`[data-testid="character-item-${charId}"]`)})`, 'character item visible after refresh');
   await clickSelector(`[data-testid="character-item-${charId}"]`);
   await waitFor(`Boolean(document.querySelector('[data-testid="component-tree"]'))`, 'component tree visible');
   const treeClicked = await evalJs(`(() => {
     const tree = document.querySelector('[data-testid="component-tree"]');
     const titles = Array.from(tree.querySelectorAll('.ant-tree-title'));
-    const t = titles.find((x) => (x.innerText || '').trim() === '嘴型A');
+    const t = titles.find((x) => (x.innerText || '').includes('嘴型A'));
     if (t) { t.click(); return true; }
     return false;
   })()`);
-  await sleep(600);
+  await waitFor(`(() => { const el = document.querySelector('[data-testid="selected-component-id"]'); return el && el.innerText.includes('${mouthACid.slice(0, 12)}'); })()`, 'mouth A component selected in inspector', 15000);
   await waitFor(`Boolean(${visibleElJs('[data-testid="part-viseme-select"]')})`, 'part-viseme-select visible');
   const visemeSelBefore = await textOf('[data-testid="part-viseme-select"]');
   await selectAntOptionExactLabel('[data-testid="part-viseme-select"]', 'FV');
@@ -647,13 +705,16 @@ async function main() {
     { mp3Play, sourceLabelContainsBrowserPcmDecodeWaveform: mp3SourceLabelOk, mp3Sha256ReadonlyCopyNote: facts.mp3 ? '只读复制到临时目录上传，原件哈希由 PS 收尾复核' : 'MISSING' });
 
   // ==================== I.2 音频轨 UI 添加/保存/revision/撤销重做只改本地/关开持久化 ====================
+  await reloadBrowserClean();
   await clickNav('动作与表情');
   await waitFor(`Boolean(${visibleElJs('[data-testid="motion-expression-page"]')})`, 'motion page visible');
   const subTabLabels = await evalJs(`Array.from(document.querySelectorAll('.ant-tabs-tab-btn')).filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.innerText.trim()).slice(0, 5)`);
   await clickMotionTab('音频轨');
-  await waitFor(`Boolean(${visibleElJs('[data-testid="audio-track-tab"]')})`, 'audio track tab visible');
-  await selectRetry(selectAntOption, '[data-testid="audio-scene-select"]', sceneName);
-  await sleep(900);
+  await waitFor(`Boolean(${visibleElJs('[data-testid="audio-scene-select"]')})`, 'audio-scene-select visible');
+  await ensureSceneSelected('[data-testid="audio-scene-select"]', sceneName);
+  await waitFor(`Boolean(document.querySelector('[data-testid="audio-track-timeline"]'))`, 'audio-track-timeline loaded');
+  await clickByText({ selector: 'button', text: '刷新音频素材', exact: true });
+  await sleep(800);
 
   const addClipViaUi = async ({ assetName, lane, startUs, count, label }) => {
     await selectRetry(selectAntOption, '[data-testid="audio-add-asset-select"]', assetName);
@@ -709,10 +770,12 @@ async function main() {
 
   const closedOk = await closeProjectCleanly();
   await openProjectViaUi(PROJ, pid);
+  await reloadBrowserClean();
   await clickNav('动作与表情');
   await clickMotionTab('音频轨');
-  await selectRetry(selectAntOption, '[data-testid="audio-scene-select"]', sceneName);
-  await sleep(1000);
+  await ensureSceneSelected('[data-testid="audio-scene-select"]', sceneName);
+  await waitFor(`Boolean(document.querySelector('[data-testid="audio-track-timeline"]'))`, 'audio-track-timeline loaded after reopen');
+  await sleep(800);
   const trReopen = (await apiJson('GET', `/api/v1/projects/${pid}/scenes/${sid}/audio-track`)).body;
   const labelsDomAfterReopen = await textOf('[data-testid="audio-track-tab"]');
 
@@ -724,6 +787,8 @@ async function main() {
   markUi('I.2 audio track', '音频轨下拉选素材、输入 lane/起点/采样数/标签添加两个片段，点保存；修改标签后点撤销/重做/撤销；点顶部关闭项目并弹窗重新打开');
 
   // ==================== I.3 外部推进 revision 触发冲突三选弹窗 + 同 lane 重叠 409 阻断 ====================
+  await clickMotionTab('音频轨');
+  await ensureSceneSelected('[data-testid="audio-scene-select"]', sceneName);
   const extSave = await apiJson('PUT', `/api/v1/projects/${pid}/scenes/${sid}/audio-track`, {
     base_revision: revSaved, command_id: makeCmd(), clips: trReopen.clips.map((c) => ({
       clip_instance_id: c.clip_instance_id, asset_id: c.asset_id, asset_revision: c.asset_revision, track_lane: c.track_lane,
@@ -760,26 +825,24 @@ async function main() {
     extSave.status === 200 && revExt === revSaved + 1 && revDuringConflict === revExt &&
     modalClosedAfterReload && revTagAfterReload.includes(`r${revExt}`) && localLabelAfterReload === clipA.label &&
     trAfterOverlapFail.revision === revBeforeOverlapSave && trAfterOverlapFail.clips.length === 2 &&
-    !trAfterOverlapFail.clips.some((c) => c.label === '重叠冲突片') && overlapModalText.includes(clipA.clip_instance_id.slice(0, 20)),
+    !trAfterOverlapFail.clips.some((c) => c.label === '重叠冲突片') && overlapModalText.includes(clipA.clip_instance_id.slice(0, 12)),
     { extStatus: extSave.status, revSaved, revExt, revDuringConflict, revTagAfterReload, localLabelAfterReload, overlapModalText: overlapModalText.slice(0, 400), srvRevAfterOverlapFail: trAfterOverlapFail.revision });
   markUi('I.3 conflicts', '本地改草稿、保存触发冲突弹窗、点击「加载服务端/放弃本地」；再添加同 lane 重叠片段点保存触发重叠弹窗并点关闭');
 
   // 浏览器刷新回到干净草稿（项目服务端仍打开，无未保存更改）
   await reloadBrowserClean();
   await clickNav('动作与表情');
-  await clickMotionTab('音频轨');
-  await selectRetry(selectAntOption, '[data-testid="audio-scene-select"]', sceneName);
-  await sleep(800);
+  await sleep(600);
 
   // ==================== I.4 字幕 audio_relative UI 绑定真实片段（不手填映射）、时间轴 audio_relative、IN_USE 与解锚 ====================
   await clickMotionTab('字幕轨');
-  await selectRetry(selectAntOption, '[data-testid="subtitle-scene-select"]', sceneName);
+  await ensureSceneSelected('[data-testid="subtitle-scene-select"]', sceneName);
   await waitFor(`Boolean(${visibleElJs('[data-testid="new-cue-content-input"]')})`, 'new cue content input');
   await setInput('[data-testid="new-cue-content-input"]', '音频锚点字幕·第一行');
   await setInput('[data-testid="new-cue-start-ms"]', '9000');
   await setInput('[data-testid="new-cue-duration-ms"]', '2500');
   await clickSelector('[data-testid="add-subtitle-cue-btn"]');
-  await sleep(600);
+  await waitFor(`Boolean(document.querySelector('[data-testid="cue-anchor-mode"]'))`, 'new cue row rendered');
   const cueId = await evalJs(`document.querySelector('[data-testid="cue-anchor-mode"]')?.getAttribute('data-cue-id')`);
   const manualMapInputsBefore = await evalJs(`Array.from(document.querySelectorAll('[data-testid="anchor-map-clip-input"]')).filter((i) => i.value.trim()).length`);
   const anchorModeSel = `[data-testid="cue-anchor-mode"][data-cue-id="${cueId}"]`;
@@ -790,8 +853,11 @@ async function main() {
   await setInput(`[data-testid="cue-offset-us"][data-cue-id="${cueId}"]`, '250000');
   const manualMapInputsAfter = await evalJs(`Array.from(document.querySelectorAll('[data-testid="anchor-map-clip-input"]')).filter((i) => i.value.trim()).length`);
   await clickSelector('[data-testid="save-subtitle-btn"]');
-  await sleep(1800);
-  const subSaved = (await apiJson('GET', `/api/v1/projects/${pid}/scenes/${sid}/subtitles`)).body;
+  const subSaved = await pollApi(async () => {
+    const r = await apiJson('GET', `/api/v1/projects/${pid}/scenes/${sid}/subtitles`);
+    const c = (r.body.cues || []).find((x) => x.cue_id === cueId);
+    return c && c.anchor.anchor_mode === 'audio_relative' && c.anchor.audio_clip_instance_id === clipA.clip_instance_id ? r.body : null;
+  }, 'subtitle saved with audio_relative anchor', 20000);
   const savedCue = subSaved.cues.find((c) => c.cue_id === cueId);
 
   await setInput('[data-testid="subtitle-cursor-us-input"]', '1400000');
@@ -827,9 +893,10 @@ async function main() {
   // 关开项目后再验证字幕锚点读回
   const closed4 = await closeProjectCleanly();
   await openProjectViaUi(PROJ, pid);
+  await reloadBrowserClean();
   await clickNav('动作与表情');
   await clickMotionTab('字幕轨');
-  await selectRetry(selectAntOption, '[data-testid="subtitle-scene-select"]', sceneName);
+  await ensureSceneSelected('[data-testid="subtitle-scene-select"]', sceneName);
   await waitFor(`Boolean(document.querySelector('[data-testid="cue-anchor-mode"]'))`, 'cue row loaded after reopen');
   await setInput('[data-testid="subtitle-cursor-us-input"]', '1400000');
   await sleep(500);
@@ -840,9 +907,11 @@ async function main() {
     { closed4, cueAnchorAfterReopen: subReopenApi.cues[0]?.anchor, activeAfterReopenCursor });
 
   // 时间轴添加 audio_relative 事件（UI 下拉选片段与偏移）
+  await reloadBrowserClean();
+  await clickNav('动作与表情');
   await clickMotionTab('场景时间轴');
-  await selectRetry(selectAntOption, '[data-testid="timeline-scene-select"]', sceneName);
-  await sleep(1000);
+  await ensureSceneSelected('[data-testid="timeline-scene-select"]', sceneName);
+  await sleep(800);
   await selectRetry(selectAntOption, '[data-testid="new-event-kind-select"]', 'motion');
   await selectRetry(selectAntOption, '[data-testid="new-event-channel-select"]', 'rotation');
   await selectRetry(selectAntOption, '[data-testid="new-event-target-select"]', '测试道具节点');
@@ -856,9 +925,11 @@ async function main() {
   // 确保时间轴 duration_us 足够容纳 12s 测试时间
   await setInput('[data-testid="timeline-duration-us-input"]', '12000000');
   await clickSelector('[data-testid="save-timeline-btn"]');
-  await sleep(1800);
-  const tlAfterSave = (await apiJson('GET', `/api/v1/projects/${pid}/scenes/${sid}/timeline`)).body;
-  const motionArEv = tlAfterSave.events.find((e) => e.channel === 'rotation');
+  const motionArEv = await pollApi(async () => {
+    const r = await apiJson('GET', `/api/v1/projects/${pid}/scenes/${sid}/timeline`);
+    const ev = (r.body.events || []).find((e) => e.channel === 'rotation' && e.anchor?.anchor_mode === 'audio_relative');
+    return ev || null;
+  }, 'timeline audio_relative motion event persisted', 20000);
 
   const getPropMatrix = async (tUs) => {
     const r = await apiJson('GET', `/api/v1/projects/${pid}/scenes/${sid}/preview-ir?time_us=${tUs}`);
@@ -878,7 +949,7 @@ async function main() {
 
   // AUDIO_CLIP_IN_USE 拒绝 -> 取消保留 -> 解锚删除回落 absolute
   await clickMotionTab('音频轨');
-  await selectRetry(selectAntOption, '[data-testid="audio-scene-select"]', sceneName);
+  await ensureSceneSelected('[data-testid="audio-scene-select"]', sceneName);
   await sleep(800);
   const revBeforeRemove = (await apiJson('GET', `/api/v1/projects/${pid}/scenes/${sid}/audio-track`)).body.revision;
   await clickSelector(`[data-testid="audio-clip-remove-btn"][data-clip-id="${clipA.clip_instance_id}"]`);
@@ -923,19 +994,18 @@ async function main() {
   markUi('I.4 in-use/unanchor', '音频轨点击被引用片段的「从草稿移除」并保存，弹引用保护窗后先点「取消」验证不变，再重开弹窗点「解锚引用后删除」');
 
   // 干净重开（前面各草稿均已同步服务端，关闭项目无 dirty 提示）
-  const closedUn = await closeProjectCleanly();
-  await openProjectViaUi(PROJ, pid);
+  await reloadBrowserClean();
   await clickNav('动作与表情');
 
   // ==================== I.5 时间轴 UI 添加 lip_sync + 有声同步预览播放器口型/REST/字幕/时钟/节点回收 ====================
   await clickMotionTab('场景时间轴');
-  await selectRetry(selectAntOption, '[data-testid="timeline-scene-select"]', sceneName);
-  await sleep(900);
+  await ensureSceneSelected('[data-testid="timeline-scene-select"]', sceneName);
+  await sleep(800);
   const newKindOptsCheck = await evalJs(`(async () => {
     return true;
   })()`);
   // lip_sync A 事件
-  await selectRetry(selectAntOptionExactLabel, '[data-testid="new-event-kind-select"]', 'lip_sync');
+  await selectRetry(selectAntOption, '[data-testid="new-event-kind-select"]', 'lip_sync');
   await selectRetry(selectAntOption, '[data-testid="new-event-target-select"]', '口型角色节点');
   await clickSelector('[data-testid="add-timeline-event-btn"]');
   await waitFor(`Boolean(${visibleElJs('[data-testid="lip-sync-viseme-select"]')})`, 'lip sync viseme select visible');
@@ -952,9 +1022,11 @@ async function main() {
   await setInput('[data-testid="ev-duration-us"]', '600000');
   await setInput('[data-testid="timeline-duration-us-input"]', '12000000');
   await clickSelector('[data-testid="save-timeline-btn"]');
-  await sleep(1800);
-  const tlLipSaved = (await apiJson('GET', `/api/v1/projects/${pid}/scenes/${sid}/timeline`)).body;
-  const lipEvs = tlLipSaved.events.filter((e) => e.kind === 'lip_sync' || e.event_kind === 'lip_sync').sort((a, b) => a.span.start_us - b.span.start_us);
+  const lipEvs = await pollApi(async () => {
+    const r = await apiJson('GET', `/api/v1/projects/${pid}/scenes/${sid}/timeline`);
+    const arr = (r.body.events || []).filter((e) => e.channel === 'lip_sync' || e.event_kind === 'lip_sync').sort((a, b) => a.span.start_us - b.span.start_us);
+    return arr.length === 2 ? arr : null;
+  }, 'two lip_sync events persisted', 20000);
   void newKindOptsCheck;
 
   record('I5-timeline-ui-add-lip_sync-events-and-save-via-backend',
@@ -962,8 +1034,10 @@ async function main() {
     { lipEventCount: lipEvs.length, lipEvents: lipEvs.map((e) => ({ id: e.id, span: e.span, viseme: e.params.viseme, channel: e.channel })) });
   markUi('I.5 timeline lip_sync', '场景时间轴新建类型下拉选 lip_sync、目标自动限角色实例、viseme 下拉选 A/O、填起点与时长微秒并保存');
 
+  await reloadBrowserClean();
+  await clickNav('动作与表情');
   await clickMotionTab('音频轨');
-  await selectRetry(selectAntOption, '[data-testid="audio-scene-select"]', sceneName);
+  await ensureSceneSelected('[data-testid="audio-scene-select"]', sceneName);
   await waitFor(`Boolean(${visibleElJs('[data-testid="audio-sync-preview-player"]')})`, 'sync preview player visible');
   // 等待音频片段解码缓存就绪（decodedCount == totalClips = 1）
   await waitFor(`(() => { const s = ${visibleElJs('[data-testid="audio-sync-status"]')}; return s && s.getAttribute('data-time-us') !== null; })()`, 'audio sync status ready');

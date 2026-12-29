@@ -679,7 +679,7 @@ export function compileSceneIr(
         asset_id: node.asset_id,
         asset_revision: node.asset_revision,
       });
-    } else {
+    } else if (node.node_kind === 'character_instance') {
       const character = getChar(node.character_id ?? '');
       if (!character) throw new DomainError('CHARACTER_NOT_FOUND', `角色 ${node.character_id} 不存在`, { category: 'validation', source: 'scene_ir' });
       const currentExpr = exprMap.get(node.node_id) ?? node.base_expression;
@@ -730,4 +730,23 @@ export function compileSceneIr(
     seed,
     nodes: renderNodes,
   };
+}
+
+/**
+ * 时间轴只读预览的安全求值包装：当 audio_relative 锚点尚未绑定/缺失（编辑中瞬时状态）
+ * 时绝不向上抛出导致 React 渲染树崩溃，回退到无时间轴覆盖的基础场景状态并给出 errorCode。
+ */
+export function evaluateTimelinePreviewSafe(
+  timelineEvents: EvalTimelineEvent[],
+  sceneNodes: SceneNode[],
+  cameraBase: CameraState,
+  opts: { timeUs?: number; fpsNum: number; fpsDen: number; audioAnchorStartsUs?: Record<string, number> },
+): { ok: true; result: TimelineEvaluationResult; errorCode: null } | { ok: false; result: TimelineEvaluationResult; errorCode: string } {
+  try {
+    return { ok: true, result: evaluateTimelineAt(timelineEvents, sceneNodes, cameraBase, opts), errorCode: null };
+  } catch (err) {
+    const fallback = evaluateTimelineAt([], sceneNodes, cameraBase, opts);
+    const code = err instanceof DomainError ? err.code : 'TIMELINE_PREVIEW_EVAL_FAILED';
+    return { ok: false, result: fallback, errorCode: code };
+  }
 }

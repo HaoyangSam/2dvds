@@ -6,7 +6,7 @@ import type {
   SceneNode, SubtitleCueData, TextNodeLayoutItem,
 } from '../../api/types.ts';
 import { layeredDepthFirstOrder } from '../../core/transform.ts';
-import { applyExpressionOverrides, applyVisemeOverrides, evaluateTimelineAt, findOverridesForExpression, type EvalTimelineEvent } from '../motion/sceneEvalModel.ts';
+import { applyExpressionOverrides, applyVisemeOverrides, evaluateTimelinePreviewSafe, findOverridesForExpression, type EvalTimelineEvent } from '../motion/sceneEvalModel.ts';
 import { cssFontFamilyForProjectFont, resolveNodeTextVisualAt, sceneNodeToTextEntity, type NodeTextVisual } from '../text/textPreviewModel.ts';
 import { graphemeClusters } from '../text/textModel.ts';
 
@@ -290,10 +290,10 @@ export function ScenePreviewKonva(props: ScenePreviewKonvaProps) {
 
   const previewState = useMemo(() => {
     const evs = props.useTimelinePreview ? props.timelineEvents : [];
-    return evaluateTimelineAt(evs, props.nodes, props.camera, {
+    return evaluateTimelinePreviewSafe(evs, props.nodes, props.camera, {
       timeUs: props.previewTimeUs, fpsNum: props.media.fps_num, fpsDen: props.media.fps_den,
       audioAnchorStartsUs: props.audioAnchorStartsUs,
-    });
+    }).result;
   }, [props.useTimelinePreview, props.timelineEvents, props.nodes, props.camera, props.previewTimeUs, props.media.fps_num, props.media.fps_den, props.audioAnchorStartsUs]);
 
   useEffect(() => {

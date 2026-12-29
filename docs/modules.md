@@ -136,3 +136,55 @@
 ### 验收脚本
 - `scripts/run_stage4_e2e.ps1`（纯 ASCII，兼容 Windows PowerShell 5.1）+ `scripts/stage4_e2e_cdp.mjs`：自动 `npm run build` 最新 dist，用 fontTools 在临时目录现场合成覆盖 CJK 常用区两套 TTF 与 PIL 测试道具图/SRT（绝不复制系统字体），8000 单端口生产服务 + 9333 CDP 真实 Chrome 执行 **34 步**全链路验收（原 28 步 + 6 步补充直接核对），落盘 `docs/stage-reports/4-e2e-raw.json` 与 `screenshots-4/`（31 张 PNG），自动恢复移走字体兜底、清理临时根目录并核对端口与 `%LOCALAPPDATA%\2dvds` 零残留。
 
+## 阶段 5 新增模块索引
+
+### 后端
+- 迁移：`backend/app/db/project_migrations/0006_audio.sql`（DB v6：`scene_audio_tracks`、`scene_audio_clips`、`character_components.viseme`）。
+- Schema：`backend/app/schemas/audio.py`（17 个模型：`AudioClip`、`AudioClipInput`、`AudioTrackView`、`SaveAudioTrackRequest/Result`、快照三模型、`AudioMetaView`、`TTSRequest/Response`、`AlignmentRequest/Item/Response`、`AudioAdapterConfig/Info`、`AudioAdaptersStatusResponse`）；`character.py` 部件新增可空 `viseme`；`timeline.py` 开放 `lip_sync`/`audio_relative`；素材导入/页模型支持 `audio`。
+- 纯内核（不访问 DB、不改输入、不启子进程/网络）：`backend/app/core/audio_inspect.py`（`inspect_wav_bytes`、`inspect_mp3_bytes`、`inspect_audio_bytes`、WAV/MP3 检测与错误码）、`audio_timeline.py`（采样→精确时长、片段范围/lane 重叠纯校验）、`audio_adapters.py`（禁用与内存 Mock TTS/对齐适配器）；`timeline_eval.py` 增 `apply_viseme_overrides`、`resolve_event_bounds_us` 音频锚点与 `lip_sync` 求值；`schemas/character.py`/`renderers/scene_ir.py` 贯通 `viseme` 与 IR 显隐。
+- 服务与 API：`backend/app/services/audio_service.py`（音频导入/版本/元数据缓存与完整性、音频轨 CRUD/乐观锁/幂等/重叠与 `AUDIO_CLIP_IN_USE` 解锚、快照状态/重试）；`api/v1/audio.py`（6 个路由）、`api/v1/audio_adapters.py`（3 个路由）；`assets.py` 支持音频 `audio-meta` 元数据路由与 `content` Range/ETag/304；`subtitles.py` 与 `motion.py` 保存/求值时合并服务端音频片段起点。
+- 测试（新增 3 文件共 **35** 个测试函数）：`backend/tests/test_stage5_t1_core.py`（12 项）、`test_stage5_t2_audio_api.py`（15 项）、`test_stage5_t3_integration.py`（8 项）；另对 7 个白名单旧测试文件做机械适配。共享向量新增 `contracts/vectors/stage5_audio_vectors.json`（旧 `timeline_eval_vectors.json`、`scene_eval_vectors.json` 零改动）。
+
+### 前端
+- 音频模块：`frontend/src/modules/audio/audioModel.ts`（`VISEME_VALUES`、`sampleCountDurationUsExact` BigInt 半向上、`computePeakBuckets` O(N) 波形桶、`AudioBufferLruCache` LRU 容量 8）、`audioTrackDraftModel.ts`（音频轨草稿纯函数、本地重叠/范围校验、`buildAudioAnchorStartMap`）、`AudioTrackTab.tsx`（「动作与表情」第 5 子标签：泳道色块波形、参数编辑、冲突三选/重叠 409/`AUDIO_CLIP_IN_USE` 弹窗、TTS 状态卡、有声同步合成预览播放器）。
+- 页面增量：`AssetLibraryPage.tsx` 音频导入/筛选/音频元数据行/「试听与波形」弹窗（浏览器 `decodeAudioData` 波形与播放暂停停止，标注波形来源）；`CharacterAssemblyPage.tsx` 部件 `viseme` 下拉（`无/REST/A/E/I/O/U/MBP/FV`）与保存；`SubtitleTrackTab.tsx` 通过 `subtitle-bind-audio-clip-select` 绑定真实片段 `clip_instance_id` 自动解析锚点；`MotionExpressionPage.tsx` 时间轴开放 `lip_sync` 与 `audio_relative` 片段选择并接入 `evaluateTimelinePreviewSafe` 非阻断预览保护；`ScenePreviewKonva.tsx` 同步安全回退；`editor/scopeHistory.ts` 增加 `audioTrackScope`（`audio_track:<scene_id>`）独立撤销作用域。
+- 新增 Node 测试 3 文件（共 14 个 `test()` 块，原 16 个 `.test.ts` 零改动）：`audioTrackDraft.test.ts`（6 个，草稿撤销重做/lane 重叠/范围校验/LRU ≤8/60s 波形性能与作用域隔离）、`audioVectors.test.ts`（5 个，共享向量与客户端时间轴/IR 显隐一致性）与 `timelineAudioAnchorPreview.test.ts`（5-T5 新增 3 个回归测试：音频锚点公式不叠加 `span.start_us`、未解析锚点安全回退不抛异常、含 `text` 节点场景 `compileSceneIr` 不误入角色分支）。`test:core` 由基线 **60** 增至 **74 pass / 0 fail**（5-T5 前为 71，本次新增 3 个）。
+
+### 验收脚本
+- `scripts/run_stage3_e2e.ps1` + `scripts/stage3_e2e_cdp.mjs`：一键创建临时 `DVDS_HOME` 与 PIL 测试图，在 8000 单端口起生产服务并启真实 Chrome（9333 CDP），执行 21 步全流程浏览器验收，落盘 `docs/stage-reports/3-e2e-raw.json` 与 `docs/stage-reports/screenshots-3/*.png`，结束后关闭服务与浏览器、删除临时目录（失败时保留 progress JSON 供诊断并删除失败截图残留）。
+
+## 阶段 4 新增模块索引
+
+### 后端
+- 迁移：`backend/app/db/project_migrations/0005_text_subtitles.sql`（首行 `-- dvds:requires-foreign-keys-off`）；`backend/app/db/migrator.py` 支持标记迁移的事务外 FK 开关、事务内 `foreign_key_check` 与 `finally` 恢复，`LATEST_PROJECT_DB_VERSION = 5`。
+- Schema：`schemas/text.py`（`TextNodeContent`、排版结果、`TextLayoutBatchRequest`/`TextNodeLayoutBatchResponse`、`TextRenderPreviewRequest` 等，`TextEntity`/`TextStyle` 原字段不变）；`schemas/text_api.py`（`TextPreflightRequest`/`TextPreflightReport` 等预检模型）；`schemas/subtitle.py`（`SubtitleCue`、`SubtitleTrackView`、`SaveSubtitleTrackRequest/Result`、`SubtitleTrackSnapshotData/File`、`SubtitleTrackSnapshotStatusResponse`、`SubtitleShiftRequest/Result`、`AudioAnchorOffsetItem`、`SrtExportRequest`、`SrtParseRequest`、`SrtParseResponse`、`SrtParsedCue`）；`schemas/scene.py`（`SceneNodeKind` 增 `'text'`、`SceneNode.text`、`SaveSceneRequest.remove_orphan_subtitle_cues`、`SaveSceneResult.removed_subtitle_cue_count`）；`schemas/timeline.py`（`typewriter`/`highlight` 文字事件参数与 `TextTimelineEvent`）；`schemas/motion.py` 放开 `'text'` 事件列表与预览透传字段。导出 Schema 共 **195 份**。
+- 纯内核与光栅：`core/text_graphemes.py`、`core/text_layout.py`、`renderers/text_render.py`、`core/subtitle_srt.py`、`core/subtitle_eval.py`、`core/timeline_eval.py`（扩 `text`）、`renderers/ir.py`（`TextRenderPayload`）与 `renderers/scene_ir.py`（文字节点 IR、字幕激活与文字动画求值）。共享向量 `contracts/vectors/grapheme_vectors.json`（14 条）与 `text_layout_vectors.json`（12 条）。
+- 仓储与服务：`repositories/scene_repo.py`（`text_json` 读写、差量节点 upsert/删除、`scene_text` 字体引用）；`services/subtitle_service.py`（字幕轨 CRUD/乐观锁/幂等/重叠/shift/SRT/快照/对账辅助）；`services/text_render_service.py`（字体解析与 SHA 核对、可变轴、LRU 缓存、batch layout、Pillow PNG 样张（含 `italic` 0.26 合成右倾斜切）、导出前预检）；`services/scene_service.py`、`services/scene_snapshot_service.py`、`services/font_service.py`、`services/asset_index_service.py`、`services/asset_service.py` 接入文字/字幕与引用保护。
+- API 路由：新增 `api/v1/text.py`（3 个端点）与 `api/v1/subtitles.py`（8 个端点），`api/v1/scenes.py` 预览支持字幕字段透传，均注册于 `app/main.py` 并补充 `_ERROR_STATUS_MAP`。
+- 测试与基准：`tests/test_stage4_t1_core.py`（11 项）、`tests/test_stage4_persistence.py`（8 项）、`tests/test_stage4_api.py`（11 项，含 E.5 文字 motion IR opacity/position 验证、迁移完整性与未标记非原子迁移、B/C/D/E/F 边界补测），3 个文件共新增 30 项后端测试（全量 pytest 161 项）；`backend/scripts/benchmark_stage4.py` 纯 CPU 基准。
+
+### 前端
+- 类型与客户端：`api/types.ts`、`api/client.ts` 补齐 Stage 4 类型与文字 layout/样张/预检/字幕 CRUD/shift/SRT API 方法。
+- 纯模型：`modules/text/textModel.ts`（`graphemeClusters`、`layoutTextLines`、文字草稿辅助、`scene_node_to_text_entity` 对应构造）；`modules/text/subtitleDraftModel.ts`（字幕草稿增删改、毫秒↔微秒精确换算、`audio_relative` 求值、重叠预判、SRT 草稿合并）；测试位于 `frontend/src/modules/text/__tests__/`。
+- 页面与画布：`modules/scene/ScenePreviewKonva.tsx`（文字节点绘制、@font-face、缺字红虚线警示、溢出/省略角标与 `data-text-*` 核对属性）；`modules/scene/SceneAssemblyPage.tsx`（文字创建、全字段文字属性编辑与 Alert、后端真实字体样张 Modal、默认文字落点修正）；`modules/motion/MotionExpressionPage.tsx`（`场景时间轴` 支持 `text` 事件与 `subtitle` 子标签挂载、撤销栈传递）；新建 `modules/motion/SubtitleTrackTab.tsx`（字幕轨完整编辑、游标预览、shift/SRT/预检/冲突与重叠弹窗、切场景三选守卫）；`App.tsx` 接入第 7 个撤销作用域 `subtitleHistoryRef` 与清理；`editor/scopeHistory.ts` 仅追加 `subtitleTrackScope`。
+
+### 验收脚本
+- `scripts/run_stage4_e2e.ps1`（纯 ASCII，兼容 Windows PowerShell 5.1）+ `scripts/stage4_e2e_cdp.mjs`：自动 `npm run build` 最新 dist，用 fontTools 在临时目录现场合成覆盖 CJK 常用区两套 TTF 与 PIL 测试道具图/SRT（绝不复制系统字体），8000 单端口生产服务 + 9333 CDP 真实 Chrome 执行 **34 步**全链路验收（原 28 步 + 6 步补充直接核对），落盘 `docs/stage-reports/4-e2e-raw.json` 与 `screenshots-4/`（31 张 PNG），自动恢复移走字体兜底、清理临时根目录并核对端口与 `%LOCALAPPDATA%\2dvds` 零残留。
+
+## 阶段 5 新增模块索引
+
+### 后端
+- 迁移：`backend/app/db/project_migrations/0006_audio.sql`（DB v6：`scene_audio_tracks`、`scene_audio_clips`、`character_components.viseme`）。
+- Schema：`backend/app/schemas/audio.py`（17 个模型：`AudioClip`、`AudioClipInput`、`AudioTrackView`、`SaveAudioTrackRequest/Result`、快照三模型、`AudioMetaView`、`TTSRequest/Response`、`AlignmentRequest/Item/Response`、`AudioAdapterConfig/Info`、`AudioAdaptersStatusResponse`）；`character.py` 部件新增可空 `viseme`；`timeline.py` 开放 `lip_sync`/`audio_relative`；素材导入/页模型支持 `audio`。
+- 纯内核（不访问 DB、不改输入、不启子进程/网络）：`backend/app/core/audio_inspect.py`（`inspect_wav_bytes`、`inspect_mp3_bytes`、`inspect_audio_bytes`、WAV/MP3 检测与错误码）、`audio_timeline.py`（采样→精确时长、片段范围/lane 重叠纯校验）、`audio_adapters.py`（禁用与内存 Mock TTS/对齐适配器）；`timeline_eval.py` 增 `apply_viseme_overrides`、`resolve_event_bounds_us` 音频锚点与 `lip_sync` 求值；`schemas/character.py`/`renderers/scene_ir.py` 贯通 `viseme` 与 IR 显隐。
+- 服务与 API：`backend/app/services/audio_service.py`（音频导入/版本/元数据缓存与完整性、音频轨 CRUD/乐观锁/幂等/重叠与 `AUDIO_CLIP_IN_USE` 解锚、快照状态/重试）；`api/v1/audio.py`（6 个路由）、`api/v1/audio_adapters.py`（3 个路由）；`assets.py` 支持音频 `audio-meta` 元数据路由与 `content` Range/ETag/304；`subtitles.py` 与 `motion.py` 保存/求值时合并服务端音频片段起点。
+- 测试（新增 3 文件共 **35** 个测试函数）：`backend/tests/test_stage5_t1_core.py`（12 项）、`test_stage5_t2_audio_api.py`（15 项）、`test_stage5_t3_integration.py`（8 项）；另对 7 个白名单旧测试文件做机械适配。共享向量新增 `contracts/vectors/stage5_audio_vectors.json`（旧 `timeline_eval_vectors.json`、`scene_eval_vectors.json` 零改动）。
+
+### 前端
+- 音频模块：`frontend/src/modules/audio/audioModel.ts`（`VISEME_VALUES`、`sampleCountDurationUsExact` BigInt 半向上、`computePeakBuckets` O(N) 波形桶、`AudioBufferLruCache` LRU 容量 8）、`audioTrackDraftModel.ts`（音频轨草稿纯函数、本地重叠/范围校验、`buildAudioAnchorStartMap`）、`AudioTrackTab.tsx`（「动作与表情」第 5 子标签：泳道色块波形、参数编辑、冲突三选/重叠 409/`AUDIO_CLIP_IN_USE` 弹窗、TTS 状态卡、有声同步合成预览播放器）。
+- 页面增量：`AssetLibraryPage.tsx` 音频导入/筛选/音频元数据行/「试听与波形」弹窗（浏览器 `decodeAudioData` 波形与播放暂停停止，标注波形来源）；`CharacterAssemblyPage.tsx` 部件 `viseme` 下拉（`无/REST/A/E/I/O/U/MBP/FV`）与保存；`SubtitleTrackTab.tsx` 通过 `subtitle-bind-audio-clip-select` 绑定真实片段 `clip_instance_id` 自动解析锚点；`MotionExpressionPage.tsx` 时间轴开放 `lip_sync` 与 `audio_relative` 片段选择并接入 `evaluateTimelinePreviewSafe` 非阻断预览保护；`ScenePreviewKonva.tsx` 同步安全回退；`editor/scopeHistory.ts` 增加 `audioTrackScope`（`audio_track:<scene_id>`）独立撤销作用域。
+- 新增 Node 测试 3 文件（10 项测试，`test:core` 从 64→**74** pass，原 16 个 `.test.ts` 零改动）：`audioTrackDraft.test.ts`（6 项）、`audioVectors.test.ts`（5 项断言块内多个用例/合计 5 个 test，含共享向量与 LRU/性能）与 `timelineAudioAnchorPreview.test.ts`（3 个回归测试）。注：`test:core` 在 5-T1~T3 已累计新增至 71，本次 5-T5 再增 3 个回归测试达 **74 pass / 0 fail**。
+
+### 验收脚本
+- `backend/scripts/benchmark_stage5.py`：阶段 5 纯 CPU 性能基准（落盘 `docs/stage-reports/5-benchmark-raw.json`）。
+- `scripts/run_stage5_e2e.ps1` + `scripts/stage5_e2e_cdp.mjs`：单端口 8000 生产服务 + 9333 真实 Chrome CDP 执行 **19 步** E2E，输出 `docs/stage-reports/5-e2e-raw.json` 与 `docs/stage-reports/screenshots-5/`（15 张 PNG），自动核验临时目录、`%LOCALAPPDATA%\2dvds`、端口/进程清理与第三方 MP3 原件哈希只读未变。

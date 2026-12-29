@@ -1,0 +1,773 @@
+{
+  "totalSteps": 19,
+  "passed": 19,
+  "failed": 0,
+  "uncaughtExceptionsCount": 0,
+  "uncaughtExceptions": [],
+  "consoleErrorsCount": 0,
+  "consoleErrors": [],
+  "audioAssets": {
+    "wav": {
+      "assetId": "asset_ea43ba725232408fb28c9d622a3db71e",
+      "durationUs": 3000000
+    },
+    "mp3": {
+      "assetId": "asset_ae1573b82299485abd056634a3e526e6",
+      "durationUs": 2736000,
+      "sampleRate": 48000,
+      "channels": 1,
+      "totalSamples": 131328,
+      "format": "mp3"
+    }
+  },
+  "mp3Fixture": {
+    "sourceFilename": "流萤-【完全燃烧】回合开始•一.mp3",
+    "sizeBytes": 25460,
+    "sha256": "d11219de09bd3731b10105f9ca384a601def8cffe084d5de3806ab01141fcdf6",
+    "readonlyCopiedToTemp": true
+  },
+  "interactionAudit": [
+    {
+      "scope": "nav",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "左侧 6 项菜单点击与「视频制作」占位页「返回项目主页」按钮点击"
+    },
+    {
+      "scope": "project",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "新建项目对话框输入目录与名称并点击创建并打开"
+    },
+    {
+      "scope": "fixture",
+      "kind": "api_fixture_preset_disclosed",
+      "what": "API 预置：合成字体导入、5 张合成 PNG 素材、带 viseme(A/O/REST) 标签的嘴型角色(chr_d457dab5f285429f8007ca836d28d18f)、含角色/道具/字幕文本节点的场景(scn_7a7fe8df5c34438faebd79d3d7ea3169)；图片与字体生成文件位于临时目录，测试后清理"
+    },
+    {
+      "scope": "character viseme",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "点击角色条目与部件树「嘴型A」，在 part-viseme-select 下拉改为 FV 保存，再改回 A 保存"
+    },
+    {
+      "scope": "I.1 asset library",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "素材库筛选切「音频素材」，通过原生文件输入框 DOM.setFileInputFiles 真实上传 WAV 与本机只读复制的真人 MP3"
+    },
+    {
+      "scope": "I.2 audio track",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "音频轨下拉选素材、输入 lane/起点/采样数/标签添加两个片段，点保存；修改标签后点撤销/重做/撤销；点顶部关闭项目并弹窗重新打开"
+    },
+    {
+      "scope": "I.3 conflicts",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "本地改草稿、保存触发冲突弹窗、点击「加载服务端/放弃本地」；再添加同 lane 重叠片段点保存触发重叠弹窗并点关闭"
+    },
+    {
+      "scope": "I.4 subtitle",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "字幕轨「添加字幕句」，行内 cue-anchor-mode 切 audio_relative，subtitle-bind-audio-clip-select 选真实片段（全程未填手动 anchor-map 输入框），保存字幕并运行预检"
+    },
+    {
+      "scope": "I.4 timeline",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "场景时间轴下拉新建 motion(rotation) 事件，锚点切 audio_relative，下拉选片段并输入偏移 µs，点保存时间轴"
+    },
+    {
+      "scope": "I.4 in-use/unanchor",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "音频轨点击被引用片段的「从草稿移除」并保存，弹引用保护窗后先点「取消」验证不变，再重开弹窗点「解锚引用后删除」"
+    },
+    {
+      "scope": "I.5 timeline lip_sync",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "场景时间轴新建类型下拉选 lip_sync、目标自动限角色实例、viseme 下拉选 A/O、填起点与时长微秒并保存"
+    },
+    {
+      "scope": "I.5 seek & IR",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "音频轨有声同步预览中通过 seek 输入 µs 与 seek 按钮跳转时间点，核对本地 IR、后端 preview-ir HTTP IR、视素文本、激活字幕与 Konva canvas 渲染"
+    },
+    {
+      "scope": "I.5 transport",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "真实点击有声同步预览播放、暂停、恢复播放、停止、循环开关、主静音开关"
+    },
+    {
+      "scope": "I.5 adapter card",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "查看音频轨顶部 TTS/对齐适配器状态卡（另用只读禁用接口探测 HTTP 503 契约，不产生文件或调用外部模型）"
+    }
+  ],
+  "screenshots": [
+    "00_video_placeholder_unchanged.png",
+    "01_character_part_viseme_ui_save.png",
+    "02_asset_library_audio_meta_rows.png",
+    "03_wav_waveform_playing.png",
+    "04_mp3_waveform_browser_pcm_playing.png",
+    "05_audio_track_two_clips_and_block_waveforms.png",
+    "06_audio_revision_conflict_modal.png",
+    "07_audio_overlap_409_modal.png",
+    "08_subtitle_audio_clip_bound_active_cursor.png",
+    "09_preflight_audio_anchor_resolved.png",
+    "10_audio_clip_in_use_409_modal.png",
+    "11_sync_preview_lipsync_A_visible.png",
+    "12_sync_preview_lipsync_O_visible.png",
+    "13_sync_preview_rest_fallback_subtitle_still_active.png",
+    "14_tts_adapter_disabled_and_audio_track.png"
+  ],
+  "results": [
+    {
+      "step": "I0-left-nav-exact-6-video-placeholder-unchanged-and-backend-audio-no-external-process-ast",
+      "ok": true,
+      "detail": {
+        "navLabels": [
+          "项目主页",
+          "角色资产",
+          "场景资产",
+          "动作与表情",
+          "视频制作",
+          "素材库"
+        ],
+        "videoTag": "视频制作\n未实现 · 计划阶段 5\n该模块尚未开始业务功能开发（诚实占位，不展示伪造功能或假按钮）\n分镜、字幕文字排版与成片预览导出将在视频制作阶段开放（编码加速偏好可在项目主页提前配置，第 7 阶段生效）。 软件底层数据 Schema、SQLite 事实源、时间/变换内核与撤销历史栈已为该模块预留统一接口。\n返回项目主页",
+        "videoButtons": [
+          "返回项目主页"
+        ],
+        "astBadCalls": [],
+        "ffmpegOnPath": false,
+        "ffprobeOnPath": false
+      },
+      "at": "2026-12-29T16:30:58.539Z"
+    },
+    {
+      "step": "setup-ui-create-project-db-v6-schema-v1",
+      "ok": true,
+      "detail": {
+        "pid": "proj_bb919aa5ee294906bfc0da730fb24b21",
+        "dbSchemaVersion": 6,
+        "schemaVersion": 1,
+        "projDirBasename": "proj_main"
+      },
+      "at": "2026-12-29T16:31:02.119Z"
+    },
+    {
+      "step": "setup-api-preset-mouth-character-scene-and-font-fixture-disclosed",
+      "ok": true,
+      "detail": {
+        "fontId": "font_da65bd3e0c2e48dfb72bcd7ca0462c61",
+        "charId": "chr_d457dab5f285429f8007ca836d28d18f",
+        "sceneId": "scn_7a7fe8df5c34438faebd79d3d7ea3169",
+        "compIds": {
+          "mouthACid": "cmp_99abc0cf5092494f9b0b7a683df8b633",
+          "mouthOCid": "cmp_a1be22e0641d4b6abf088de54a71422a",
+          "mouthRestCid": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "bodyCid": "cmp_cfcf4cc856d844a496d0f784181fe9d5"
+        },
+        "presetVia": "API fixture (I.5 允许)；后续属性修改、时间轴事件、字幕绑定与音轨编辑均通过真实 UI"
+      },
+      "at": "2026-12-29T16:31:04.603Z"
+    },
+    {
+      "step": "I5-character-assembly-viseme-select-ui-edit-and-persist-roundtrip",
+      "ok": true,
+      "detail": {
+        "treeClicked": true,
+        "initialVisemeText": "A",
+        "changedToFvAndRestoredA": true
+      },
+      "at": "2026-12-29T16:31:09.767Z"
+    },
+    {
+      "step": "I1-audio-upload-wav-and-real-mp3-metadata-rows-and-filter-match-backend",
+      "ok": true,
+      "detail": {
+        "defaultFilterText": "图片素材",
+        "totalLabel": "共 2 个音频素材",
+        "wavRowAttrs": {
+          "dur": "3000000",
+          "sr": "48000",
+          "ch": "2",
+          "text": "3.000 s · 48000 Hz · 2 声道 · WAV"
+        },
+        "mp3RowAttrs": {
+          "dur": "2736000",
+          "sr": "48000",
+          "ch": "1",
+          "text": "2.736 s · 48000 Hz · 1 声道 · MP3"
+        },
+        "mp3Meta": {
+          "duration_us": 2736000,
+          "sample_rate": 48000,
+          "channels": 1,
+          "format": "mp3",
+          "total_samples": 131328
+        },
+        "realMp3SourceName": "流萤-【完全燃烧】回合开始•一.mp3"
+      },
+      "at": "2026-12-29T16:31:14.233Z"
+    },
+    {
+      "step": "I1-wav-decode-waveform-play-pause-resume-stop-browser-real",
+      "ok": true,
+      "detail": {
+        "wavPlay": {
+          "info": {
+            "samples": 144000,
+            "sampleRate": 48000,
+            "channels": 2,
+            "nonzeroPeaks": 128,
+            "peakMax": 0.7935,
+            "nonBgPixels": 73440,
+            "modalText": "WAV\n时长 3.000 s（3000000 µs）\n采样率 48000 Hz\n声道 2\n浏览器解码样本数：144000 帧（sampleRate=48000Hz，channels=2）\n波形来源标注：浏览器 PCM 解码波形（decodeAudioData + computePeakBuckets） · 非零峰值桶 128/128 · 最大峰值 0.793\n波形来源：\n浏览器 PCM 解码\n后端 PCM 波形\n播 放\n暂 停\n停 止\n未播放"
+          },
+          "playingState": {
+            "state": "playing",
+            "playing": "true",
+            "text": "播放中"
+          }
+        },
+        "wavPaused": {
+          "state": "paused",
+          "text": "已暂停"
+        },
+        "wavStopped": {
+          "state": "stopped",
+          "text": "未播放"
+        }
+      },
+      "at": "2026-12-29T16:31:17.257Z"
+    },
+    {
+      "step": "I1-real-mp3-browser-decode-waveform-nonzero-and-label-and-play-stop",
+      "ok": true,
+      "detail": {
+        "mp3Play": {
+          "info": {
+            "samples": 129024,
+            "sampleRate": 48000,
+            "channels": 1,
+            "nonzeroPeaks": 81,
+            "peakMax": 0.9925,
+            "nonBgPixels": 73440,
+            "modalText": "MP3\n时长 2.736 s（2736000 µs）\n采样率 48000 Hz\n声道 1\n浏览器解码样本数：129024 帧（sampleRate=48000Hz，channels=1）\n波形来源标注：浏览器 PCM 解码波形（decodeAudioData + computePeakBuckets） · 非零峰值桶 81/128 · 最大峰值 0.993\n波形来源：\n浏览器 PCM 解码\n播 放\n暂 停\n停 止\n未播放"
+          },
+          "playingState": {
+            "state": "playing",
+            "playing": "true",
+            "text": "播放中"
+          }
+        },
+        "sourceLabelContainsBrowserPcmDecodeWaveform": true,
+        "mp3Sha256ReadonlyCopyNote": "只读复制到临时目录上传，原件哈希由 PS 收尾复核"
+      },
+      "at": "2026-12-29T16:31:19.654Z"
+    },
+    {
+      "step": "I2-audio-track-add-two-clips-save-revision-bump-snapshot-synced",
+      "ok": true,
+      "detail": {
+        "subTabLabels": [
+          "场景时间轴",
+          "动作模板库",
+          "角色表情映射",
+          "字幕轨",
+          "音频轨"
+        ],
+        "blocksBeforeSave": [
+          {
+            "id": "acl_ad2fb4d869a25197c097d6a420fff1c5",
+            "lane": "0",
+            "start": "1000000"
+          },
+          {
+            "id": "acl_ffcd2ec3b0e45d00bff4c9cf48f9619b",
+            "lane": "1",
+            "start": "2000000"
+          }
+        ],
+        "revSaved": 1,
+        "clipA": {
+          "clip_instance_id": "acl_ad2fb4d869a25197c097d6a420fff1c5",
+          "scene_id": "scn_7a7fe8df5c34438faebd79d3d7ea3169",
+          "asset_id": "asset_ea43ba725232408fb28c9d622a3db71e",
+          "asset_revision": 1,
+          "track_lane": 0,
+          "start_us": 1000000,
+          "duration_us": 1000000,
+          "source_offset_sample": 0,
+          "sample_rate": 48000,
+          "sample_count": 48000,
+          "volume": 1,
+          "muted": false,
+          "label": "主轨片段A"
+        },
+        "clipB": {
+          "clip_instance_id": "acl_ffcd2ec3b0e45d00bff4c9cf48f9619b",
+          "scene_id": "scn_7a7fe8df5c34438faebd79d3d7ea3169",
+          "asset_id": "asset_ae1573b82299485abd056634a3e526e6",
+          "asset_revision": 1,
+          "track_lane": 1,
+          "start_us": 2000000,
+          "duration_us": 2000000,
+          "source_offset_sample": 0,
+          "sample_rate": 48000,
+          "sample_count": 96000,
+          "volume": 1,
+          "muted": false,
+          "label": "副轨片段B"
+        },
+        "snapStatus": {
+          "scene_id": "scn_7a7fe8df5c34438faebd79d3d7ea3169",
+          "relative_path": "scenes/scn_7a7fe8df5c34438faebd79d3d7ea3169.audio.json",
+          "db_revision": 1,
+          "snapshot_revision": 1,
+          "file_revision": 1,
+          "status": "synced",
+          "content_sha256": "59ddff8bc277fe4c60a8d62db2b300f75ab3a4f326e20666ca47024e2ca9e968",
+          "last_error": null
+        }
+      },
+      "at": "2026-12-29T16:31:40.644Z"
+    },
+    {
+      "step": "I2-local-undo-redo-only-local-and-reopen-project-persists-clips-and-revision",
+      "ok": true,
+      "detail": {
+        "dirtyAfterLocalEdit": true,
+        "valAfterUndo": "主轨片段A",
+        "valAfterRedo": "主轨片段A-本地改名",
+        "valAfterUndoBack": "主轨片段A",
+        "srvRevAfterLocalEdit": 1,
+        "srvRevEndUndo": 1,
+        "reopenedRevision": 1,
+        "clipCountReopen": 2
+      },
+      "at": "2026-12-29T16:32:01.164Z"
+    },
+    {
+      "step": "I3-revision-conflict-three-choice-reload-and-overlap-409-nonpolluting",
+      "ok": true,
+      "detail": {
+        "extStatus": 200,
+        "revSaved": 1,
+        "revExt": 2,
+        "revDuringConflict": 2,
+        "revTagAfterReload": "音频轨 revision: r2",
+        "localLabelAfterReload": "主轨片段A",
+        "overlapModalText": "音频轨同轨道存在 1 组片段重叠冲突（请将重叠片段放到不同 track_lane）（clip_ids=['acl_ad2fb4d869a25197c097d6a420fff1c5', 'acl_fecb5904cf399bd71859aff04bc7b28f']；pairs=[['acl_ad2fb4d869a25197c097d6a420fff1c5', 'acl_fecb5904cf399bd71859aff04bc7b28f']]；conflict_count=1）\n\n冲突片段 ID：\nacl_ad2fb4d869a25197c097d6a420fff1c5\nacl_fecb5904cf399bd71859aff04bc7b28f\n\n提示：同 track_lane 内半开区间不允许重叠；可调整冲突片段的 lane（0..15）或 start_us 起点后再保存。",
+        "srvRevAfterOverlapFail": 2
+      },
+      "at": "2026-12-29T16:32:10.277Z"
+    },
+    {
+      "step": "I4-subtitle-cue-ui-bind-audio-clip-no-manual-map-resolved-and-saved-and-preflight",
+      "ok": true,
+      "detail": {
+        "cueId": "scu_2c13693d4c20a5afabe9a123a21d7d9e",
+        "savedCueSpan": {
+          "mode": "microsecond",
+          "start_us": 9000000,
+          "duration_us": 2500000
+        },
+        "savedCueAnchor": {
+          "anchor_mode": "audio_relative",
+          "audio_clip_instance_id": "acl_ad2fb4d869a25197c097d6a420fff1c5",
+          "offset_us": 250000
+        },
+        "manualMapInputsBefore": 0,
+        "manualMapInputsAfter": 0,
+        "activeAtTrueStart": "1",
+        "activeAtBuggySpanStart": "0",
+        "activeAfterEnd": "0",
+        "preflightUnresolved": "0",
+        "preflightReady": "true"
+      },
+      "at": "2026-12-29T16:32:32.403Z"
+    },
+    {
+      "step": "I4-subtitle-audio-relative-anchor-persists-after-close-and-reopen-project",
+      "ok": true,
+      "detail": {
+        "closed4": true,
+        "cueAnchorAfterReopen": {
+          "anchor_mode": "audio_relative",
+          "audio_clip_instance_id": "acl_ad2fb4d869a25197c097d6a420fff1c5",
+          "offset_us": 250000
+        },
+        "activeAfterReopenCursor": "1"
+      },
+      "at": "2026-12-29T16:32:50.075Z"
+    },
+    {
+      "step": "I4-timeline-event-audio-relative-ui-anchor-saved-and-evaluated-without-span-start-offset",
+      "ok": true,
+      "detail": {
+        "evId": "evt_c6a80fba9d22f201e1678e2316e91155",
+        "anchor": {
+          "anchor_mode": "audio_relative",
+          "audio_clip_instance_id": "acl_ad2fb4d869a25197c097d6a420fff1c5",
+          "offset_us": 300000
+        },
+        "span": {
+          "mode": "microsecond",
+          "start_us": 8000000,
+          "duration_us": 800000
+        },
+        "wmInsideAr": {
+          "status": 200,
+          "wm": "{\"a\":0.9807852804032304,\"b\":0.19509032201612825,\"c\":-0.19509032201612825,\"d\":0.9807852804032304,\"e\":1618.7643488604836,\"f\":791.0140726830643}"
+        },
+        "wmOutsideArSameAs8s4": true
+      },
+      "at": "2026-12-29T16:33:11.107Z"
+    },
+    {
+      "step": "I4-audio-clip-in-use-reject-cancel-then-unanchor-to-absolute-atomic-fallback",
+      "ok": true,
+      "detail": {
+        "revBeforeRemove": 2,
+        "revAfterReject": 2,
+        "revAfterCancel": 2,
+        "revAfterUnanchor": 3,
+        "inUseModalTextHead": "音频片段仍被 1 条字幕与 1 条时间轴事件引用，禁止移除\n\nremoved_clip_ids: ['acl_ad2fb4d869a25197c097d6a420fff1c5']\nsubtitle_cue_ids: ['scu_2c13693d4c20a5afabe9a123a21d7d9e']\ntimeline_event_ids: ['evt_c6a80fba9d22f201e1678e2316e91155']\n\n直接删除被拒绝（未写入任何数据）。若选择「解锚引用后删除」，服务端会把相关 audio_relative 字幕/事件按当前锚点起点改写为绝对时间后再原子删除。",
+        "cueAfterUnanchor": {
+          "anchor": {
+            "anchor_mode": "absolute",
+            "audio_clip_instance_id": null,
+            "offset_us": 0
+          },
+          "span": {
+            "mode": "microsecond",
+            "start_us": 1250000,
+            "duration_us": 2500000
+          }
+        },
+        "evAfterUnanchor": {
+          "anchor": {
+            "anchor_mode": "absolute",
+            "audio_clip_instance_id": null,
+            "offset_us": 0
+          },
+          "span": {
+            "mode": "microsecond",
+            "start_us": 1300000,
+            "duration_us": 800000
+          }
+        }
+      },
+      "at": "2026-12-29T16:33:17.220Z"
+    },
+    {
+      "step": "I5-timeline-ui-add-lip_sync-events-and-save-via-backend",
+      "ok": true,
+      "detail": {
+        "lipEventCount": 2,
+        "lipEvents": [
+          {
+            "id": "evt_ee7740e055cdf2d51c84c62393235bc1",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 1200000,
+              "duration_us": 800000
+            },
+            "viseme": "A",
+            "channel": "lip_sync"
+          },
+          {
+            "id": "evt_91305f3605ccf0f0f602321f2a8944c4",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 2000000,
+              "duration_us": 600000
+            },
+            "viseme": "O",
+            "channel": "lip_sync"
+          }
+        ]
+      },
+      "at": "2026-12-29T16:33:38.995Z"
+    },
+    {
+      "step": "I5-preview-seek-lipsync-A-O-switch-and-outside-rest-fallback-subtitle-active-and-ir-sync",
+      "ok": true,
+      "detail": {
+        "snapLipA": {
+          "timeUs": 1500000,
+          "localMouthIds": "cmp_99abc0cf5092494f9b0b7a683df8b633",
+          "httpMouthIds": "cmp_99abc0cf5092494f9b0b7a683df8b633",
+          "playing": "false",
+          "activeSources": 0,
+          "subText": "当前激活字幕：音频锚点字幕·第一行",
+          "subCount": 1,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"A\"}",
+          "canvasCount": 1
+        },
+        "snapLipO": {
+          "timeUs": 2200000,
+          "localMouthIds": "cmp_a1be22e0641d4b6abf088de54a71422a",
+          "httpMouthIds": "cmp_a1be22e0641d4b6abf088de54a71422a",
+          "playing": "false",
+          "activeSources": 0,
+          "subText": "当前激活字幕：音频锚点字幕·第一行",
+          "subCount": 1,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"O\"}",
+          "canvasCount": 1
+        },
+        "snapRest": {
+          "timeUs": 3000000,
+          "localMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "httpMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "playing": "false",
+          "activeSources": 0,
+          "subText": "当前激活字幕：音频锚点字幕·第一行",
+          "subCount": 1,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"REST\"}",
+          "canvasCount": 1
+        },
+        "snapAfterSub": {
+          "timeUs": 4000000,
+          "localMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "httpMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "playing": "false",
+          "activeSources": 0,
+          "subText": "当前激活字幕：（无）",
+          "subCount": 0,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"REST\"}",
+          "canvasCount": 1
+        }
+      },
+      "at": "2026-12-29T16:33:58.560Z"
+    },
+    {
+      "step": "I5-sync-player-audio-context-clock-play-pause-freeze-resume-stop-zero-and-source-node-cleanup",
+      "ok": true,
+      "detail": {
+        "playSnap1": {
+          "timeUs": 2569333,
+          "localMouthIds": "cmp_a1be22e0641d4b6abf088de54a71422a",
+          "httpMouthIds": "cmp_a1be22e0641d4b6abf088de54a71422a",
+          "playing": "true",
+          "activeSources": 1,
+          "subText": "当前激活字幕：音频锚点字幕·第一行",
+          "subCount": 1,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"O\"}",
+          "canvasCount": 1
+        },
+        "playSnap2": {
+          "timeUs": 3028000,
+          "localMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "httpMouthIds": "cmp_a1be22e0641d4b6abf088de54a71422a",
+          "playing": "true",
+          "activeSources": 1,
+          "subText": "当前激活字幕：音频锚点字幕·第一行",
+          "subCount": 1,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"REST\"}",
+          "canvasCount": 1
+        },
+        "pauseSnap1": {
+          "timeUs": 3100000,
+          "localMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "httpMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "playing": "false",
+          "activeSources": 0,
+          "subText": "当前激活字幕：音频锚点字幕·第一行",
+          "subCount": 1,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"REST\"}",
+          "canvasCount": 1
+        },
+        "pauseSnap2": {
+          "timeUs": 3100000,
+          "localMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "httpMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "playing": "false",
+          "activeSources": 0,
+          "subText": "当前激活字幕：音频锚点字幕·第一行",
+          "subCount": 1,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"REST\"}",
+          "canvasCount": 1
+        },
+        "resumeSnap": {
+          "timeUs": 3758667,
+          "localMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "httpMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "playing": "true",
+          "activeSources": 1,
+          "subText": "当前激活字幕：（无）",
+          "subCount": 0,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"REST\"}",
+          "canvasCount": 1
+        },
+        "stopSnap1": {
+          "timeUs": 0,
+          "localMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "httpMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "playing": "false",
+          "activeSources": 0,
+          "subText": "当前激活字幕：（无）",
+          "subCount": 0,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"REST\"}",
+          "canvasCount": 1
+        },
+        "stopSnap2": {
+          "timeUs": 0,
+          "localMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "httpMouthIds": "cmp_f2c7439ed768451ca2b0f4a2e24fb5b5",
+          "playing": "false",
+          "activeSources": 0,
+          "subText": "当前激活字幕：（无）",
+          "subCount": 0,
+          "visText": "当前角色视素：{\"node_278cb7b1b2184a10a26bfbe13e5637f6\":\"REST\"}",
+          "canvasCount": 1
+        },
+        "loopBefore": true,
+        "loopAfter": false,
+        "muteOnChecked": true
+      },
+      "at": "2026-12-29T16:34:04.675Z"
+    },
+    {
+      "step": "I5-tts-and-alignment-disabled-status-card-and-503-guard-no-fake-generate-button",
+      "ok": true,
+      "detail": {
+        "ttsCardText": "TTS / 强制对齐接口预留状态\n接口预留 · 模型功能尚未配置\nTTS：模型功能尚未配置\n强制对齐：模型功能尚未配置\n阶段 5 仅提供 TTS 与强制对齐适配器接口契约，默认禁用（device=cpu），不生成任何伪造配音或伪造对齐时间戳。未来模型接入后，需经用户审阅编辑再手动「应用到字幕轨/时间轴」。",
+        "adaptersApi": {
+          "adapters": [
+            {
+              "kind": "tts",
+              "adapter_name": "qwen3_tts (接口预留)",
+              "enabled": false,
+              "device": "cpu",
+              "status_message": "模型功能尚未配置（接口预留，默认关闭）",
+              "interface_methods": [
+                "generate_audio"
+              ],
+              "notes": "仅定义 TTSAdapter 接口与请求/响应 Schema；未下载权重、未接入推理进程、未调用在线 API。"
+            },
+            {
+              "kind": "alignment",
+              "adapter_name": "whisperx (接口预留)",
+              "enabled": false,
+              "device": "cpu",
+              "status_message": "模型功能尚未配置（接口预留，默认关闭）",
+              "interface_methods": [
+                "align"
+              ],
+              "notes": "仅定义 AlignmentAdapter 接口与请求/响应 Schema；未安装或启动 WhisperX 等外部工具。"
+            }
+          ],
+          "status_message": "模型功能尚未配置"
+        },
+        "ttsProbeStatus": 503,
+        "ttsProbeCode": "MODEL_FEATURE_NOT_CONFIGURED"
+      },
+      "at": "2026-12-29T16:34:04.685Z"
+    },
+    {
+      "step": "I6-e2e-clean-console-zero-exceptions-zero-console-errors-nav-intact-no-ffmpeg-process",
+      "ok": true,
+      "detail": {
+        "uncaughtCount": 0,
+        "consoleErrorCount": 0,
+        "navFinal": [
+          "项目主页",
+          "角色资产",
+          "场景资产",
+          "动作与表情",
+          "视频制作",
+          "素材库"
+        ],
+        "videoEndText": "视频制作\n未实现 · 计划阶段 5\n该模块尚未开始业务功能开发（诚实占位，不展示伪造功能或假按钮）\n分镜、字幕文字排版与成片预览导出将在视频制作阶段开放（编码加速偏好可在项目主页提前配置，第 7 阶段生效）。 软件底层数据 Schema、SQLite 事实源、时间/变换内核与撤销历史栈已为该模块预留统一接口。\n返回项目主页",
+        "ffmpegProcCount": 0,
+        "interactionAudit": [
+          {
+            "scope": "nav",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "左侧 6 项菜单点击与「视频制作」占位页「返回项目主页」按钮点击"
+          },
+          {
+            "scope": "project",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "新建项目对话框输入目录与名称并点击创建并打开"
+          },
+          {
+            "scope": "fixture",
+            "kind": "api_fixture_preset_disclosed",
+            "what": "API 预置：合成字体导入、5 张合成 PNG 素材、带 viseme(A/O/REST) 标签的嘴型角色(chr_d457dab5f285429f8007ca836d28d18f)、含角色/道具/字幕文本节点的场景(scn_7a7fe8df5c34438faebd79d3d7ea3169)；图片与字体生成文件位于临时目录，测试后清理"
+          },
+          {
+            "scope": "character viseme",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "点击角色条目与部件树「嘴型A」，在 part-viseme-select 下拉改为 FV 保存，再改回 A 保存"
+          },
+          {
+            "scope": "I.1 asset library",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "素材库筛选切「音频素材」，通过原生文件输入框 DOM.setFileInputFiles 真实上传 WAV 与本机只读复制的真人 MP3"
+          },
+          {
+            "scope": "I.2 audio track",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "音频轨下拉选素材、输入 lane/起点/采样数/标签添加两个片段，点保存；修改标签后点撤销/重做/撤销；点顶部关闭项目并弹窗重新打开"
+          },
+          {
+            "scope": "I.3 conflicts",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "本地改草稿、保存触发冲突弹窗、点击「加载服务端/放弃本地」；再添加同 lane 重叠片段点保存触发重叠弹窗并点关闭"
+          },
+          {
+            "scope": "I.4 subtitle",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "字幕轨「添加字幕句」，行内 cue-anchor-mode 切 audio_relative，subtitle-bind-audio-clip-select 选真实片段（全程未填手动 anchor-map 输入框），保存字幕并运行预检"
+          },
+          {
+            "scope": "I.4 timeline",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "场景时间轴下拉新建 motion(rotation) 事件，锚点切 audio_relative，下拉选片段并输入偏移 µs，点保存时间轴"
+          },
+          {
+            "scope": "I.4 in-use/unanchor",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "音频轨点击被引用片段的「从草稿移除」并保存，弹引用保护窗后先点「取消」验证不变，再重开弹窗点「解锚引用后删除」"
+          },
+          {
+            "scope": "I.5 timeline lip_sync",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "场景时间轴新建类型下拉选 lip_sync、目标自动限角色实例、viseme 下拉选 A/O、填起点与时长微秒并保存"
+          },
+          {
+            "scope": "I.5 seek & IR",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "音频轨有声同步预览中通过 seek 输入 µs 与 seek 按钮跳转时间点，核对本地 IR、后端 preview-ir HTTP IR、视素文本、激活字幕与 Konva canvas 渲染"
+          },
+          {
+            "scope": "I.5 transport",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "真实点击有声同步预览播放、暂停、恢复播放、停止、循环开关、主静音开关"
+          },
+          {
+            "scope": "I.5 adapter card",
+            "kind": "real_ui_mouse_keyboard_input",
+            "what": "查看音频轨顶部 TTS/对齐适配器状态卡（另用只读禁用接口探测 HTTP 503 契约，不产生文件或调用外部模型）"
+          }
+        ]
+      },
+      "at": "2026-12-29T16:34:07.259Z"
+    }
+  ],
+  "cleanup": {
+    "git_head_before_run": "029573c4585bf3a08eabac94b5473888a9a24252",
+    "localappdata_2dvds_exists_after": false,
+    "ffmpeg_or_ffprobe_running_after": false,
+    "temp_root_removed": true,
+    "localappdata_2dvds_untouched": true,
+    "port_8000_listening_after": false,
+    "temp_root": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s5_e2e_066de2a9",
+    "runner_error": "",
+    "dist_index_mtime_utc": "2026-12-29T16:30:40.5366677Z",
+    "leftover_test_processes_after": 0,
+    "runner_exit_code": 0,
+    "source_mp3_readonly_unmodified": true,
+    "failure_screenshot_exists": false,
+    "git_branch": "main",
+    "port_9333_listening_after": false
+  }
+}

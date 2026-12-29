@@ -573,3 +573,151 @@ def test_pure_audio_kernels_never_invoke_subprocess_or_network(monkeypatch: pyte
     tts = DisabledTTSAdapter()
     with pytest.raises(DomainError):
         tts.generate_audio(TTSRequest(text="测试"))
+
+
+def test_a2_a3_v5_full_project_migration_backup_preserves_rows_and_fault_rollback(tmp_path: Path) -> None:
+    """A.2/A.3 补强：完整项目级 v5 库经 open_project 自动 pre_migrate 备份并升到 v6，
+    scenes/scene_timelines/subtitle_cues/character_components 逐行保留且 viseme 全 NULL；
+    v5 批迁移遇 0007_fault_injection.sql 整批回滚且迁移后可正式重开。"""
+    from fastapi.testclient import TestClient
+
+    import app.services.project_service as ps_module
+    from app.core.config import AppConfig
+    from app.db.connection import DB_FILENAME
+    from app.main import create_app
+    from app.services.project_service import ProjectService
+    from test_stage3_motion import (
+        _char_node,
+        _close,
+        _create_char_with_2parts,
+        _img_node,
+        _open_client,
+        _save_tl_body,
+        _scene,
+        _tl_ev,
+        _upload_img,
+    )
+    from test_stage4_api import _cue, _import_ttf_http, _synth_ttf, _text_node
+
+    migs_v5 = tmp_path / "migs_v5_only"
+    migs_v5.mkdir()
+    for f in PROJECT_MIGRATIONS_DIR.glob("*.sql"):
+        if int(f.name[:4]) <= 5:
+            shutil.copy2(f, migs_v5 / f.name)
+
+    # 1) 在真实迁移器 v5 上限下用正式 API 创建并填满五类业务表
+    mp_v5 = pytest.MonkeyPatch()
+    mp_v5.setattr(ps_module, "PROJECT_MIGRATIONS_DIR", migs_v5)
+    mp_v5.setattr(ps_module, "LATEST_PROJECT_DB_VERSION", 5)
+    try:
+        client, proj_dir, pid = _open_client(tmp_path, "v5_real_src")
+        try:
+            aid1 = _upload_img(client, pid, "b1.png", (10, 20, 30))
+            aid2 = _upload_img(client, pid, "b2.png", (40, 50, 60))
+            ch = _create_char_with_2parts(client, pid, aid1, aid2)
+            font = _import_ttf_http(client, pid, _synth_ttf(tmp_path / "synth_v5.ttf"))
+            n_ch = _char_node("node_" + "1" * 32, ch["id"])
+            n_prop = _img_node("node_" + "2" * 32, "prop_image", aid1)
+            n_tx = _text_node("node_" + "3" * 32, font["font_id"], "v5 遗留字幕", font_source="project_imported")
+            as_d = lambda x: x.model_dump(mode='json') if hasattr(x, 'model_dump') else x
+            sc = _scene(client, pid, [as_d(n_ch), as_d(n_prop), as_d(n_tx)])
+            sid = sc["id"]
+            tl_rev = int(client.get(f"/api/v1/projects/{pid}/scenes/{sid}/timeline").json()["revision"])
+            r_tl = client.put(f"/api/v1/projects/{pid}/scenes/{sid}/timeline", json=_save_tl_body(tl_rev, "cmd_v5_tl_seed_1", [_tl_ev("motion", n_prop["node_id"])]))
+            assert r_tl.status_code == 200, r_tl.text
+            r_sub = client.put(f"/api/v1/projects/{pid}/scenes/{sid}/subtitles", json={"base_revision": 0, "command_id": "cmd_v5_sub_seed_1", "cues": [_cue(sid, n_tx.node_id, "v5 遗留字幕", 0, 1_000_000)]})
+            assert r_sub.status_code == 200, r_sub.text
+        finally:
+            _close(client)
+    finally:
+        mp_v5.undo()
+
+    fault_proj_dir = tmp_path / "v5_fault_copy"
+    shutil.copytree(proj_dir, fault_proj_dir)
+
+    def _snap_tables(db_path: Path) -> dict[str, list[tuple]]:
+        with closing(sqlite3.connect(db_path)) as c:
+            c.execute("PRAGMA foreign_keys=ON")
+            out = {}
+            for tname in ("scenes", "scene_timelines", "subtitle_cues"):
+                out[tname] = sorted(c.execute(f"SELECT * FROM {tname}").fetchall())
+            out["character_components"] = sorted(
+                c.execute("SELECT component_id, part_type, name FROM character_components").fetchall()
+            )
+            return out
+
+    with closing(sqlite3.connect(proj_dir / DB_FILENAME)) as raw0:
+        assert raw0.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 5
+    before_snap = _snap_tables(proj_dir / DB_FILENAME)
+    assert all(len(v) >= 1 for v in before_snap.values()), before_snap
+
+    # 2) A.2 正式项目服务 open_project 迁移：未确认 409/needs-confirm，确认后自动 pre_migrate 备份并升 v6
+    cfg_open = AppConfig(dvds_home=str(tmp_path / "home_open"), enable_file_logging=False)
+    svc = ProjectService(cfg_open)
+    with pytest.raises(DomainError) as ei:
+        svc.open_project(proj_dir, allow_migration=False)
+    assert ei.value.code == "PROJECT_MIGRATION_REQUIRED"
+    opened = svc.open_project(proj_dir, allow_migration=True)
+    assert opened.db_schema_version == 6 and opened.migrated_from_db_version == 5
+    assert opened.project.schema_version == 1
+    svc.close_project()
+
+    bks = sorted((proj_dir / "backups").glob("backup_pre_migrate_*.sqlite3"))
+    assert len(bks) >= 1, "必须生成迁移前保护备份"
+    with closing(sqlite3.connect(bks[-1])) as bconn:
+        assert bconn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert bconn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 5
+
+    after_snap = _snap_tables(proj_dir / DB_FILENAME)
+    assert after_snap == before_snap, "v5→v6 迁移后原表行必须逐行保留"
+    with closing(sqlite3.connect(proj_dir / DB_FILENAME)) as conn:
+        conn.execute("PRAGMA foreign_keys=ON")
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert list(conn.execute("PRAGMA foreign_key_check")) == []
+        assert conn.execute("SELECT COUNT(*) FROM character_components WHERE viseme IS NOT NULL").fetchone()[0] == 0
+        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 6
+        assert conn.execute("SELECT schema_version FROM project_meta").fetchone()[0] == 1
+    proj_json = json.loads((proj_dir / "project.json").read_text(encoding="utf-8"))
+    assert proj_json.get("schema_version", 1) == 1 or "project" in proj_json
+
+    # 3) A.3 v5 分支：追加 0007_fault_injection.sql 时 v5→v6 批整体回滚，之后可正式重开升级成功
+    bad_migs = tmp_path / "migs_bad_0007"
+    shutil.copytree(PROJECT_MIGRATIONS_DIR, bad_migs)
+    (bad_migs / "0007_fault_injection.sql").write_text(
+        "CREATE TABLE partial_junk_table (id INTEGER NOT NULL);\n"
+        "INSERT INTO table_that_does_not_exist_xyz VALUES (1);\n",
+        encoding="utf-8",
+    )
+    mp_bad = pytest.MonkeyPatch()
+    mp_bad.setattr(ps_module, "PROJECT_MIGRATIONS_DIR", bad_migs)
+    try:
+        svc_fail = ProjectService(AppConfig(dvds_home=str(tmp_path / "home_fail"), enable_file_logging=False))
+        with pytest.raises(Exception):
+            svc_fail.open_project(fault_proj_dir, allow_migration=True)
+        mp_bad.undo()
+        try:
+            svc_fail.close_project()
+        except Exception:
+            pass
+    finally:
+        mp_bad.undo()
+
+    with closing(sqlite3.connect(fault_proj_dir / DB_FILENAME)) as conn:
+        conn.execute("PRAGMA foreign_keys=ON")
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert "partial_junk_table" not in tables
+        assert "scene_audio_tracks" not in tables and "scene_audio_clips" not in tables
+        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 5
+    assert _snap_tables(fault_proj_dir / DB_FILENAME) == before_snap
+
+    fbks = sorted((fault_proj_dir / "backups").glob("backup_pre_migrate_*.sqlite3"))
+    assert len(fbks) >= 1
+    with closing(sqlite3.connect(fbks[-1])) as bconn:
+        assert bconn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+    svc_ok = ProjectService(AppConfig(dvds_home=str(tmp_path / "home_ok_after"), enable_file_logging=False))
+    reopened = svc_ok.open_project(fault_proj_dir, allow_migration=True)
+    assert reopened.db_schema_version == 6 and reopened.migrated_from_db_version == 5
+    svc_ok.close_project()
+    assert _snap_tables(fault_proj_dir / DB_FILENAME) == before_snap

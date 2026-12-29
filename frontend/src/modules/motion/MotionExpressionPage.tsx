@@ -19,7 +19,7 @@ import {
   removeTimelineEventFromDraft, spanToMicrosecondMode, timelineDraftEquals, upsertExpressionOverrideInDraft,
   validateExpressionMapDraft, type ActionPresetDraft, type ExpressionMapDraft, type SceneTimelineDraft,
 } from './stage3DraftModel.ts';
-import { CAMERA_TARGET_ID, evaluateTimelineAt, applyExpressionOverrides, validateSceneTimelineClient, type EvalTimelineEvent } from './sceneEvalModel.ts';
+import { CAMERA_TARGET_ID, evaluateTimelinePreviewSafe, applyExpressionOverrides, validateSceneTimelineClient, type EvalTimelineEvent } from './sceneEvalModel.ts';
 import ScenePreviewKonva from '../scene/ScenePreviewKonva.tsx';
 import SubtitleTrackTab from './SubtitleTrackTab.tsx';
 import type { SubtitleTrackDraft } from '../text/subtitleDraftModel.ts';
@@ -759,7 +759,7 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
                   />
                 </Col>
                 <Col span={11}>
-                  <TimelinePreviewSummary nodes={scene.nodes} events={draft.events} camera={scene.camera} timeUs={previewTimeUs} fpsNum={fpsNum} fpsDen={fpsDen} emByChar={emByChar} />
+                  <TimelinePreviewSummary nodes={scene.nodes} events={draft.events} camera={scene.camera} timeUs={previewTimeUs} fpsNum={fpsNum} fpsDen={fpsDen} emByChar={emByChar} audioAnchorStartsUs={audioAnchorMap} />
                 </Col>
               </Row>
             </Card>
@@ -821,11 +821,14 @@ function TimelinePreviewSummary(props: {
   fpsNum: number;
   fpsDen: number;
   emByChar: Record<string, import('../../api/types.ts').ExpressionMapping[]>;
+  audioAnchorStartsUs?: Record<string, number>;
 }) {
-  const r = evaluateTimelineAt(props.events, props.nodes, props.camera, { timeUs: props.timeUs, fpsNum: props.fpsNum, fpsDen: props.fpsDen });
+  const previewEval = evaluateTimelinePreviewSafe(props.events, props.nodes, props.camera, { timeUs: props.timeUs, fpsNum: props.fpsNum, fpsDen: props.fpsDen, audioAnchorStartsUs: props.audioAnchorStartsUs });
+  const r = previewEval.result;
   return (
     <Card size="small" title="当前时刻求值结果（只读）" data-testid="timeline-preview-summary">
       <Space direction="vertical" size={4} style={{ width: '100%', fontSize: 12 }}>
+        {!previewEval.ok && <Alert type="warning" showIcon data-testid="timeline-preview-anchor-warning" message={`预览锚点暂不可求值（${previewEval.errorCode}），画布暂显示基础状态；绑定有效音频片段后自动恢复`} />}
         <div>求值时间：<Tag data-testid="eval-time-us">time_us={r.time_us}</Tag></div>
         <div>相机：x={round4(r.camera.x)}, y={round4(r.camera.y)}, zoom={round4(r.camera.zoom)}</div>
         {props.nodes.map((n) => {

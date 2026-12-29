@@ -201,3 +201,31 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_tests.ps1
   - 子弹 9 会临时把项目内一个导入字体文件移到临时目录（`font_moved_from.txt` marker 记录原路径）验证缺字不静默替换，测后移回原位；CDP 脚本 `catch` 与 PS `finally` 均有崩溃兜底恢复逻辑。
   - 调试要点：无 BOM 中文 `.ps1` 在本机 PS 5.1 必踩编码坑；AntD `Upload` 的隐藏 input 需直接 `document.querySelector` 后用 CDP `DOM.setFileInputFiles`；原生可见 `<input type="file" data-testid="srt-import-input">` 同理。全过时脚本自动清除 `4-e2e-progress.json` 与 `99_e2e_failure.png`。
 - **验收文档**：`docs/stage4-plan.md`（锁定 A–K 与白名单，提交 `dfdd52c`）、`docs/stage-reports/4.md`（60 核对点三态报告）、`docs/stage-reports/4-benchmark-raw.json`、`docs/stage-reports/4-e2e-raw.json`、`docs/stage-reports/screenshots-4/`。
+
+## 阶段 5 开发、测试与验收复现
+
+### 运行时与外部依赖边界
+- 后端音频处理仅依赖 Python 标准库（`wave`、`audioop`、纯 Python MP3 帧头/Xing/VBRI 扫描、`fractions.Fraction`、`sqlite3`）与仓库锁定依赖（FastAPI、Pydantic 等），**不需要** FFmpeg、`ffprobe`、`librosa` 或 `pydub`。基准与全量 pytest 实测运行于 Windows + Python 3.11.18（`.venv`），纯 CPU。
+- 浏览器播放与 MP3 波形依赖标准 Web Audio API（`AudioContext.decodeAudioData` 与 `AudioBufferSourceNode`）。现代浏览器（Chrome/Edge）可解码 WAV 与常见 MP3；后端不对 MP3 伪造 PCM 波形。
+- 本机 PATH 无系统 `ffmpeg`/`ffprobe`；检出的 Trae CN 自带 `ffmpeg.exe` 为 `--disable-everything` 精简编译、不含 MP3 demuxer/decoder，阶段 5 代码绝不调用。若阶段 7 需要后端完整 MP3 PCM 波形、AAC/MP4 混流编码或字幕烧录导出，需另行部署完整版 FFmpeg 并在配置中显式指定（见 `docs/tech-debt.md`）。
+- 音频相关的已知 Windows/浏览器注意点：
+  - 有声预览自动播放策略：E2E 启动 Chrome 使用 `--autoplay-policy=no-user-gesture-required`；日常用户在页面点击「播放」按钮属于真实用户手势，可正常恢复 `AudioContext`。
+  - 音频上传 E2E 直接通过 CDP `DOM.setFileInputFiles` 操作 `data-testid="asset-import-audio-input"` 原生文件输入框；进入「音频轨」页后点一次「刷新音频素材」可确保挂载后新导入的素材出现在下拉列表中。
+
+### 测试与全量门禁
+- 五步统一门禁（与 1A–4 相同）：`powershell -ExecutionPolicy Bypass -File scripts/run_tests.ps1`（Schema 导出一致性 212 份 → pytest → `tsc --noEmit` → `npm run test:core` → `vite build`）。
+- 预期通过基数（阶段 5 最终实测）：pytest **196 passed**（0 skip/xfail，2 条第三方 DeprecationWarning）；Node `test:core` **# pass 74 / # fail 0**（既有 16 个 `.test.ts` 零改动，新增 3 个 `.test.ts`）；`tsc` 0 错误、`vite build` 成功（既有 >500 kB chunk 提示）。
+- 单独跑 Node 测试：`cd frontend; npm run test:core`（编译 `src/**/*.test.ts` 到 `%TEMP%\dvds-core-tests-*` 运行后自动清理）。
+
+### 阶段 5 性能基准复现
+- 命令：`backend/.venv/Scripts/python.exe backend/scripts/benchmark_stage5.py`（临时文件写入系统 `%TEMP%\dvds_s5_bench_*`，结束后自动删除并在 JSON 记录 `cleanup.temp_root_removed=true`）。
+- 已提交实测结果：`docs/stage-reports/5-benchmark-raw.json`（60s WAV `inspect_wav_bytes` mean 11.13ms、60min CBR MP3 逐帧扫描 mean 199.35ms / 274.92 MB/s、1000 片段纯校验 2.80ms、1000 事件求值 9.87ms、`preview-ir` saved GET 27.11ms / draft POST 24.86ms、Node `computePeakBuckets` 11.77ms、LRU 上限 8，`pure_cpu=true, gpu_used=false`）。
+
+### 阶段 5 真实 Chrome CDP E2E 复现
+- 命令：`powershell -ExecutionPolicy Bypass -File scripts/run_stage5_e2e.ps1`（先用 `npm run build` 构建最新 `dist`，用 fontTools/PIL 在 `%TEMP%` 生成测试字体与图片/WAV，并只读复制本机既有真实 MP3 到临时目录作为 `real_voice.mp3`——第三方版权音频绝不入 Git；随后启动 `start_app.ps1` 单端口 8000 与独立 Chrome 9333 CDP）。
+- 覆盖 19 步：左导航与「视频制作」占位、UI 建项目 DB v6/schema v1、角色 `viseme` UI 往返、I.1 上传与波形播放、I.2 音轨编辑/撤销重做/关开持久化、I.3 乐观锁冲突三选与重叠 409、I.4 字幕与时间轴 `audio_relative` 绑定/预检/关开与 `AUDIO_CLIP_IN_USE` 解锚、I.5 `lip_sync` UI 添加/seek 视素切换与 `REST` 回落/AudioContext 时钟播放暂停恢复停止节点清理/TTS 503 状态卡、I.6 零异常与零 console 错误。
+- 输出与清理核验：全绿产出 `docs/stage-reports/5-e2e-raw.json` 与 `docs/stage-reports/screenshots-5/`（15 张 PNG），无 `5-e2e-progress.json` 或 `99_e2e_failure.png`；自动确认 `temp_root_removed=true`、`localappdata_2dvds_untouched=true`、8000/9333 端口释放、`leftover_test_processes_after=0`、`source_mp3_readonly_unmodified=true`。
+
+### 验收文档与基准版本
+- 锁定方案：`docs/stage5-plan.md`（commit `df2ad15`，A–K 共 61 编号验收点、7 个后端白名单文件、5 小阶段顺序）。
+- 阶段报告与原始数据：`docs/stage-reports/5.md`、`5-e2e-raw.json`、`5-benchmark-raw.json`、`screenshots-5/`。

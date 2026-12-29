@@ -29,7 +29,7 @@ import {
   type AudioClipDraft,
   type AudioTrackDraft,
 } from '../audio/audioTrackDraftModel.ts';
-import { applyVisemeOverrides, compileSceneIr, evaluateTimelineAt, type EvalTimelineEvent } from './sceneEvalModel.ts';
+import { applyVisemeOverrides, compileSceneIr, evaluateTimelinePreviewSafe, type EvalTimelineEvent } from './sceneEvalModel.ts';
 import { evaluateSubtitlesAtLocal } from '../text/subtitleDraftModel.ts';
 import ScenePreviewKonva from '../scene/ScenePreviewKonva.tsx';
 
@@ -864,10 +864,10 @@ function AudioSyncPreviewPanel({
 
   // 纯前端本地 IR 求值：当前时刻视素、可见嘴型部件 ID 与激活字幕 cue
   const visemesAt = useMemo(() => {
-    const r = evaluateTimelineAt(timelineEvents, scene.nodes, scene.camera, {
+    const res = evaluateTimelinePreviewSafe(timelineEvents, scene.nodes, scene.camera, {
       timeUs, fpsNum: project.settings.fps_num, fpsDen: project.settings.fps_den, audioAnchorStartsUs: audioAnchorMap,
     });
-    return r.visemes;
+    return res.result.visemes;
   }, [timelineEvents, scene, timeUs, project.settings.fps_num, project.settings.fps_den, audioAnchorMap]);
 
   const visemeMapObj = useMemo(() => {
@@ -897,21 +897,23 @@ function AudioSyncPreviewPanel({
     });
   }, [subtitleCues, timeUs, project.settings.fps_num, project.settings.fps_den, audioAnchorMap]);
   const activeCueIds = useMemo(() => subEval.activeItems.map((x) => x.cueId).sort(), [subEval]);
-  const activeCueTexts = useMemo(() => Object.values(subEval.activeByNode).filter(Boolean).join(' / '), [subEval]);
+  const activeCueTexts = useMemo(() => Array.from(subEval.activeByNode.values()).filter((x) => Boolean(x)).join(' / '), [subEval]);
 
-  const localIrVisibleMouthIds = useMemo(() => {
+  const localIrResult = useMemo(() => {
     try {
       const ir = compileSceneIr(scene, charactersById, timelineEvents, expressionMapsByChar, project.settings, {
         timeUs, audioAnchorStartsUs: audioAnchorMap,
       });
-      return ir.nodes
+      const mouthIds = ir.nodes
         .filter((n) => n.kind === 'character_part' && n.visible && visibleMouthIds.some((id) => n.id.endsWith(`:${id}`)))
         .map((n) => n.id.split(':').slice(1).join(':'))
         .sort();
-    } catch {
-      return [];
+      return { mouthIds, error: '' };
+    } catch (e) {
+      return { mouthIds: [] as string[], error: e instanceof Error ? e.message : String(e) };
     }
   }, [scene, charactersById, timelineEvents, expressionMapsByChar, project.settings, timeUs, audioAnchorMap, visibleMouthIds]);
+  const localIrVisibleMouthIds = localIrResult.mouthIds;
 
   const [httpIrMouthIds, setHttpIrMouthIds] = useState<string[]>([]);
   const irReqSeqRef = useRef(0);
@@ -950,6 +952,7 @@ function AudioSyncPreviewPanel({
         data-decoded-count={decodedCount}
         data-total-clips={clips.length}
         data-ir-visible-mouth-ids={localIrVisibleMouthIds.join(',')}
+        data-local-ir-error={localIrResult.error}
         data-http-ir-mouth-ids={httpIrMouthIds.join(',')}
       >
         <Space wrap size={8} style={{ marginBottom: 10 }}>

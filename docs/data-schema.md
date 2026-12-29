@@ -160,3 +160,31 @@ JSON 信封结构为 `{ "_snapshot": { object_type, object_id, schema_version, r
 - 预检 `TextPreflightReport` 字段固定为：`ready`、`scene_id`、`checked_text_node_count`、`checked_subtitle_cue_count`、`missing_fonts`、`version_mismatch_fonts`（非阻断）、`overflow_items`（仅 `warn`）、`ellipsis_truncated_items`（非阻断）、`unsupported_char_items`（含 `characters` 与 `codepoints` 如 `U+XXXX`）、`unsupported_feature_items`、`unresolved_audio_anchor_cues`（存 cue_id 字符串列表）、`warnings`。
 - 新增 Pydantic 模型均继承 `BaseSchema`（`extra='forbid'`、拒绝 NaN/Infinity）；字体许可信息仍只有客观事实与用户核对记录，**无任何授权结论布尔字段**。
 
+## 9. 阶段 5 数据库结构与音频/嘴型契约（迁移版本 v6，业务 `schema_version=1`）
+
+### 版本双轨与迁移文件
+- `0006_audio.sql`（无 `requires-foreign-keys-off` 标记，随迁移器 `atomic_batch=True` 单事务原子执行，`foreign_keys=ON`）：迁移后 `schema_migrations` MAX=**6**，`LATEST_PROJECT_DB_VERSION == 6`；`project_meta.schema_version`、`project.json` 的 `schema_version` 仍为 **1**。
+- 升级路径：v5 项目经 `open_project`（未确认 `allow_migration=False` 拒绝且不改动磁盘库）确认打开后，自动在 `backups/` 生成 `backup_pre_migrate_*.sqlite3`（`integrity_check='ok'`、备份内 `MAX(version)=5`）再原子迁移至 v6。既有 `scenes`、`scene_timelines`、`subtitle_cues`、`character_components` 行逐行保留，旧部件 `viseme` 全为 `NULL`。
+
+### 新增与变更表（DDL 与 `0006_audio.sql` 一致）
+- `scene_audio_tracks`：每场景一条音轨聚合行，字段仅 `scene_id TEXT PRIMARY KEY REFERENCES scenes(scene_id) ON DELETE RESTRICT`、`revision INTEGER NOT NULL CHECK (revision >= 1)`、`updated_at TEXT NOT NULL`；拥有独立 `revision`（首次保存为 1），**不与** `scenes.revision` 或 `scene_timelines.revision` 混用。幂等去重由服务层命令幂等机制（与字幕轨一致）处理，不在本表存 `command_id` 列。
+- `scene_audio_clips`：
+  - `clip_instance_id TEXT PRIMARY KEY`（格式 `acl_<32hex>`），另有 `UNIQUE (scene_id, clip_instance_id)`；`scene_id TEXT NOT NULL REFERENCES scenes(scene_id) ON DELETE RESTRICT`；
+  - 复合外键 `FOREIGN KEY (asset_id, asset_revision) REFERENCES asset_revisions (asset_id, asset_revision) ON DELETE RESTRICT` 钉住不可变音频版本（保证 `asset_revision=2` 替换后旧片段仍按 revision=1 校验采样范围）；
+  - `track_lane INTEGER NOT NULL DEFAULT 0 CHECK (track_lane >= 0 AND track_lane <= 15)`；
+  - `start_us INTEGER NOT NULL CHECK (start_us >= 0)`、`source_offset_sample INTEGER NOT NULL DEFAULT 0 CHECK (source_offset_sample >= 0)`、`sample_rate INTEGER NOT NULL CHECK (sample_rate > 0)`、`sample_count INTEGER NOT NULL CHECK (sample_count > 0)`；
+  - `duration_us INTEGER NOT NULL CHECK (duration_us > 0)`：服务端按 `half_up(sample_count*1_000_000/sample_rate)` 精确计算后落库（客户端伪造的 `duration_us` 会被重算覆盖），非原始独立事实输入；
+  - `volume REAL NOT NULL DEFAULT 1.0 CHECK (volume >= 0.0 AND volume <= 2.0)`、`muted INTEGER NOT NULL DEFAULT 0 CHECK (muted IN (0, 1))`、`label TEXT NOT NULL DEFAULT ''`；
+  - 索引：`idx_scene_audio_clips_scene_lane_start (scene_id, track_lane, start_us)`。
+- `character_components`：通过 `ALTER TABLE character_components ADD COLUMN viseme TEXT` 增加**可空 TEXT 列**（不重建表、老数据为 `NULL`；SQLite 层未加 `CHECK`，合法 8 视素值域由 Pydantic `VisemeName` 与 `LipSyncParams` Schema 层强约束，非法视素返回 422）。
+- `asset_references`：音频片段引用素材写入 `source_type='timeline_audio'`、`ref_role='audio_clip'`，复用既有删除引用保护与备份/另存为闭环。
+
+### JSON 快照契约
+- 音频轨快照：`scenes/<scene_id>.audio.json`，对应 `AudioTrackSnapshotFile` / `AudioTrackSnapshotData`，`json_snapshots` 表记录 `object_type='scene_audio'`。`revision` 严格对应 SQLite `scene_audio_tracks.revision`；内容含片段数组与 sha256 对账。JSON 仅为指定 revision 的只读快照/交换格式，SQLite 才是唯一事实源；导出失败回写失败状态与 `last_error`，不丢 SQLite 事务，重试路由 `POST .../audio-track/snapshot-retry` 恢复 `synced`。
+- 角色快照 `characters/<character_id>.json` 与 `CharacterDefinition` 的 `components[].viseme` 同步持久化（未设置时为 `null`/`None`）。
+- 时间轴事件 `anchor`（`Anchor` 模型）在阶段 5 正式启用 `anchor_mode='audio_relative'` 与 `audio_clip_instance_id: str`（`acl_...`）；`lip_sync` 事件的 `params` 为 `LipSyncParams{kind:'lip_sync', viseme: VisemeName}`。
+
+### 新增 Schema 清单与导出
+- 阶段 5 在 `contracts/schemas/` 新增 **17 个** JSON Schema（`AudioClip`、`AudioClipInput`、`AudioTrackView`、`SaveAudioTrackRequest`、`SaveAudioTrackResult`、`AudioTrackSnapshotData`、`AudioTrackSnapshotFile`、`AudioTrackSnapshotStatusResponse`、`AudioMetaView`、`TTSRequest`、`TTSResponse`、`AlignmentRequest`、`AlignmentItem`、`AlignmentResponse`、`AudioAdapterConfig`、`AudioAdapterInfo`、`AudioAdaptersStatusResponse`），并更新 `CharacterComponent`、`CharacterDefinition`、`AssetLibraryItem`、`AssetImportResult`、`ReplaceAssetVersionResult` 等 10 个既有 Schema，导出文件总数从 **195 → 212**。
+- `AudioMetaView.duration_num/duration_den` 与 `total_samples`、`sample_rate` 满足精确分数关系 `Fraction(num, den) == Fraction(total_samples*10**6, sample_rate)`（约分后两元组按最简比）；所有 `*_us` 与 `sample_*` 字段为 JSON 整数，Pydantic `extra='forbid'` 且禁止 NaN/Infinity。
+- `TTSRequest`：`text` 非空、`sample_rate` 合法正整数集合、`speed` 正范围、`audio_format` 枚举（如 `'wav'`）；`AlignmentResponse.items`（`AlignmentItem`）区间满足 `0 <= start_us < end_us` 且顺序不重叠；`AudioAdapterConfig.enabled` 默认 `False`、`device` 默认 `'cpu'`（枚举支持 `'cpu'|'cuda'|'auto'` 配置但默认不启用模型）。

@@ -268,3 +268,31 @@
 - shift：`SUBTITLE_SHIFT_FRAME_EVENT_UNSUPPORTED`（422，frame span 事件不支持平移整体回滚）、`SUBTITLE_SHIFT_SPAN_MODE_UNSUPPORTED`（422）；时间/位置非法沿用 422 校验错误。
 - 警告码：字幕软重叠 **`SUBTITLE_OVERLAP_WARNING`**；时间轴软重叠 `TIMELINE_OVERLAP_WARNING`；字体哈希差异 `FONT_VERSION_MISMATCH`（非阻断）；请求字重与静态字面不符 `FONT_FACE_STYLE_DIFFERS`（非阻断）；省略截断仅为报告列表 `ellipsis_truncated_items` 不报错码。
 
+## 阶段 5 API 增量
+
+项目前缀 `/api/v1/projects/{project_id}`；音轨/字幕/时间轴均要求项目处于打开状态并受 `base_revision` 乐观锁保护。
+
+### 音频导入、元数据与内容流（`api/v1/audio.py` 与 `assets.py`）
+- `POST .../assets/import-audio`（multipart `file`）：仅接受 `.wav` / `.mp3` 扩展名且与真实文件格式一致；返回 200 `AssetImportResult`（`asset.asset_type='audio'`，WAV `mime_type='audio/wav'`、MP3 `audio/mpeg`），物理文件写入 `assets/audio/`。音频导入大小上限受 `ASSET_FILE_TOO_LARGE` 保护。
+- `GET .../assets/{asset_id}/audio-meta?asset_revision=N&waveform_buckets=128`：返回 `AudioMetaView`（`format='wav'|'mp3'`、`duration_us`、`duration_num/duration_den` 精确分数、`sample_rate`、`channels`、`total_samples`、`waveform_peaks`（WAV 128 桶，MP3 为 `null`）、`waveform_source='backend_pcm'|'browser_decode'`）。缺省 `asset_revision` 取当前版本；`waveform_buckets` 超范围返回 422 `AUDIO_META_BUCKETS_INVALID`。进程内元数据 LRU 缓存不跳过 `sha256` 完整性检测。
+- `GET .../assets/{asset_id}/content?asset_revision=N`：对音频返回 `audio/wav` / `audio/mpeg`，支持 `ETag`（sha256）+ `If-None-Match` 命中 **304**、`Range: bytes=a-b` 返回 **206**（`Content-Range`、`Content-Length` 精确字节）、越界 Range **416**；缺省版本取当前不可变版本。所有路径经 `resolve_within_root` 沙箱解析。
+- `POST .../assets/{asset_id}/replace`：支持音频新版本替换（生成新 `asset_revision` 与新 `sha256`/`duration_us`），已有音频片段仍钉住原版本。`PATCH .../assets/{asset_id}` 改名/标签不影响二进制与 `asset_revisions`。`DELETE .../assets/{asset_id}` 被音频片段引用时返回 409 引用保护，解除片段引用后可移除。
+
+### 音频轨（前缀 `.../scenes/{scene_id}`，`api/v1/audio.py`）
+- `GET /audio-track` → `AudioTrackView`（未建时 `exists=false, revision=0, clips=[]`；`clips` 含服务端精确计算的 `duration_us`；`duration_hint_us = max(start_us+duration_us)`，空轨为 0；所有 `*_us`/`sample_*` 字段为 JSON 整数）。
+- `PUT /audio-track`：body `SaveAudioTrackRequest{base_revision, command_id, clips: AudioClipInput[], on_remove_anchor?: 'reject'|'unanchor_to_absolute'}` → `SaveAudioTrackResult`。服务端按 `source_offset_sample`、`sample_count`、`sample_rate` 半向上重算 `duration_us`（忽略伪造时长）；同 `track_lane` 半开重叠返回 **409 `AUDIO_CLIP_OVERLAP_CONFLICT`**，跨 lane 允许，`track_lane` 超出 0..15 或源采样越界（`source_offset_sample + sample_count > total_samples`）返回 **422 `AUDIO_CLIP_RANGE_INVALID`**；`base_revision` 过期返回 409 `REVISION_CONFLICT`（details 带当前 revision）；相同 `command_id` 同请求幂等返回首次结果；保存不改动场景 `revision` 与时间轴 `revision`。
+- 移除引用处理：`on_remove_anchor='reject'`（默认）遇到被字幕/时间轴 `audio_relative` 引用的片段返回 **409 `AUDIO_CLIP_IN_USE`**（details 含 `subtitle_cue_ids`、`timeline_event_ids`），零写入；`'unanchor_to_absolute'` 在同一事务内把引用改写为绝对时间后再删除。
+- `GET /audio-track/snapshot-status` → `AudioTrackSnapshotStatusResponse`（`status='synced'|...`、`db_revision`、`snapshot_revision`、`content_sha256`、`last_error`）；`POST /audio-track/snapshot-retry` 重试导出快照。快照文件 `scenes/<scene_id>.audio.json`（`object_type='scene_audio'`）。
+
+### 字幕与时间轴的 `audio_relative` 服务端自动解析
+- `PUT .../subtitles`（`SubtitleTrackTab` 传 `audio_anchor_starts_us`）与服务端 DB 片段起点合并：不传请求级映射时，服务端用当前场景 `scene_audio_clips` 真实 `start_us` 解析 `audio_relative` cue；`evaluate` / `preview-ir` / 预检同样自动合并，关闭重开后仍生效。硬重叠按解析后绝对区间判定。
+- `PUT .../timeline`：开放 `event_kind='lip_sync'`（须 `channel='lip_sync'` 且目标 `character_instance`）与 `anchor_mode='audio_relative'`。锚点解析公式 `resolved_start = clipStart + offset_us`，`span.start_us` 不叠加。引用不存在片段/未提供映射/起点 `<0` 返回 **409 `AUDIO_ANCHOR_UNRESOLVED`** 且零写入；`lip_sync` 目标非角色实例返回 **422 `TIMELINE_TARGET_TYPE_MISMATCH`**，目标不存在 **422 `TIMELINE_TARGET_NOT_FOUND`**。
+
+### TTS 与强制对齐接口预留（`api/v1/audio_adapters.py`，前缀 `/api/v1`）
+- `GET /audio-adapters` → 200 `AudioAdaptersStatusResponse`（2 个适配器均 `enabled=false`、`device='cpu'`、`status_message` 含「模型功能尚未配置」）。
+- `POST /audio-adapters/tts`、`POST /audio-adapters/alignment`：合法 Schema 请求返回 **503 `MODEL_FEATURE_NOT_CONFIGURED`**（消息含「模型功能尚未配置」）；空文本、非法采样率、非法区间等 Schema 非法请求返回 **422**。适配器永不启动子进程、不联网、不落音频文件。
+
+### 阶段 5 新增主要错误码汇总
+- 导入/格式：`AUDIO_EXTENSION_UNSUPPORTED`（422/4xx，非 wav/mp3 扩展名）、`AUDIO_FORMAT_MISMATCH`（扩展名与真实格式不符，如 PNG 改名 `.wav`）、`AUDIO_FORMAT_UNSUPPORTED`（非 PCM 压缩 WAV 等）、`AUDIO_FILE_CORRUPT`（截断 RIFF/空文件/坏帧 MP3）、`AUDIO_FILENAME_INVALID`、超大文件 `ASSET_FILE_TOO_LARGE`；图片导入端点传音频仍返回原 `IMAGE_EXTENSION_UNSUPPORTED`。
+- 元数据/片段/轨：`AUDIO_META_BUCKETS_INVALID`（422）、`AUDIO_CLIP_RANGE_INVALID`（422）、`AUDIO_CLIP_OVERLAP_CONFLICT`（409）、`AUDIO_TRACK_NOT_FOUND`（404）、`AUDIO_TRACK_SCHEMA_NOT_READY`（409/503）、`AUDIO_CLIP_IN_USE`（409）、`REVISION_CONFLICT`（409，复用）。
+- 锚点与模型：`AUDIO_ANCHOR_UNRESOLVED`（409，时间轴与字幕共用）、`MODEL_FEATURE_NOT_CONFIGURED`（503）。
