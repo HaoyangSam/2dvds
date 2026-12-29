@@ -108,8 +108,8 @@ export function addSceneNodeToDraft(
     parent_node_id: null,
     geometry: { base_width: input.baseWidth, base_height: input.baseHeight },
     transform: {
-      x: Math.round(draft.width / 2),
-      y: Math.round(draft.height / 2),
+      x: draft.camera?.x ?? 0,
+      y: draft.camera?.y ?? 0,
       scale_x: 1,
       scale_y: 1,
       rotation: 0,

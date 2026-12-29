@@ -396,8 +396,9 @@ async function realMouseDragScenePoint(fromSceneX, fromSceneY, dxScreen, dyScree
   })()`);
   await sleep(200);
   const fit = Math.min(840 / W, 470 / H);
-  const sx = geom.left + fromSceneX * fit;
-  const sy = geom.top + fromSceneY * fit;
+  // 相机观察点 (camX=0,camY=0) 位于画布中心 (W/2,H/2)，世界坐标 (wx,wy) 的屏幕位置 = left + (W/2 + wx - camX)*fit
+  const sx = geom.left + (W / 2 + fromSceneX) * fit;
+  const sy = geom.top + (H / 2 + fromSceneY) * fit;
   const ex = sx + dxScreen;
   const ey = sy + dyScreen;
   await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sx, y: sy });
@@ -613,18 +614,18 @@ async function main() {
   const propChip = chips.find((c) => c.text.includes(propAsset.name));
   const charChip = chips.find((c) => c.text.includes('主角阿斗'));
   await clickSelector(`[data-testid="scene-node-chip"][data-node-id="${charChip.id}"]`);
-  await setInput('[data-testid="node-prop-x"]', 460);
+  await setInput('[data-testid="node-prop-x"]', -350);
   await clickSelector(`[data-testid="scene-node-chip"][data-node-id="${propChip.id}"]`);
   await sleep(250);
   const x0 = Number(await getVal('[data-testid="node-prop-x"]'));
   const y0 = Number(await getVal('[data-testid="node-prop-y"]'));
-  const dbRevBeforeDrag = dbQuery(DB_FILE, 'SELECT revision FROM scenes WHERE id=?', [sceneId])[0][0];
+  const dbRevBeforeDrag = dbQuery(DB_FILE, 'SELECT revision FROM scenes WHERE scene_id=?', [sceneId])[0][0];
 
   const dragInfo = await realMouseDragScenePoint(x0, y0, 48, 26, scCreated.width, scCreated.height);
   const xAfterDrag = Number(await getVal('[data-testid="node-prop-x"]'));
   const yAfterDrag = Number(await getVal('[data-testid="node-prop-y"]'));
   const dirtyAfterDrag = await evalJs(`!!document.querySelector('[data-testid="scene-dirty-tag"]')`);
-  const dbRevAfterDrag = dbQuery(DB_FILE, 'SELECT revision FROM scenes WHERE id=?', [sceneId])[0][0];
+  const dbRevAfterDrag = dbQuery(DB_FILE, 'SELECT revision FROM scenes WHERE scene_id=?', [sceneId])[0][0];
   await screenshot('03_scene_drag_draft_dirty.png');
   record('C-canvas-real-mouse-drag-only-local-draft-not-db', Math.abs(xAfterDrag - x0) > 10 && (Math.abs(xAfterDrag - x0) > 1e-3 || Math.abs(yAfterDrag - y0) > 1e-3) && dirtyAfterDrag && dbRevAfterDrag === dbRevBeforeDrag && dbRevBeforeDrag === 1, { x0, y0, xAfterDrag, yAfterDrag, dirtyAfterDrag, dbRevBeforeDrag, dbRevAfterDrag, dragInfo });
 
@@ -658,7 +659,7 @@ async function main() {
 
   // 保存场景：场景 revision 1->2（或按实际撤销后草稿保存），JSON 落盘，项目/角色 revision 不变
   await clickNav('场景资产');
-  const sceneRevBeforeSave = dbQuery(DB_FILE, 'SELECT revision FROM scenes WHERE id=?', [sceneId])[0][0];
+  const sceneRevBeforeSave = dbQuery(DB_FILE, 'SELECT revision FROM scenes WHERE scene_id=?', [sceneId])[0][0];
   await clickSelector('[data-testid="save-scene-btn"]');
   await waitFor(`!document.querySelector('[data-testid="scene-dirty-tag"]')`, 'scene draft saved clean', 20000);
   const sceneDefAfterSave = (await apiJson('GET', `/api/v1/projects/${projectId}/scenes/${sceneId}`)).body;
