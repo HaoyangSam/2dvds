@@ -43,6 +43,20 @@ from .asset_library import (
 )
 from .api import AdapterSwitchConfig, ApiErrorPayload, ApiWarning, ErrorDetailItem, ErrorResponse
 from .base import EntityMeta
+from .model_adapter import (
+    GpuSummaryItem,
+    ImageGenerationRequest,
+    ImageGenerationResponse,
+    ModelAdapterProfile,
+    ModelAdapterProfilePublic,
+    ModelAdapterProfilePutRequest,
+    ModelConnectionTestResult,
+    ModelHardwareSummary,
+    ModelPluginInfo,
+    ModelProfileListResponse,
+    TextGenerationRequest,
+    TextGenerationResponse,
+)
 from .character import (
     CharacterComponent,
     CharacterDefinition,
@@ -436,6 +450,18 @@ SCHEMA_EXPORTS: dict[str, Any] = {
     "AudioAdapterConfig": AudioAdapterConfig,
     "AudioAdapterInfo": AudioAdapterInfo,
     "AudioAdaptersStatusResponse": AudioAdaptersStatusResponse,
+    "GpuSummaryItem": GpuSummaryItem,
+    "ImageGenerationRequest": ImageGenerationRequest,
+    "ImageGenerationResponse": ImageGenerationResponse,
+    "ModelAdapterProfile": ModelAdapterProfile,
+    "ModelAdapterProfilePublic": ModelAdapterProfilePublic,
+    "ModelAdapterProfilePutRequest": ModelAdapterProfilePutRequest,
+    "ModelConnectionTestResult": ModelConnectionTestResult,
+    "ModelHardwareSummary": ModelHardwareSummary,
+    "ModelPluginInfo": ModelPluginInfo,
+    "ModelProfileListResponse": ModelProfileListResponse,
+    "TextGenerationRequest": TextGenerationRequest,
+    "TextGenerationResponse": TextGenerationResponse,
 }
 
 

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "device_fallback": {
+      "default": false,
+      "title": "Device Fallback",
+      "type": "boolean"
+    },
+    "device_used": {
+      "const": "cpu",
+      "default": "cpu",
+      "title": "Device Used",
+      "type": "string"
+    },
+    "elapsed_ms": {
+      "minimum": 0.0,
+      "title": "Elapsed Ms",
+      "type": "number"
+    },
+    "mock": {
+      "title": "Mock",
+      "type": "boolean"
+    },
+    "model_name": {
+      "title": "Model Name",
+      "type": "string"
+    },
+    "notice": {
+      "title": "Notice",
+      "type": "string"
+    },
+    "output_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Output Sha256",
+      "type": "string"
+    },
+    "planned_device": {
+      "default": "cpu",
+      "title": "Planned Device",
+      "type": "string"
+    },
+    "plugin_name": {
+      "title": "Plugin Name",
+      "type": "string"
+    },
+    "profile_key": {
+      "title": "Profile Key",
+      "type": "string"
+    },
+    "prompt_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Prompt Sha256",
+      "type": "string"
+    },
+    "provider": {
+      "title": "Provider",
+      "type": "string"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text",
+    "mock",
+    "provider",
+    "model_name",
+    "plugin_name",
+    "profile_key",
+    "seed",
+    "prompt_sha256",
+    "output_sha256",
+    "elapsed_ms",
+    "notice"
+  ],
+  "title": "TextGenerationResponse",
+  "type": "object"
+}

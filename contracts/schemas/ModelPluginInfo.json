@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "api_version": {
+      "title": "Api Version",
+      "type": "string"
+    },
+    "capability": {
+      "enum": [
+        "text_model",
+        "image_generation"
+      ],
+      "title": "Capability",
+      "type": "string"
+    },
+    "category": {
+      "const": "ai_adapter",
+      "default": "ai_adapter",
+      "title": "Category",
+      "type": "string"
+    },
+    "default_model": {
+      "title": "Default Model",
+      "type": "string"
+    },
+    "description": {
+      "default": "",
+      "title": "Description",
+      "type": "string"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "plugin_version": {
+      "title": "Plugin Version",
+      "type": "string"
+    },
+    "provider": {
+      "title": "Provider",
+      "type": "string"
+    },
+    "requires_api_key": {
+      "default": false,
+      "title": "Requires Api Key",
+      "type": "boolean"
+    },
+    "runtime_kind": {
+      "enum": [
+        "mock",
+        "disabled_stub"
+      ],
+      "title": "Runtime Kind",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "plugin_version",
+    "api_version",
+    "runtime_kind",
+    "capability",
+    "provider",
+    "default_model"
+  ],
+  "title": "ModelPluginInfo",
+  "type": "object"
+}

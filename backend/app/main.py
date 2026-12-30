@@ -160,6 +160,17 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "AUDIO_TRACK_NOT_FOUND": 404,
     "AUDIO_TRACK_SCHEMA_NOT_READY": 409,
     "MODEL_FEATURE_NOT_CONFIGURED": 503,
+    "MODEL_NOT_ENABLED": 503,
+    "MODEL_DEVICE_UNAVAILABLE": 422,
+    "MODEL_SECRET_STORE_UNSUPPORTED": 422,
+    "MODEL_SECRET_ENCRYPT_FAILED": 500,
+    "MODEL_SECRET_DECRYPT_FAILED": 500,
+    "MODEL_SECRET_STORE_CORRUPT": 500,
+    "MODEL_PROFILE_UNKNOWN": 404,
+    "MODEL_CAPABILITY_MISMATCH": 422,
+    "MODEL_PLUGIN_MISMATCH": 422,
+    "MODEL_API_KEY_INVALID": 422,
+    "MODEL_OUTPUT_INVALID": 502,
 }
 
 
@@ -372,6 +383,7 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     from app.api.v1 import characters as characters_routes
     from app.api.v1 import fonts as fonts_routes
     from app.api.v1 import motion as motion_routes
+    from app.api.v1 import model_adapters as model_adapter_routes
     from app.api.v1 import scenes as scenes_routes
     from app.api.v1 import subtitles as subtitles_routes
     from app.api.v1 import system as system_routes
@@ -382,6 +394,7 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     app.include_router(assets_routes.router)
     app.include_router(audio_routes.router)
     app.include_router(audio_adapter_routes.router)
+    app.include_router(model_adapter_routes.router)
     app.include_router(characters_routes.router)
     app.include_router(scenes_routes.router)
     app.include_router(motion_routes.router)

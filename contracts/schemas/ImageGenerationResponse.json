@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "device_fallback": {
+      "default": false,
+      "title": "Device Fallback",
+      "type": "boolean"
+    },
+    "device_used": {
+      "const": "cpu",
+      "default": "cpu",
+      "title": "Device Used",
+      "type": "string"
+    },
+    "elapsed_ms": {
+      "minimum": 0.0,
+      "title": "Elapsed Ms",
+      "type": "number"
+    },
+    "height": {
+      "title": "Height",
+      "type": "integer"
+    },
+    "image_data_uri": {
+      "title": "Image Data Uri",
+      "type": "string"
+    },
+    "image_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Image Sha256",
+      "type": "string"
+    },
+    "mock": {
+      "title": "Mock",
+      "type": "boolean"
+    },
+    "model_name": {
+      "title": "Model Name",
+      "type": "string"
+    },
+    "notice": {
+      "title": "Notice",
+      "type": "string"
+    },
+    "persisted": {
+      "const": false,
+      "default": false,
+      "title": "Persisted",
+      "type": "boolean"
+    },
+    "planned_device": {
+      "default": "cpu",
+      "title": "Planned Device",
+      "type": "string"
+    },
+    "plugin_name": {
+      "title": "Plugin Name",
+      "type": "string"
+    },
+    "profile_key": {
+      "title": "Profile Key",
+      "type": "string"
+    },
+    "provider": {
+      "title": "Provider",
+      "type": "string"
+    },
+    "seed": {
+      "title": "Seed",
+      "type": "integer"
+    },
+    "width": {
+      "title": "Width",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "image_data_uri",
+    "image_sha256",
+    "width",
+    "height",
+    "mock",
+    "provider",
+    "model_name",
+    "plugin_name",
+    "profile_key",
+    "seed",
+    "elapsed_ms",
+    "notice"
+  ],
+  "title": "ImageGenerationResponse",
+  "type": "object"
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "adapter_vendor": {
+      "default": "",
+      "title": "Adapter Vendor",
+      "type": "string"
+    },
+    "cuda_candidate": {
+      "default": false,
+      "title": "Cuda Candidate",
+      "type": "boolean"
+    },
+    "dedicated_memory_mb": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dedicated Memory Mb"
+    },
+    "is_virtual_adapter": {
+      "default": false,
+      "title": "Is Virtual Adapter",
+      "type": "boolean"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "title": "GpuSummaryItem",
+  "type": "object"
+}

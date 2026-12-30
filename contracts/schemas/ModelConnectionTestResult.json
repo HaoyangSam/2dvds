@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "checked_locally": {
+      "default": true,
+      "title": "Checked Locally",
+      "type": "boolean"
+    },
+    "message": {
+      "title": "Message",
+      "type": "string"
+    },
+    "mock": {
+      "title": "Mock",
+      "type": "boolean"
+    },
+    "network_contacted": {
+      "default": false,
+      "title": "Network Contacted",
+      "type": "boolean"
+    },
+    "ok": {
+      "title": "Ok",
+      "type": "boolean"
+    },
+    "profile_key": {
+      "title": "Profile Key",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "profile_key",
+    "ok",
+    "mock",
+    "message"
+  ],
+  "title": "ModelConnectionTestResult",
+  "type": "object"
+}

@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "机器级非密钥模型适配器配置（持久化于 DVDS_HOME/app.db，不进项目文件）。",
+  "properties": {
+    "allow_cpu_fallback": {
+      "default": true,
+      "title": "Allow Cpu Fallback",
+      "type": "boolean"
+    },
+    "api_key_env_var": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Api Key Env Var",
+      "type": "string"
+    },
+    "base_url": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Base Url",
+      "type": "string"
+    },
+    "capability": {
+      "enum": [
+        "text_model",
+        "image_generation"
+      ],
+      "title": "Capability",
+      "type": "string"
+    },
+    "device": {
+      "default": "cpu",
+      "enum": [
+        "cpu",
+        "cuda",
+        "auto"
+      ],
+      "title": "Device",
+      "type": "string"
+    },
+    "enabled": {
+      "default": false,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "model_name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Model Name",
+      "type": "string"
+    },
+    "plugin_name": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Plugin Name",
+      "type": "string"
+    },
+    "profile_key": {
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+      "title": "Profile Key",
+      "type": "string"
+    },
+    "provider": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Provider",
+      "type": "string"
+    },
+    "seed": {
+      "default": 42,
+      "maximum": 2147483647,
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "temperature": {
+      "default": 0.2,
+      "maximum": 2.0,
+      "minimum": 0.0,
+      "title": "Temperature",
+      "type": "number"
+    },
+    "timeout_sec": {
+      "default": 60,
+      "maximum": 600,
+      "minimum": 1,
+      "title": "Timeout Sec",
+      "type": "integer"
+    },
+    "vram_budget_mb": {
+      "default": 2048,
+      "maximum": 131072,
+      "minimum": 256,
+      "title": "Vram Budget Mb",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "profile_key",
+    "capability",
+    "plugin_name",
+    "provider",
+    "model_name"
+  ],
+  "title": "ModelAdapterProfile",
+  "type": "object"
+}

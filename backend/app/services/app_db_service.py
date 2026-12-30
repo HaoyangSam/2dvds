@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 import uuid
@@ -34,6 +35,7 @@ from app.schemas.system import HardwareAccelerationSettings
 
 _RUNTIME_SETTINGS_KEY = "runtime_settings"
 _HARDWARE_SETTINGS_KEY = "hardware_acceleration"
+_MODEL_ADAPTER_PROFILES_KEY = "model_adapter_profiles"
 
 
 def _now_iso() -> str:
@@ -115,6 +117,28 @@ class AppDbService:
                     (_HARDWARE_SETTINGS_KEY, validated.model_dump_json(), _now_iso()),
                 )
         return validated
+
+    # ---- 阶段 6 机器级模型适配器非密钥配置（复用 app_settings KV，密钥绝不写入此表） ----
+
+    def get_model_adapter_profiles(self) -> dict[str, dict]:
+        with self.connect() as conn:
+            row = conn.execute("SELECT value_json FROM app_settings WHERE key=?", (_MODEL_ADAPTER_PROFILES_KEY,)).fetchone()
+        if row is None:
+            return {}
+        data = json.loads(row["value_json"])
+        if not isinstance(data, dict) or not isinstance(data.get("profiles"), dict):
+            return {}
+        return {str(k): v for k, v in data["profiles"].items() if isinstance(v, dict)}
+
+    def save_model_adapter_profiles(self, profiles: dict[str, dict]) -> None:
+        payload = json.dumps({"profiles": profiles}, ensure_ascii=False, sort_keys=True)
+        with self._lock, self.connect() as conn:
+            with immediate_transaction(conn) as tx:
+                tx.execute(
+                    "INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at",
+                    (_MODEL_ADAPTER_PROFILES_KEY, payload, _now_iso()),
+                )
 
     # ---- 项目最近打开登记（仅存本机路径，不存业务内容） ----
 

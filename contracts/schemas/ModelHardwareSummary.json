@@ -1,0 +1,77 @@
+{
+  "$defs": {
+    "GpuSummaryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter_vendor": {
+          "default": "",
+          "title": "Adapter Vendor",
+          "type": "string"
+        },
+        "cuda_candidate": {
+          "default": false,
+          "title": "Cuda Candidate",
+          "type": "boolean"
+        },
+        "dedicated_memory_mb": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dedicated Memory Mb"
+        },
+        "is_virtual_adapter": {
+          "default": false,
+          "title": "Is Virtual Adapter",
+          "type": "boolean"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "GpuSummaryItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "cpu_logical_cores": {
+      "minimum": 1,
+      "title": "Cpu Logical Cores",
+      "type": "integer"
+    },
+    "gpus": {
+      "items": {
+        "$ref": "#/$defs/GpuSummaryItem"
+      },
+      "title": "Gpus",
+      "type": "array"
+    },
+    "has_nvidia_gpu": {
+      "default": false,
+      "title": "Has Nvidia Gpu",
+      "type": "boolean"
+    },
+    "total_memory_mb": {
+      "minimum": 1,
+      "title": "Total Memory Mb",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "cpu_logical_cores",
+    "total_memory_mb"
+  ],
+  "title": "ModelHardwareSummary",
+  "type": "object"
+}

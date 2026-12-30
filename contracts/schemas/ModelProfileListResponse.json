@@ -1,0 +1,329 @@
+{
+  "$defs": {
+    "GpuSummaryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "adapter_vendor": {
+          "default": "",
+          "title": "Adapter Vendor",
+          "type": "string"
+        },
+        "cuda_candidate": {
+          "default": false,
+          "title": "Cuda Candidate",
+          "type": "boolean"
+        },
+        "dedicated_memory_mb": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dedicated Memory Mb"
+        },
+        "is_virtual_adapter": {
+          "default": false,
+          "title": "Is Virtual Adapter",
+          "type": "boolean"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "GpuSummaryItem",
+      "type": "object"
+    },
+    "ModelAdapterProfilePublic": {
+      "additionalProperties": false,
+      "description": "API 对外脱敏配置视图：绝不包含密钥明文或密文。",
+      "properties": {
+        "allow_cpu_fallback": {
+          "default": true,
+          "title": "Allow Cpu Fallback",
+          "type": "boolean"
+        },
+        "api_key_env_var": {
+          "default": "",
+          "maxLength": 64,
+          "title": "Api Key Env Var",
+          "type": "string"
+        },
+        "api_key_masked": {
+          "default": "",
+          "title": "Api Key Masked",
+          "type": "string"
+        },
+        "api_key_source": {
+          "default": "none",
+          "enum": [
+            "none",
+            "dpapi_store",
+            "env_var"
+          ],
+          "title": "Api Key Source",
+          "type": "string"
+        },
+        "base_url": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Base Url",
+          "type": "string"
+        },
+        "capability": {
+          "enum": [
+            "text_model",
+            "image_generation"
+          ],
+          "title": "Capability",
+          "type": "string"
+        },
+        "device": {
+          "default": "cpu",
+          "enum": [
+            "cpu",
+            "cuda",
+            "auto"
+          ],
+          "title": "Device",
+          "type": "string"
+        },
+        "device_fallback": {
+          "default": false,
+          "title": "Device Fallback",
+          "type": "boolean"
+        },
+        "device_note": {
+          "default": "",
+          "title": "Device Note",
+          "type": "string"
+        },
+        "device_resolved": {
+          "default": "cpu",
+          "enum": [
+            "cpu",
+            "cuda"
+          ],
+          "title": "Device Resolved",
+          "type": "string"
+        },
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "has_api_key": {
+          "default": false,
+          "title": "Has Api Key",
+          "type": "boolean"
+        },
+        "model_name": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Model Name",
+          "type": "string"
+        },
+        "plugin_name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Plugin Name",
+          "type": "string"
+        },
+        "profile_key": {
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+          "title": "Profile Key",
+          "type": "string"
+        },
+        "provider": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Provider",
+          "type": "string"
+        },
+        "seed": {
+          "default": 42,
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "temperature": {
+          "default": 0.2,
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Temperature",
+          "type": "number"
+        },
+        "timeout_sec": {
+          "default": 60,
+          "maximum": 600,
+          "minimum": 1,
+          "title": "Timeout Sec",
+          "type": "integer"
+        },
+        "vram_budget_mb": {
+          "default": 2048,
+          "maximum": 131072,
+          "minimum": 256,
+          "title": "Vram Budget Mb",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "profile_key",
+        "capability",
+        "plugin_name",
+        "provider",
+        "model_name"
+      ],
+      "title": "ModelAdapterProfilePublic",
+      "type": "object"
+    },
+    "ModelHardwareSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "cpu_logical_cores": {
+          "minimum": 1,
+          "title": "Cpu Logical Cores",
+          "type": "integer"
+        },
+        "gpus": {
+          "items": {
+            "$ref": "#/$defs/GpuSummaryItem"
+          },
+          "title": "Gpus",
+          "type": "array"
+        },
+        "has_nvidia_gpu": {
+          "default": false,
+          "title": "Has Nvidia Gpu",
+          "type": "boolean"
+        },
+        "total_memory_mb": {
+          "minimum": 1,
+          "title": "Total Memory Mb",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cpu_logical_cores",
+        "total_memory_mb"
+      ],
+      "title": "ModelHardwareSummary",
+      "type": "object"
+    },
+    "ModelPluginInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "api_version": {
+          "title": "Api Version",
+          "type": "string"
+        },
+        "capability": {
+          "enum": [
+            "text_model",
+            "image_generation"
+          ],
+          "title": "Capability",
+          "type": "string"
+        },
+        "category": {
+          "const": "ai_adapter",
+          "default": "ai_adapter",
+          "title": "Category",
+          "type": "string"
+        },
+        "default_model": {
+          "title": "Default Model",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "plugin_version": {
+          "title": "Plugin Version",
+          "type": "string"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "requires_api_key": {
+          "default": false,
+          "title": "Requires Api Key",
+          "type": "boolean"
+        },
+        "runtime_kind": {
+          "enum": [
+            "mock",
+            "disabled_stub"
+          ],
+          "title": "Runtime Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "plugin_version",
+        "api_version",
+        "runtime_kind",
+        "capability",
+        "provider",
+        "default_model"
+      ],
+      "title": "ModelPluginInfo",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "audio_adapters_note": {
+      "default": "TTS 与强制对齐沿用阶段 5 禁用接口（模型功能尚未配置），请在音频轨标签查看",
+      "title": "Audio Adapters Note",
+      "type": "string"
+    },
+    "hardware_summary": {
+      "$ref": "#/$defs/ModelHardwareSummary"
+    },
+    "plugins": {
+      "items": {
+        "$ref": "#/$defs/ModelPluginInfo"
+      },
+      "title": "Plugins",
+      "type": "array"
+    },
+    "profiles": {
+      "items": {
+        "$ref": "#/$defs/ModelAdapterProfilePublic"
+      },
+      "title": "Profiles",
+      "type": "array"
+    },
+    "stage_boundary": {
+      "default": "阶段 6 仅实现通用适配接口、确定性 Mock 与外部禁用守卫：不调用真实外部模型，不发起网络推理",
+      "title": "Stage Boundary",
+      "type": "string"
+    }
+  },
+  "required": [
+    "profiles",
+    "plugins",
+    "hardware_summary"
+  ],
+  "title": "ModelProfileListResponse",
+  "type": "object"
+}

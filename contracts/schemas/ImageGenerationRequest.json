@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "height": {
+      "default": 256,
+      "maximum": 1024,
+      "minimum": 64,
+      "title": "Height",
+      "type": "integer"
+    },
+    "profile_key": {
+      "default": "image.mock",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+      "title": "Profile Key",
+      "type": "string"
+    },
+    "prompt": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "title": "Prompt",
+      "type": "string"
+    },
+    "seed": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Seed"
+    },
+    "width": {
+      "default": 256,
+      "maximum": 1024,
+      "minimum": 64,
+      "title": "Width",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "prompt"
+  ],
+  "title": "ImageGenerationRequest",
+  "type": "object"
+}
