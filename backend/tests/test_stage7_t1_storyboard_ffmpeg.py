@@ -686,6 +686,110 @@ def test_preflight_scene_asset_file_missing_detected(env, tmp_path) -> None:
         moved.rename(fp)
 
 
+def test_preflight_mp3_decoder_missing_and_encoder_unavailable_blocked(monkeypatch) -> None:
+    """D 项补强：含 MP3 源但当前 FFmpeg 缺 mp3 解码器、以及选定编码器 1 帧自检失败，预检均阻断且零写库。"""
+    # 该测试使用独立环境以避免改动共享 fixture 内的设置
+    ffmpeg_runtime.clear_ffmpeg_probe_cache()
+    tmp = Path(tempfile.mkdtemp(prefix="dvds_preflight_mp3_"))
+    try:
+        cfg = AppConfig(dvds_home=str(tmp / "home"), enable_file_logging=False)
+        app = create_app(config=cfg)
+        with TestClient(app) as client:
+            r = client.post("/api/v1/projects", json={"directory": str(tmp / "proj"), "name": "MP3预检测试"})
+            assert r.status_code == 200, r.text
+            pid = r.json()["project"]["id"]
+            svc = app.state.project_service
+            sa = _make_scene(client, pid, "MP3场景")
+            _save_timeline(client, pid, sa, 2_000_000)
+            sr = 48000
+            wav_path = tmp / "src.wav"
+            import math as _m, wave as _w
+            buf = bytearray()
+            for i in range(sr):
+                buf.extend(int(10000 * _m.sin(2 * _m.pi * 330 * i / sr)).to_bytes(2, "little", signed=True))
+            with _w.open(str(wav_path), "wb") as wf:
+                wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr); wf.writeframes(bytes(buf))
+            mp3_path = tmp / "src.mp3"
+            subprocess.run([str(REAL_FFMPEG), "-v", "error", "-y", "-i", str(wav_path), "-c:a", "libmp3lame", str(mp3_path)], check=True, timeout=30)
+            r_imp = client.post(f"/api/v1/projects/{pid}/assets/import-audio", files={"file": (mp3_path.name, mp3_path.read_bytes(), "audio/mpeg")})
+            assert r_imp.status_code == 200, r_imp.text
+            asset = r_imp.json()["asset"]
+            clip = {
+                "clip_instance_id": _cid("acl"), "asset_id": asset["asset_id"], "asset_revision": int(asset["current_revision"]),
+                "track_lane": 0, "start_us": 0, "duration_us": 800_000, "source_offset_sample": 0,
+                "sample_rate": sr, "sample_count": int(sr * 0.8), "volume": 1.0, "muted": False, "label": "MP3片段",
+            }
+            _save_audio_track(client, pid, sa, [clip])
+            save_storyboard(svc, SaveStoryboardRequest(base_revision=0, command_id=_cmd(), shots=[StoryboardShot(scene_id=sa, duration_us=1_000_000)]))
+            svc.app_db.save_ffmpeg_machine_config(FfmpegMachineConfig(ffmpeg_path=str(REAL_FFMPEG)))
+
+            hw_cpu = HardwareAccelerationSettings(video_encoder_mode="cpu")
+            base_cap = ffmpeg_runtime.probe_ffmpeg(svc.app_db, hw_settings=hw_cpu)
+            out_dir = tmp / "out_mp3"
+
+            cap_no_mp3 = base_cap.model_copy(update={"mp3_decoder_listed": False})
+            monkeypatch.setattr(ffmpeg_runtime, "probe_ffmpeg", lambda *a, **k: cap_no_mp3)
+            before = _counts_for_zero_write_check(svc)
+            rep1 = run_export_preflight(svc, ExportOptions(output_dir=str(out_dir), filename="m1", width=640, height=360, include_audio=True, video_encoder_mode="cpu"), probe_capability=True)
+            after = _counts_for_zero_write_check(svc)
+            assert rep1.can_export is False and any(i.code == "EXPORT_MP3_DECODER_MISSING" for i in rep1.issues if i.severity == "error")
+            assert before == after
+
+            sel = base_cap.selection.selected_encoder
+            bad_probes = [p.model_copy(update={"one_frame_self_check_passed": False}) if p.encoder == sel else p for p in base_cap.probes]
+            cap_bad_enc = base_cap.model_copy(update={"probes": bad_probes, "mp3_decoder_listed": True})
+            monkeypatch.setattr(ffmpeg_runtime, "probe_ffmpeg", lambda *a, **k: cap_bad_enc)
+            rep2 = run_export_preflight(svc, ExportOptions(output_dir=str(out_dir), filename="m2", width=640, height=360, include_audio=False, video_encoder_mode="cpu"), probe_capability=True)
+            assert rep2.can_export is False and any(i.code == "FFMPEG_UNAVAILABLE" for i in rep2.issues if i.severity == "error")
+            assert before == _counts_for_zero_write_check(svc)
+    finally:
+        ffmpeg_runtime.clear_ffmpeg_probe_cache()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def test_v3_database_open_with_migration_confirm_auto_backups_and_upgrades_to_v7(monkeypatch, tmp_path: Path) -> None:
+    """A 项补强：真实 v3 库经 HTTP 未确认 409、确认后自动 pre_migrate 备份并升级到 v7，业务场景与数据完整保留。"""
+    import app.db.migrator as migrator_mod
+    import app.services.project_service as ps_mod
+
+    migs_v3 = tmp_path / "migs_v3_only"
+    migs_v3.mkdir()
+    for f in PROJECT_MIGRATIONS_DIR.glob("*.sql"):
+        if int(f.name[:4]) <= 3:
+            shutil.copy2(f, migs_v3 / f.name)
+    proj_dir = tmp_path / "proj_v3"
+    pid = None
+    with monkeypatch.context() as mp:
+        mp.setattr(ps_mod, "PROJECT_MIGRATIONS_DIR", migs_v3)
+        mp.setattr(ps_mod, "LATEST_PROJECT_DB_VERSION", 3)
+        mp.setattr(migrator_mod, "LATEST_PROJECT_DB_VERSION", 3)
+        cfg3 = AppConfig(dvds_home=str(tmp_path / "home_v3_seed"), enable_file_logging=False)
+        with TestClient(create_app(config=cfg3)) as c3:
+            r = c3.post("/api/v1/projects", json={"directory": str(proj_dir), "name": "V3旧项目", "description": "V3原始描述保留"})
+            assert r.status_code == 200, r.text
+            pid = r.json()["project"]["id"]
+            c3.post("/api/v1/projects/close")
+
+    with closing(sqlite3.connect(str(proj_dir / "project.sqlite3"))) as conn:
+        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 3
+
+    cfg_now = AppConfig(dvds_home=str(tmp_path / "home_v3_now"), enable_file_logging=False)
+    with TestClient(create_app(config=cfg_now)) as client:
+        r_no = client.post("/api/v1/projects/open", json={"directory": str(proj_dir), "confirm_migration": False})
+        assert r_no.status_code == 409 and r_no.json()["error"]["code"] == "PROJECT_MIGRATION_REQUIRED"
+        r_yes = client.post("/api/v1/projects/open", json={"directory": str(proj_dir), "confirm_migration": True})
+        assert r_yes.status_code == 200, r_yes.text
+        body = r_yes.json()
+        assert body["db_schema_version"] == 7 and body.get("migrated_from_db_version") == 3
+        assert body["project"]["name"] == "V3旧项目" and body["project"]["description"] == "V3原始描述保留"
+        assert client.get(f"/api/v1/projects/{pid}/scenes").status_code == 200
+        sb = client.get(f"/api/v1/projects/{pid}/storyboard")
+        assert sb.status_code == 200
+        backups = client.get("/api/v1/projects/backups").json()["backups"]
+        assert any(b.get("kind") == "pre_migrate" for b in backups)
+        client.post("/api/v1/projects/close")
+
+
 # ---------- E. 纯内核 AST 边界审计 ----------
 
 def test_storyboard_pure_functions_ast_no_subprocess_or_network() -> None:

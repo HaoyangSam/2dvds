@@ -1081,3 +1081,105 @@ def test_render_rgba_bytes_out_size_scaling_exact_1080p_buffer(tmp_path: Path):
     raw = rast.render_rgba_bytes(snap, out_width=1920, out_height=1080)
     assert len(raw) == 1920 * 1080 * 4 == 8294400
     rast.clear_caches()
+
+
+def test_text_highlight_and_ellipsis_truncation_change_raster_pixels(env):
+    """E 项补强：时间轴 highlight 事件高亮像素与 overflow_policy=ellipsis 截断在帧光栅器输出中生效。"""
+    from app.schemas.text import ColorValue
+    from app.schemas.timeline import TextTimelineEvent, TextHighlightParams, TextTypewriterParams
+    from app.schemas.time import MicrosecondSpan
+    from app.services import scene_service as scene_svc, scene_snapshot_service as ssnap, text_render_service as trs
+
+    client, _app, svc, pid, tmp_path = env
+    fid = _import_ttf(client, pid, tmp_path)
+    media = svc.get_current().project.settings
+    W, H = int(media.width), int(media.height)
+
+    n_hl = _text_node(_cid("txt"), fid, "ABCD 高亮测试", bw=520.0, bh=90.0)
+    n_hl.text.text_kind = "title"
+    n_hl.transform.x, n_hl.transform.y = 0.0, -H * 0.25
+    n_hl.transform.anchor_x, n_hl.transform.anchor_y = 0.5, 0.5
+
+    n_warn = _text_node(_cid("txt"), fid, "一二三四五六七八九十ABCDEFGHIJKLMNOP", bw=110.0, bh=50.0, policy="warn", wrap=False)
+    n_warn.text.text_kind = "title"
+    n_warn.transform.x, n_warn.transform.y = -W * 0.2, H * 0.2
+    n_ell = _text_node(_cid("txt"), fid, "一二三四五六七八九十ABCDEFGHIJKLMNOP", bw=110.0, bh=50.0, policy="ellipsis", wrap=False)
+    n_ell.text.text_kind = "title"
+    n_ell.transform.x, n_ell.transform.y = W * 0.2, H * 0.2
+
+    r = client.post(
+        f"/api/v1/projects/{pid}/scenes",
+        json={"name": "文字高亮与截断", "nodes": [n_hl.model_dump(mode="json"), n_warn.model_dump(mode="json"), n_ell.model_dump(mode="json")], "command_id": _cmd()},
+    )
+    assert r.status_code == 200, r.text
+    sid = r.json()["scene"]["id"]
+
+    hl_ev = TextTimelineEvent(
+        id=_cid("ev"), target_instance_id=n_hl.node_id, track_id="trk_hl1", channel="highlight",
+        span=MicrosecondSpan(start_us=0, duration_us=2_000_000), event_kind="text",
+        params=TextHighlightParams(kind="subtitle_highlight", from_char=0, to_char=4, color=ColorValue(r=1.0, g=0.0, b=0.0, a=1.0)),
+    )
+    tw_ev = TextTimelineEvent(
+        id=_cid("ev"), target_instance_id=n_hl.node_id, track_id="trk_tw1", channel="typewriter",
+        span=MicrosecondSpan(start_us=0, duration_us=40_000), event_kind="text",
+        params=TextTypewriterParams(kind="typewriter", start_chars=0, end_chars=20),
+    )
+    events = [tw_ev, hl_ev]
+    with scene_svc._open_conn(service=svc) as conn:
+        defn = ssnap.read_scene_definition_conn(conn, sid)
+    font_conn = _open_ro(svc)
+    rast = FrameRasterizer(
+        base_sizes_by_node_id={}, image_path_loader=lambda _a, _r: Path("none"),
+        font_resolver=lambda fref, w: trs._resolve_font(font_conn, svc.require_open_paths()[0], svc, fref.font_id, fref.source_type, w),
+        burn_subtitles=True,
+    )
+    try:
+        im_no_hl = rast.render_snapshot(compile_scene_ir(defn, {}, [], {}, media, time_us=50_000))
+        im_hl = rast.render_snapshot(compile_scene_ir(defn, {}, events, {}, media, time_us=50_000))
+        b_no, b_hl = im_no_hl.tobytes(), im_hl.tobytes()
+        assert b_no != b_hl, "highlight 事件未改变帧光栅像素"
+
+        # 去掉高亮事件单独比较 warn vs ellipsis 截断（把 n_ell 隐藏以隔离比较 warn，再反之）
+        for n in defn.nodes:
+            if n.node_id == n_ell.node_id:
+                n.opacity = 0.0
+        im_warn_only = rast.render_snapshot(compile_scene_ir(defn, {}, [], {}, media, time_us=50_000))
+        for n in defn.nodes:
+            if n.node_id == n_warn.node_id:
+                n.opacity = 0.0
+            if n.node_id == n_ell.node_id:
+                n.opacity = 1.0
+        im_ell_only = rast.render_snapshot(compile_scene_ir(defn, {}, [], {}, media, time_us=50_000))
+        assert im_warn_only.convert("RGB").tobytes() != im_ell_only.convert("RGB").tobytes(), "ellipsis 截断与 warn 像素无差异"
+        im_no_hl.close(); im_hl.close(); im_warn_only.close(); im_ell_only.close()
+    finally:
+        rast.clear_caches()
+        font_conn.close()
+
+
+def test_export_frame_queue_maxsize_linked_to_frame_buffer_count(env, monkeypatch):
+    """G 项补强：有界 RGBA 帧队列 maxsize 与机器设置 frame_buffer_count 联动且封顶 8。"""
+    import queue as _q
+    from app.services import export_runner as er
+
+    client, _app, svc, pid, tmp_path = env
+    sid_a = _make_scene_with_long_timeline(client, svc, pid, tmp_path)
+    _configure_ffmpeg(svc)
+    save_storyboard(svc, SaveStoryboardRequest(base_revision=0, command_id=_cmd(), shots=[StoryboardShot(scene_id=sid_a, duration_us=1_000_000)]))
+    hw = svc.app_db.get_hardware_settings().model_copy(update={"frame_buffer_count": 2})
+    svc.app_db.save_hardware_settings(hw)
+
+    real_q = _q.Queue
+    sizes_seen: list[int] = []
+
+    class _SpyQueue(real_q):
+        def __init__(self, maxsize=0, *a, **k):
+            sizes_seen.append(int(maxsize))
+            super().__init__(maxsize, *a, **k)
+
+    monkeypatch.setattr(_q, "Queue", _SpyQueue)
+    out_dir = tmp_path / "q_backpressure"
+    started = er.start_export(svc, ExportOptions(output_dir=str(out_dir), filename="qb.mp4", width=320, height=180, include_audio=False, crf=28, video_encoder_mode="cpu"))
+    done = _wait_job(svc, started.export_id, timeout_s=150.0)
+    assert done.status == "succeeded", f"{done.error_code}: {done.error_message}"
+    assert 2 in sizes_seen, f"未观察到 maxsize=2 的有界帧队列，实际 Queue maxsize 列表={sizes_seen}"
