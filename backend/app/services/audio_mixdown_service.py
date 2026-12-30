@@ -149,6 +149,9 @@ def resample_and_convert_channels(pcm: DecodedPcm, target_sr: int, target_ch: in
     n_src_frames = pcm.frame_count
     if n_src_frames <= 0:
         return array("f")
+    if pcm.sample_rate == target_sr and pcm.channels == target_ch:
+        # 同采样率同声道直通：与原线性插值公式 frac=0 时 v0 + (v1-v0)*0.0 逐位等价，省去逐样本 Python 循环
+        return array("f", pcm.samples)
     n_out_frames = max(1, int(round(n_src_frames * target_sr / pcm.sample_rate)))
     out = array("f", [0.0]) * (n_out_frames * target_ch)
     src = pcm.samples
@@ -210,7 +213,38 @@ def mix_clips_to_s16le(
         fade_in_samples = max(0, int(round(int(clip.fade_in_us) * sr / 1_000_000)))
         fade_out_samples = max(0, int(round(int(clip.fade_out_us) * sr / 1_000_000)))
         vol = float(clip.volume)
-        for f in range(out_count):
+        # 稳态区间（无淡入淡出重叠部分）：用列表推导 zip 块加法一次性累加，
+        # 与逐帧 `mix[dst] += seg[src] * vol` 保持完全相同的浮点求值表达式与片段累加顺序。
+        steady_end = out_count - fade_out_samples
+        if fade_in_samples == 0 and steady_end >= out_count:
+            # 全程无淡入淡出（最常见路径）
+            n_seg = out_count
+            if n_seg > 0:
+                seg_slice = seg[: n_seg * ch]
+                cur_chunk = mix[start_sample_out * ch : (start_sample_out + n_seg) * ch]
+                if vol == 1.0:
+                    mix[start_sample_out * ch : (start_sample_out + n_seg) * ch] = array("f", [a + b for a, b in zip(cur_chunk, seg_slice)])
+                else:
+                    mix[start_sample_out * ch : (start_sample_out + n_seg) * ch] = array("f", [a + b * vol for a, b in zip(cur_chunk, seg_slice)])
+            continue
+
+        if fade_in_samples + fade_out_samples <= out_count:
+            # 稳态中段 [fade_in_samples, out_count - fade_out_samples)
+            fs0 = fade_in_samples
+            fs1 = max(fs0, out_count - fade_out_samples)
+            if fs1 > fs0:
+                d0 = (start_sample_out + fs0) * ch
+                d1 = (start_sample_out + fs1) * ch
+                seg_slice = seg[fs0 * ch : fs1 * ch]
+                if vol == 1.0:
+                    mix[d0:d1] = array("f", [a + b for a, b in zip(mix[d0:d1], seg_slice)])
+                else:
+                    mix[d0:d1] = array("f", [a + b * vol for a, b in zip(mix[d0:d1], seg_slice)])
+            frame_iter = list(range(0, fade_in_samples)) + list(range(fs1, out_count))
+        else:
+            frame_iter = range(out_count)
+
+        for f in frame_iter:
             gain = vol
             if fade_in_samples > 0 and f < fade_in_samples:
                 gain *= f / float(fade_in_samples)
@@ -224,14 +258,8 @@ def mix_clips_to_s16le(
 
     # 同时按片段声明时间计算实际占用音频长度（用于审计报告）
     audio_end_us = max((min(int(total_duration_us), int(c.start_us) + int(c.duration_us)) for c in clips if not c.muted), default=0)
-    out_bytes = bytearray(total_frames * ch * 2)
-    for i, v in enumerate(mix):
-        cv = -1.0 if v < -1.0 else (1.0 if v > 1.0 else v)
-        # 写入 packed int16 little-endian（逐段 struct 慢，直接用 array('h') 更快）
-    shorts = array("h", [0]) * len(mix)
-    for i, v in enumerate(mix):
-        cv = -1.0 if v < -1.0 else (1.0 if v > 1.0 else v)
-        shorts[i] = int(round(cv * 32767.0))
+    # 防削波限幅并一次性构造 packed s16le 数组（删除原先多余的空循环）
+    shorts = array("h", [int(round((-1.0 if v < -1.0 else (1.0 if v > 1.0 else v)) * 32767.0)) for v in mix])
     import sys
 
     if sys.byteorder != "little":

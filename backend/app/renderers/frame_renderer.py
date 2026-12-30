@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -122,6 +123,7 @@ class FrameRasterizer:
         self.max_text_cache_bytes = max(1024 * 1024, min(128 * 1024 * 1024, int(max_text_cache_bytes)))
         self._image_cache: OrderedDict[tuple[str, int], Image.Image] = OrderedDict()
         self._text_cache: OrderedDict[str, Image.Image] = OrderedDict()
+        self._text_offsets: dict[str, tuple[int, int]] = {}
         self._image_cache_bytes = 0
         self._text_cache_bytes = 0
 
@@ -136,17 +138,18 @@ class FrameRasterizer:
             im.close()
         self._image_cache.clear()
         self._text_cache.clear()
+        self._text_offsets.clear()
         self._image_cache_bytes = 0
         self._text_cache_bytes = 0
 
     def stats(self) -> dict[str, int]:
         return {
             "image_items": len(self._image_cache),
-            "image_bytes": self._image_cache_bytes,
+            "image_bytes": sum(self._img_nbytes(im) for im in self._image_cache.values()),
             "max_image_items": self.max_image_cache_items,
             "max_image_bytes": self.max_image_cache_bytes,
             "text_items": len(self._text_cache),
-            "text_bytes": self._text_cache_bytes,
+            "text_bytes": sum(self._img_nbytes(im) for im in self._text_cache.values()),
             "max_text_items": self.max_text_cache_items,
             "max_text_bytes": self.max_text_cache_bytes,
         }
@@ -178,7 +181,7 @@ class FrameRasterizer:
             self._image_cache.popitem(last=False)[1].close()
         return im
 
-    def _render_image_node(self, node: RenderNode) -> tuple[Image.Image, tuple[float, float, float, float, float, float]] | None:
+    def _render_image_node(self, node: RenderNode) -> tuple[Image.Image, tuple[float, float, float, float, float, float], tuple[float, float, float, float]] | None:
         ref = node.asset_ref
         if ref is None or not ref.asset_id or ref.asset_revision is None:
             return None
@@ -187,9 +190,13 @@ class FrameRasterizer:
         target_w = max(1, int(round(bw)))
         target_h = max(1, int(round(bh)))
         layer_img = src if src.size == (target_w, target_h) else src.resize((target_w, target_h), Image.Resampling.LANCZOS)
-        return _apply_opacity(layer_img, node.opacity), affine_to_pil_inverse(node.world_matrix, 0.0, 0.0)
+        # 源局部矩形 4 角经正向 world_matrix 的屏幕包围盒
+        m = node.world_matrix
+        corners = [(m.a * u + m.c * v + m.e, m.b * u + m.d * v + m.f) for u, v in ((0.0, 0.0), (float(layer_img.width), 0.0), (0.0, float(layer_img.height)), (float(layer_img.width), float(layer_img.height)))]
+        bbox = (min(c[0] for c in corners), min(c[1] for c in corners), max(c[0] for c in corners), max(c[1] for c in corners))
+        return _apply_opacity(layer_img, node.opacity), affine_to_pil_inverse(m, 0.0, 0.0), bbox
 
-    def _render_text_node(self, node: RenderNode) -> tuple[Image.Image, tuple[float, float, float, float, float, float]] | None:
+    def _render_text_node(self, node: RenderNode) -> tuple[Image.Image, tuple[float, float, float, float, float, float], tuple[float, float, float, float]] | None:
         payload = node.text
         if payload is None or not payload.content or not payload.subtitle_active:
             return None
@@ -224,7 +231,8 @@ class FrameRasterizer:
         img = self._text_cache.get(cache_key)
         if img is not None:
             self._text_cache.move_to_end(cache_key)
-        if img is None:
+            crop_x, crop_y = self._text_offsets.get(cache_key, (0, 0))
+        else:
             try:
                 png_bytes, _ = render_text_png(
                     content=payload.content,
@@ -245,17 +253,39 @@ class FrameRasterizer:
                     source="frame_renderer",
                 ) from exc
             with Image.open(io.BytesIO(png_bytes)) as tmp:
-                rendered = tmp.convert("RGBA")
+                rendered_full = tmp.convert("RGBA")
+            # 预裁全透明边缘以缩小后续仿射重采样的目标包围盒（像素等价：通过偏移修正仿射常数项）
+            crop_box = rendered_full.getbbox()
+            if crop_box is None:
+                rendered_full.close()
+                return None
+            if crop_box != (0, 0, rendered_full.width, rendered_full.height):
+                rendered = rendered_full.crop(crop_box)
+                rendered_full.close()
+                ox_px, oy_px = int(crop_box[0]), int(crop_box[1])
+            else:
+                rendered = rendered_full
+                ox_px, oy_px = 0, 0
+            crop_x, crop_y = ox_px, oy_px
             if self._img_nbytes(rendered) <= self.max_text_cache_bytes:
                 self._text_cache[cache_key] = rendered
+                self._text_offsets[cache_key] = (crop_x, crop_y)
                 while (
                     len(self._text_cache) > self.max_text_cache_items
                     or sum(self._img_nbytes(v) for v in self._text_cache.values()) > self.max_text_cache_bytes
                 ):
-                    self._text_cache.popitem(last=False)[1].close()
+                    old_key, old_im = self._text_cache.popitem(last=False)
+                    self._text_offsets.pop(old_key, None)
+                    old_im.close()
             img = rendered
         margin = text_canvas_origin_offset(st, 1.0)
-        return _apply_opacity(img, node.opacity), affine_to_pil_inverse(node.world_matrix, -float(margin), -float(margin))
+        m = node.world_matrix
+        ox_l, oy_l = float(crop_x) - float(margin), float(crop_y) - float(margin)
+        tw, th = float(img.width), float(img.height)
+        # 裁剪后文字图 4 角对应节点局部点 (u+crop_x-margin, v+crop_y-margin) 的屏幕包围盒
+        corners = [(m.a * (u + ox_l) + m.c * (v + oy_l) + m.e, m.b * (u + ox_l) + m.d * (v + oy_l) + m.f) for u, v in ((0.0, 0.0), (tw, 0.0), (0.0, th), (tw, th))]
+        bbox = (min(c[0] for c in corners), min(c[1] for c in corners), max(c[0] for c in corners), max(c[1] for c in corners))
+        return _apply_opacity(img, node.opacity), affine_to_pil_inverse(m, ox_l, oy_l), bbox
 
     def render_snapshot(self, snapshot: RenderSceneSnapshot, *, black_mix: float = 0.0) -> Image.Image:
         """合成单帧 RGBA 图像；black_mix ∈ [0,1] 表示向纯黑混合比例（用于镜头黑场淡入淡出，1 为纯黑）。"""
@@ -281,15 +311,47 @@ class FrameRasterizer:
                 prepared = self._render_image_node(node)
             if prepared is None:
                 continue
-            layer_img, coeffs = prepared
-            # 奇异/退化变换保护：PIL transform 对全零源会抛异常，此处显式跳过退化图元
+            layer_img, coeffs, bbox = prepared
+            # 纯整数平移（无旋转/缩放且平移为整数像素）与 BICUBIC 采样结果逐位一致，直接合成免重采样
+            if (
+                abs(coeffs[0] - 1.0) < 1e-9
+                and abs(coeffs[1]) < 1e-9
+                and abs(coeffs[3]) < 1e-9
+                and abs(coeffs[4] - 1.0) < 1e-9
+                and abs(coeffs[2] - round(coeffs[2])) < 1e-6
+                and abs(coeffs[5] - round(coeffs[5])) < 1e-6
+            ):
+                dx = int(round(-coeffs[2]))
+                dy = int(round(-coeffs[5]))
+                if dx < w and dy < h and dx + layer_img.width > 0 and dy + layer_img.height > 0:
+                    canvas.alpha_composite(layer_img, dest=(dx, dy))
+                continue
+            min_x, min_y, max_x, max_y = bbox
+            # 裁剪到屏幕包围盒（外扩 1px 余量），仅对目标包围盒做逆向仿射变换，避免全画布 transform 放大计算量
+            x0 = max(0, int(math.floor(min_x)) - 1)
+            y0 = max(0, int(math.floor(min_y)) - 1)
+            x1 = min(w, int(math.ceil(max_x)) + 1)
+            y1 = min(h, int(math.ceil(max_y)) + 1)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            sub_coeffs = (
+                coeffs[0],
+                coeffs[1],
+                coeffs[2] + coeffs[0] * x0 + coeffs[1] * y0,
+                coeffs[3],
+                coeffs[4],
+                coeffs[5] + coeffs[3] * x0 + coeffs[4] * y0,
+            )
             warped = layer_img.transform(
-                (w, h),
+                (x1 - x0, y1 - y0),
                 Image.Transform.AFFINE,
-                coeffs,
+                sub_coeffs,
                 resample=Image.Resampling.BICUBIC,
             )
-            canvas.alpha_composite(warped)
+            try:
+                canvas.alpha_composite(warped, dest=(x0, y0))
+            finally:
+                warped.close()
         bm = max(0.0, min(1.0, float(black_mix)))
         if bm > 0.0:
             black = Image.new("RGBA", (w, h), (0, 0, 0, 255))
