@@ -1,0 +1,36 @@
+{
+  "$defs": {
+    "FfmpegCandidateItem": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "source"
+      ],
+      "title": "FfmpegCandidateItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/FfmpegCandidateItem"
+      },
+      "title": "Candidates",
+      "type": "array"
+    }
+  },
+  "title": "FfmpegCandidatesResponse",
+  "type": "object"
+}

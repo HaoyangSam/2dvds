@@ -1,0 +1,116 @@
+{
+  "$defs": {
+    "StoryboardShot": {
+      "additionalProperties": false,
+      "description": "分镜单个镜头：引用一个场景及其局部裁剪区间，按列表顺序串联成整片。",
+      "properties": {
+        "duration_us": {
+          "exclusiveMinimum": 0,
+          "title": "Duration Us",
+          "type": "integer"
+        },
+        "fade_in_us": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Fade In Us",
+          "type": "integer"
+        },
+        "fade_out_us": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Fade Out Us",
+          "type": "integer"
+        },
+        "label": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Label",
+          "type": "string"
+        },
+        "scene_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "scene_timeline_revision": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Scene Timeline Revision",
+          "type": "integer"
+        },
+        "shot_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Shot Id",
+          "type": "string"
+        },
+        "trim_start_us": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Trim Start Us",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scene_id",
+        "duration_us"
+      ],
+      "title": "StoryboardShot",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "exists": {
+      "default": false,
+      "title": "Exists",
+      "type": "boolean"
+    },
+    "idempotent_replay": {
+      "default": false,
+      "title": "Idempotent Replay",
+      "type": "boolean"
+    },
+    "revision": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "shots": {
+      "items": {
+        "$ref": "#/$defs/StoryboardShot"
+      },
+      "maxItems": 500,
+      "title": "Shots",
+      "type": "array"
+    },
+    "total_duration_us": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Total Duration Us",
+      "type": "integer"
+    },
+    "total_frames": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Total Frames",
+      "type": "integer"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Updated At"
+    }
+  },
+  "title": "StoryboardView",
+  "type": "object"
+}

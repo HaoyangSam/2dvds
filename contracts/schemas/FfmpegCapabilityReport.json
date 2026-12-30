@@ -1,0 +1,222 @@
+{
+  "$defs": {
+    "EncoderProbeResult": {
+      "additionalProperties": false,
+      "properties": {
+        "encoder": {
+          "enum": [
+            "h264_nvenc",
+            "h264_qsv",
+            "h264_amf",
+            "libx264"
+          ],
+          "title": "Encoder",
+          "type": "string"
+        },
+        "listed_in_ffmpeg": {
+          "default": false,
+          "title": "Listed In Ffmpeg",
+          "type": "boolean"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        },
+        "one_frame_self_check_passed": {
+          "default": false,
+          "title": "One Frame Self Check Passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "encoder"
+      ],
+      "title": "EncoderProbeResult",
+      "type": "object"
+    },
+    "EncoderSelectionDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "color_matrix": {
+          "const": "bt709",
+          "default": "bt709",
+          "title": "Color Matrix",
+          "type": "string"
+        },
+        "color_primaries": {
+          "const": "bt709",
+          "default": "bt709",
+          "title": "Color Primaries",
+          "type": "string"
+        },
+        "hardware_settings_used": {
+          "$ref": "#/$defs/HardwareAccelerationSettings"
+        },
+        "pixel_format": {
+          "const": "yuv420p",
+          "default": "yuv420p",
+          "title": "Pixel Format",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "selected_encoder": {
+          "enum": [
+            "h264_nvenc",
+            "h264_qsv",
+            "h264_amf",
+            "libx264"
+          ],
+          "title": "Selected Encoder",
+          "type": "string"
+        },
+        "used_fallback": {
+          "default": false,
+          "title": "Used Fallback",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "selected_encoder",
+        "reason",
+        "hardware_settings_used"
+      ],
+      "title": "EncoderSelectionDecision",
+      "type": "object"
+    },
+    "HardwareAccelerationSettings": {
+      "additionalProperties": false,
+      "properties": {
+        "browser_render_mode": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "gpu",
+            "cpu"
+          ],
+          "title": "Browser Render Mode",
+          "type": "string"
+        },
+        "frame_buffer_count": {
+          "default": 8,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Frame Buffer Count",
+          "type": "integer"
+        },
+        "max_parallel_frame_workers": {
+          "default": 4,
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Max Parallel Frame Workers",
+          "type": "integer"
+        },
+        "preferred_encoder": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "libx264",
+            "h264_nvenc",
+            "h264_qsv",
+            "h264_amf"
+          ],
+          "title": "Preferred Encoder",
+          "type": "string"
+        },
+        "video_encoder_mode": {
+          "default": "auto",
+          "enum": [
+            "auto",
+            "cpu",
+            "hardware"
+          ],
+          "title": "Video Encoder Mode",
+          "type": "string"
+        }
+      },
+      "title": "HardwareAccelerationSettings",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "aac_listed": {
+      "default": false,
+      "title": "Aac Listed",
+      "type": "boolean"
+    },
+    "decoders_listed": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Decoders Listed",
+      "type": "array"
+    },
+    "encoders_listed": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Encoders Listed",
+      "type": "array"
+    },
+    "ffmpeg_path": {
+      "title": "Ffmpeg Path",
+      "type": "string"
+    },
+    "ffprobe_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ffprobe Path"
+    },
+    "mp3_decoder_listed": {
+      "default": false,
+      "title": "Mp3 Decoder Listed",
+      "type": "boolean"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "probed_duration_ms": {
+      "minimum": 0,
+      "title": "Probed Duration Ms",
+      "type": "number"
+    },
+    "probes": {
+      "items": {
+        "$ref": "#/$defs/EncoderProbeResult"
+      },
+      "title": "Probes",
+      "type": "array"
+    },
+    "selection": {
+      "$ref": "#/$defs/EncoderSelectionDecision"
+    },
+    "version_line": {
+      "title": "Version Line",
+      "type": "string"
+    }
+  },
+  "required": [
+    "ffmpeg_path",
+    "version_line",
+    "selection",
+    "probed_duration_ms"
+  ],
+  "title": "FfmpegCapabilityReport",
+  "type": "object"
+}

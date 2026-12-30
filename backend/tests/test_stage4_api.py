@@ -850,28 +850,28 @@ def test_t5_migration_integrity_untagged_fk_on_and_non_atomic_commit(tmp_path):
     conn = open_connection(tmp_path / "mig_semantics.db")
     try:
         assert apply_migrations(conn, mig_v4, atomic_batch=True) == 4
-        assert apply_migrations(conn, mig_root, atomic_batch=True) == 6
-        assert current_db_version(conn, mig_root) == 6
+        assert apply_migrations(conn, mig_root, atomic_batch=True) == 7
+        assert current_db_version(conn, mig_root) == 7
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert list(conn.execute("PRAGMA foreign_key_check")) == []
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
-        # 未标记迁移：进入时保持 foreign_keys=ON，atomic_batch=False 各文件独立提交（0007 提交、0008 自身回滚）
+        # 未标记迁移：进入时保持 foreign_keys=ON，atomic_batch=False 各文件独立提交（在已有 v7 之上追加 0008 提交、0009 自身回滚）
         un_dir = tmp_path / "migs_untagged"
         un_dir.mkdir()
         for f in sorted(mig_root.glob("*.sql")):
             (un_dir / f.name).write_bytes(f.read_bytes())
-        (un_dir / "0007_untagged_ok.sql").write_text("CREATE TABLE un_ok_t (id TEXT PRIMARY KEY);\n", encoding="utf-8")
-        (un_dir / "0008_untagged_bad.sql").write_text("CREATE TABLE un_bad_partial (id TEXT);\nINSERT INTO no_such_tbl VALUES (1);\n", encoding="utf-8")
+        (un_dir / "0008_untagged_ok.sql").write_text("CREATE TABLE un_ok_t (id TEXT PRIMARY KEY);\n", encoding="utf-8")
+        (un_dir / "0009_untagged_bad.sql").write_text("CREATE TABLE un_bad_partial (id TEXT);\nINSERT INTO no_such_tbl VALUES (1);\n", encoding="utf-8")
         with pytest.raises(Exception):
             apply_migrations(conn, un_dir, atomic_batch=False)
-        assert current_db_version(conn, un_dir) == 7
+        assert current_db_version(conn, un_dir) == 8
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert "un_ok_t" in tables and "un_bad_partial" not in tables
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     finally:
         conn.close()
-    assert LATEST_PROJECT_DB_VERSION == 6
+    assert LATEST_PROJECT_DB_VERSION == 7
 
 
 def test_t5_gap_closure_schema_style_c1_real_system_ttc_d5_e1_e2_e3_e5(env, tmp_path, monkeypatch):
@@ -895,7 +895,7 @@ def test_t5_gap_closure_schema_style_c1_real_system_ttc_d5_e1_e2_e3_e5(env, tmp_
     c1 = open_connection(tmp_path / "v1_direct.db")
     try:
         assert _am(c1, v1_dir, atomic_batch=True) == 1
-        assert _am(c1, migs_root, atomic_batch=True) == 6  # v1 直升 v6
+        assert _am(c1, migs_root, atomic_batch=True) == 7  # v1 直升 v7
         assert c1.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert list(c1.execute("PRAGMA foreign_key_check")) == []
     finally:

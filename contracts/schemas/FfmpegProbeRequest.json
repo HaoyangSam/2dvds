@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "ffmpeg_path": {
+      "anyOf": [
+        {
+          "maxLength": 1024,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ffmpeg Path"
+    },
+    "preferred_encoder": {
+      "anyOf": [
+        {
+          "enum": [
+            "auto",
+            "libx264",
+            "h264_nvenc",
+            "h264_qsv",
+            "h264_amf"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Preferred Encoder"
+    },
+    "video_encoder_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "auto",
+            "cpu",
+            "hardware"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Video Encoder Mode"
+    }
+  },
+  "title": "FfmpegProbeRequest",
+  "type": "object"
+}

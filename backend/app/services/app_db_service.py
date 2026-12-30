@@ -35,6 +35,7 @@ from app.schemas.system import HardwareAccelerationSettings
 
 _RUNTIME_SETTINGS_KEY = "runtime_settings"
 _HARDWARE_SETTINGS_KEY = "hardware_acceleration"
+_FFMPEG_MACHINE_CONFIG_KEY = "machine_ffmpeg_config"
 _MODEL_ADAPTER_PROFILES_KEY = "model_adapter_profiles"
 
 
@@ -115,6 +116,32 @@ class AppDbService:
                     "INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?) "
                     "ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at",
                     (_HARDWARE_SETTINGS_KEY, validated.model_dump_json(), _now_iso()),
+                )
+        return validated
+
+    # ---- 阶段 7 机器级 FFmpeg 路径配置（仅记录路径字符串，绝不复制二进制） ----
+
+    def get_ffmpeg_machine_config(self) -> "FfmpegMachineConfig":
+        from app.schemas.video_export import FfmpegMachineConfig
+
+        self.ensure_ready()
+        with self.connect() as conn:
+            row = conn.execute("SELECT value_json FROM app_settings WHERE key=?", (_FFMPEG_MACHINE_CONFIG_KEY,)).fetchone()
+        if row is None:
+            return FfmpegMachineConfig(ffmpeg_path=None)
+        return FfmpegMachineConfig.model_validate_json(row["value_json"])
+
+    def save_ffmpeg_machine_config(self, cfg: "FfmpegMachineConfig") -> "FfmpegMachineConfig":
+        from app.schemas.video_export import FfmpegMachineConfig
+
+        validated = FfmpegMachineConfig.model_validate(cfg.model_dump())
+        self.ensure_ready()
+        with self._lock, self.connect() as conn:
+            with immediate_transaction(conn) as tx:
+                tx.execute(
+                    "INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at",
+                    (_FFMPEG_MACHINE_CONFIG_KEY, validated.model_dump_json(), _now_iso()),
                 )
         return validated
 

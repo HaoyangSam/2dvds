@@ -1,0 +1,382 @@
+{
+  "$defs": {
+    "ExportAttemptRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "encoder": {
+          "title": "Encoder",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Note",
+          "type": "string"
+        },
+        "returncode": {
+          "title": "Returncode",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "encoder",
+        "returncode"
+      ],
+      "title": "ExportAttemptRecord",
+      "type": "object"
+    },
+    "ExportOptions": {
+      "additionalProperties": false,
+      "properties": {
+        "burn_subtitles": {
+          "default": true,
+          "title": "Burn Subtitles",
+          "type": "boolean"
+        },
+        "crf": {
+          "default": 23,
+          "maximum": 51,
+          "minimum": 0,
+          "title": "Crf",
+          "type": "integer"
+        },
+        "filename": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Filename",
+          "type": "string"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 2160,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Height"
+        },
+        "include_audio": {
+          "default": true,
+          "title": "Include Audio",
+          "type": "boolean"
+        },
+        "output_dir": {
+          "maxLength": 900,
+          "minLength": 1,
+          "title": "Output Dir",
+          "type": "string"
+        },
+        "overwrite_existing": {
+          "default": false,
+          "title": "Overwrite Existing",
+          "type": "boolean"
+        },
+        "preferred_encoder": {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                "libx264",
+                "h264_nvenc",
+                "h264_qsv",
+                "h264_amf"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preferred Encoder"
+        },
+        "video_encoder_mode": {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                "cpu",
+                "hardware"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Video Encoder Mode"
+        },
+        "width": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 3840,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width"
+        }
+      },
+      "required": [
+        "output_dir",
+        "filename"
+      ],
+      "title": "ExportOptions",
+      "type": "object"
+    },
+    "ExportSourceFingerprint": {
+      "additionalProperties": false,
+      "properties": {
+        "audio_track_revisions": {
+          "items": {
+            "$ref": "#/$defs/SceneRevisionEntry"
+          },
+          "title": "Audio Track Revisions",
+          "type": "array"
+        },
+        "scene_timeline_revisions": {
+          "items": {
+            "$ref": "#/$defs/SceneRevisionEntry"
+          },
+          "title": "Scene Timeline Revisions",
+          "type": "array"
+        },
+        "storyboard_revision": {
+          "minimum": 0,
+          "title": "Storyboard Revision",
+          "type": "integer"
+        },
+        "total_duration_us": {
+          "minimum": 0,
+          "title": "Total Duration Us",
+          "type": "integer"
+        },
+        "total_frames": {
+          "minimum": 0,
+          "title": "Total Frames",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "storyboard_revision",
+        "total_frames",
+        "total_duration_us"
+      ],
+      "title": "ExportSourceFingerprint",
+      "type": "object"
+    },
+    "SceneRevisionEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "revision": {
+          "minimum": 0,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "scene_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Scene Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scene_id",
+        "revision"
+      ],
+      "title": "SceneRevisionEntry",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "attempts": {
+      "items": {
+        "$ref": "#/$defs/ExportAttemptRecord"
+      },
+      "title": "Attempts",
+      "type": "array"
+    },
+    "audio_duration_us": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Audio Duration Us",
+      "type": "integer"
+    },
+    "container_duration_us": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Container Duration Us",
+      "type": "integer"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "decision_reason": {
+      "default": "",
+      "title": "Decision Reason",
+      "type": "string"
+    },
+    "encoded_frames": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Encoded Frames",
+      "type": "integer"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "error_message": {
+      "default": "",
+      "title": "Error Message",
+      "type": "string"
+    },
+    "export_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Export Id",
+      "type": "string"
+    },
+    "file_sha256": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "File Sha256"
+    },
+    "file_size_bytes": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "File Size Bytes"
+    },
+    "filename": {
+      "title": "Filename",
+      "type": "string"
+    },
+    "finished_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Finished At"
+    },
+    "output_dir": {
+      "title": "Output Dir",
+      "type": "string"
+    },
+    "output_path": {
+      "title": "Output Path",
+      "type": "string"
+    },
+    "requested_options": {
+      "$ref": "#/$defs/ExportOptions"
+    },
+    "selected_encoder": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Selected Encoder"
+    },
+    "source_fingerprint": {
+      "$ref": "#/$defs/ExportSourceFingerprint"
+    },
+    "started_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Started At"
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "total_frames": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Total Frames",
+      "type": "integer"
+    },
+    "used_fallback": {
+      "default": false,
+      "title": "Used Fallback",
+      "type": "boolean"
+    },
+    "video_duration_us": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Video Duration Us",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "export_id",
+    "status",
+    "output_path",
+    "output_dir",
+    "filename",
+    "requested_options",
+    "source_fingerprint",
+    "created_at"
+  ],
+  "title": "ExportJobView",
+  "type": "object"
+}

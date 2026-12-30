@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "duration_us": {
+      "exclusiveMinimum": 0,
+      "title": "Duration Us",
+      "type": "integer"
+    },
+    "frame_count": {
+      "minimum": 0,
+      "title": "Frame Count",
+      "type": "integer"
+    },
+    "global_end_us": {
+      "minimum": 0,
+      "title": "Global End Us",
+      "type": "integer"
+    },
+    "global_start_us": {
+      "minimum": 0,
+      "title": "Global Start Us",
+      "type": "integer"
+    },
+    "order_index": {
+      "minimum": 0,
+      "title": "Order Index",
+      "type": "integer"
+    },
+    "scene_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Scene Id",
+      "type": "string"
+    },
+    "scene_timeline_revision": {
+      "minimum": 1,
+      "title": "Scene Timeline Revision",
+      "type": "integer"
+    },
+    "shot_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Shot Id",
+      "type": "string"
+    },
+    "trim_start_us": {
+      "minimum": 0,
+      "title": "Trim Start Us",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "shot_id",
+    "scene_id",
+    "scene_timeline_revision",
+    "order_index",
+    "global_start_us",
+    "global_end_us",
+    "duration_us",
+    "trim_start_us",
+    "frame_count"
+  ],
+  "title": "ExportShotPlan",
+  "type": "object"
+}

@@ -504,6 +504,46 @@ SCHEMA_EXPORTS: dict[str, Any] = {
 }
 
 
+from .video_export import (
+    ExportEncoderSummary,
+    ExportJobView,
+    ExportOptions,
+    ExportPreflightIssue,
+    ExportPreflightReport,
+    ExportShotPlan,
+    ExportVerifyResult,
+    FfmpegCandidateItem,
+    FfmpegCandidatesResponse,
+    FfmpegCapabilityReport,
+    FfmpegMachineConfig,
+    FfmpegProbeRequest,
+    SaveStoryboardRequest,
+    SaveStoryboardResult,
+    StoryboardShot,
+    StoryboardView,
+)
+
+SCHEMA_EXPORTS.update(
+    {
+        "StoryboardShot": StoryboardShot,
+        "StoryboardView": StoryboardView,
+        "SaveStoryboardRequest": SaveStoryboardRequest,
+        "SaveStoryboardResult": SaveStoryboardResult,
+        "FfmpegMachineConfig": FfmpegMachineConfig,
+        "FfmpegCandidateItem": FfmpegCandidateItem,
+        "FfmpegCandidatesResponse": FfmpegCandidatesResponse,
+        "FfmpegProbeRequest": FfmpegProbeRequest,
+        "FfmpegCapabilityReport": FfmpegCapabilityReport,
+        "ExportOptions": ExportOptions,
+        "ExportShotPlan": ExportShotPlan,
+        "ExportPreflightIssue": ExportPreflightIssue,
+        "ExportEncoderSummary": ExportEncoderSummary,
+        "ExportPreflightReport": ExportPreflightReport,
+        "ExportJobView": ExportJobView,
+        "ExportVerifyResult": ExportVerifyResult,
+    }
+)
+
 def build_json_schemas() -> dict[str, dict[str, Any]]:
     result: dict[str, dict[str, Any]] = {}
     for name, target in SCHEMA_EXPORTS.items():

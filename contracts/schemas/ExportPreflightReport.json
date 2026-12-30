@@ -1,0 +1,262 @@
+{
+  "$defs": {
+    "ExportEncoderSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "ffmpeg_path": {
+          "default": "",
+          "title": "Ffmpeg Path",
+          "type": "string"
+        },
+        "ffmpeg_version": {
+          "default": "",
+          "title": "Ffmpeg Version",
+          "type": "string"
+        },
+        "listed_hardware_encoders": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Listed Hardware Encoders",
+          "type": "array"
+        },
+        "selected_encoder": {
+          "default": "libx264",
+          "title": "Selected Encoder",
+          "type": "string"
+        },
+        "self_check_passed_encoders": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Self Check Passed Encoders",
+          "type": "array"
+        },
+        "used_fallback": {
+          "default": false,
+          "title": "Used Fallback",
+          "type": "boolean"
+        }
+      },
+      "title": "ExportEncoderSummary",
+      "type": "object"
+    },
+    "ExportPreflightIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scene Id"
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "shot_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shot Id"
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "message"
+      ],
+      "title": "ExportPreflightIssue",
+      "type": "object"
+    },
+    "ExportShotPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_us": {
+          "exclusiveMinimum": 0,
+          "title": "Duration Us",
+          "type": "integer"
+        },
+        "frame_count": {
+          "minimum": 0,
+          "title": "Frame Count",
+          "type": "integer"
+        },
+        "global_end_us": {
+          "minimum": 0,
+          "title": "Global End Us",
+          "type": "integer"
+        },
+        "global_start_us": {
+          "minimum": 0,
+          "title": "Global Start Us",
+          "type": "integer"
+        },
+        "order_index": {
+          "minimum": 0,
+          "title": "Order Index",
+          "type": "integer"
+        },
+        "scene_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "scene_timeline_revision": {
+          "minimum": 1,
+          "title": "Scene Timeline Revision",
+          "type": "integer"
+        },
+        "shot_id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Shot Id",
+          "type": "string"
+        },
+        "trim_start_us": {
+          "minimum": 0,
+          "title": "Trim Start Us",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "shot_id",
+        "scene_id",
+        "scene_timeline_revision",
+        "order_index",
+        "global_start_us",
+        "global_end_us",
+        "duration_us",
+        "trim_start_us",
+        "frame_count"
+      ],
+      "title": "ExportShotPlan",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "audio_channels": {
+      "default": 2,
+      "maximum": 2,
+      "minimum": 1,
+      "title": "Audio Channels",
+      "type": "integer"
+    },
+    "audio_sample_rate": {
+      "default": 48000,
+      "exclusiveMinimum": 0,
+      "title": "Audio Sample Rate",
+      "type": "integer"
+    },
+    "can_export": {
+      "title": "Can Export",
+      "type": "boolean"
+    },
+    "encoder_summary": {
+      "$ref": "#/$defs/ExportEncoderSummary"
+    },
+    "estimated_video_bytes_uncompressed_per_frame": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Estimated Video Bytes Uncompressed Per Frame",
+      "type": "integer"
+    },
+    "fps_den": {
+      "default": 1,
+      "exclusiveMinimum": 0,
+      "title": "Fps Den",
+      "type": "integer"
+    },
+    "fps_num": {
+      "default": 30,
+      "exclusiveMinimum": 0,
+      "title": "Fps Num",
+      "type": "integer"
+    },
+    "free_disk_bytes": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Free Disk Bytes"
+    },
+    "height": {
+      "default": 1080,
+      "exclusiveMinimum": 0,
+      "title": "Height",
+      "type": "integer"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/ExportPreflightIssue"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "shot_plans": {
+      "items": {
+        "$ref": "#/$defs/ExportShotPlan"
+      },
+      "title": "Shot Plans",
+      "type": "array"
+    },
+    "suggested_output_dir": {
+      "default": "",
+      "title": "Suggested Output Dir",
+      "type": "string"
+    },
+    "total_duration_us": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Total Duration Us",
+      "type": "integer"
+    },
+    "total_frames": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Total Frames",
+      "type": "integer"
+    },
+    "width": {
+      "default": 1920,
+      "exclusiveMinimum": 0,
+      "title": "Width",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "can_export"
+  ],
+  "title": "ExportPreflightReport",
+  "type": "object"
+}

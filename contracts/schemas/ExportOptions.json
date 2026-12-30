@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "burn_subtitles": {
+      "default": true,
+      "title": "Burn Subtitles",
+      "type": "boolean"
+    },
+    "crf": {
+      "default": 23,
+      "maximum": 51,
+      "minimum": 0,
+      "title": "Crf",
+      "type": "integer"
+    },
+    "filename": {
+      "maxLength": 120,
+      "minLength": 1,
+      "title": "Filename",
+      "type": "string"
+    },
+    "height": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 2160,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Height"
+    },
+    "include_audio": {
+      "default": true,
+      "title": "Include Audio",
+      "type": "boolean"
+    },
+    "output_dir": {
+      "maxLength": 900,
+      "minLength": 1,
+      "title": "Output Dir",
+      "type": "string"
+    },
+    "overwrite_existing": {
+      "default": false,
+      "title": "Overwrite Existing",
+      "type": "boolean"
+    },
+    "preferred_encoder": {
+      "anyOf": [
+        {
+          "enum": [
+            "auto",
+            "libx264",
+            "h264_nvenc",
+            "h264_qsv",
+            "h264_amf"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Preferred Encoder"
+    },
+    "video_encoder_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "auto",
+            "cpu",
+            "hardware"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Video Encoder Mode"
+    },
+    "width": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "maximum": 3840,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Width"
+    }
+  },
+  "required": [
+    "output_dir",
+    "filename"
+  ],
+  "title": "ExportOptions",
+  "type": "object"
+}

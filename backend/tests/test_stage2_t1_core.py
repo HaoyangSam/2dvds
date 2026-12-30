@@ -273,7 +273,7 @@ def test_project_service_initializes_db_version_3_and_character_dirs(tmp_path: P
     proj = tmp_path / "p2_t1"
     opened = svc.create_project(CreateProjectRequest(directory=str(proj), name="阶段2迁移验证"))
     assert opened.db_schema_version == LATEST_PROJECT_DB_VERSION and opened.project.schema_version == 1
-    assert LATEST_PROJECT_DB_VERSION == 6
+    assert LATEST_PROJECT_DB_VERSION == 7
     assert (proj / "characters").is_dir() and (proj / "assets" / "characters" / "parts").is_dir()
     with closing(open_connection(proj / DB_FILENAME)) as conn:
         assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == LATEST_PROJECT_DB_VERSION

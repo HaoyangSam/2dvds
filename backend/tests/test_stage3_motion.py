@@ -608,7 +608,7 @@ def test_full_lifecycle_five_tables_exact_restore_and_v3_backup_migration_and_sa
             refs_after = conn.execute("SELECT source_type, source_id, target_asset_id, target_asset_revision, ref_role FROM asset_references ORDER BY 1,2,3,4,5").fetchall()
             assert [tuple(r) for r in refs_after] == [tuple(r) for r in refs_before]
             db_ver = conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-            assert db_ver == 6
+            assert db_ver == 7
 
         # JSON 与 DB 一致，幽灵场景 JSON 被隔离
         assert json.loads((proj_dir / "scenes" / f"{sid}.json").read_text(encoding="utf-8"))["data"]["name"] == "时间轴场景"
@@ -669,7 +669,7 @@ def test_full_lifecycle_five_tables_exact_restore_and_v3_backup_migration_and_sa
         rr3 = client.post("/api/v1/projects/restore", json={"backup_id": "backup_manual_v3_fixture", "confirm": True})
         assert rr3.status_code == 200, rr3.text
         with closing(open_connection(proj_dir / DB_FILENAME)) as conn:
-            assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 6
+            assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 7
             assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
             assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert client.get(f"/api/v1/projects/{pid}/scenes").status_code == 200

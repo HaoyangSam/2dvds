@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "audio_codec": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Audio Codec"
+    },
+    "container_duration_us": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Container Duration Us"
+    },
+    "decode_self_check_passed": {
+      "default": false,
+      "title": "Decode Self Check Passed",
+      "type": "boolean"
+    },
+    "exists": {
+      "title": "Exists",
+      "type": "boolean"
+    },
+    "expected_duration_us": {
+      "minimum": 0,
+      "title": "Expected Duration Us",
+      "type": "integer"
+    },
+    "export_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+      "title": "Export Id",
+      "type": "string"
+    },
+    "height": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Height"
+    },
+    "message": {
+      "default": "",
+      "title": "Message",
+      "type": "string"
+    },
+    "sha256_actual": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sha256 Actual"
+    },
+    "sha256_matches": {
+      "title": "Sha256 Matches",
+      "type": "boolean"
+    },
+    "video_codec": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Video Codec"
+    },
+    "width": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Width"
+    }
+  },
+  "required": [
+    "export_id",
+    "exists",
+    "sha256_matches",
+    "expected_duration_us"
+  ],
+  "title": "ExportVerifyResult",
+  "type": "object"
+}

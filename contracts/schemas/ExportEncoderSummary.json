@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "ffmpeg_path": {
+      "default": "",
+      "title": "Ffmpeg Path",
+      "type": "string"
+    },
+    "ffmpeg_version": {
+      "default": "",
+      "title": "Ffmpeg Version",
+      "type": "string"
+    },
+    "listed_hardware_encoders": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Listed Hardware Encoders",
+      "type": "array"
+    },
+    "selected_encoder": {
+      "default": "libx264",
+      "title": "Selected Encoder",
+      "type": "string"
+    },
+    "self_check_passed_encoders": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Self Check Passed Encoders",
+      "type": "array"
+    },
+    "used_fallback": {
+      "default": false,
+      "title": "Used Fallback",
+      "type": "boolean"
+    }
+  },
+  "title": "ExportEncoderSummary",
+  "type": "object"
+}

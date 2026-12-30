@@ -125,7 +125,7 @@ def test_legacy_0001_upgrade_requires_confirm_preserves_revision_and_rolls_back(
 
     bad_migs_dir = tmp_path / "migs_with_bad_0007"
     shutil.copytree(PROJECT_MIGRATIONS_DIR, bad_migs_dir)
-    (bad_migs_dir / "0007_fault_injection.sql").write_text(
+    (bad_migs_dir / f"{int(max(f.name[:4] for f in bad_migs_dir.glob('*.sql'))) + 1:04d}_fault_injection.sql").write_text(
         "CREATE TABLE partial_junk_table (id INTEGER NOT NULL);\n"
         "INSERT INTO table_that_does_not_exist_xyz VALUES (1);\n",
         encoding="utf-8",

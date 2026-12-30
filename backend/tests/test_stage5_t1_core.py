@@ -158,20 +158,20 @@ def _make_mp3_vbr_frames(rate_indices: list[int], sr_idx: int = 0, mode: int = 0
 
 
 def test_0006_fresh_db_v6_tables_constraints_and_component_viseme_column(tmp_path: Path) -> None:
-    assert LATEST_PROJECT_DB_VERSION == 6
+    assert LATEST_PROJECT_DB_VERSION == 7
     cfg = AppConfig(dvds_home=str(tmp_path / "isolated_home"), enable_file_logging=False)
     app = create_app(config=cfg)
     with TestClient(app) as client:
         r = client.post("/api/v1/projects", json={"directory": str(tmp_path / "proj"), "name": "音频迁移测试"})
         assert r.status_code == 200, r.text
         body = r.json()
-        assert body["db_schema_version"] == 6
+        assert body["db_schema_version"] == 7
         db_path = tmp_path / "proj" / "project.sqlite3"
         assert body["project"]["schema_version"] == 1
     # 项目关闭后只读独立连接检查结构
     with closing(sqlite3.connect(str(db_path))) as conn:
         conn.execute("PRAGMA foreign_keys = ON")
-        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 6
+        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 7
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert {"scene_audio_tracks", "scene_audio_clips"} <= tables
         cols_cc = {r[1] for r in conn.execute("PRAGMA table_info(character_components)")}
@@ -208,9 +208,9 @@ def test_v5_to_v6_migration_preserves_existing_rows_and_viseme_null(tmp_path: Pa
             (chid, chid, now, now),
         )
         conn.commit()
-        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 6
-        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 6  # 幂等
-        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 6
+        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 7
+        assert apply_migrations(conn, PROJECT_MIGRATIONS_DIR) == 7  # 幂等
+        assert current_db_version(conn, PROJECT_MIGRATIONS_DIR) == 7
         assert conn.execute("SELECT name FROM assets WHERE asset_id=?", (aid,)).fetchone()[0] == "a"
         assert list(conn.execute("PRAGMA foreign_key_check")) == []
     finally:
@@ -658,7 +658,7 @@ def test_a2_a3_v5_full_project_migration_backup_preserves_rows_and_fault_rollbac
         svc.open_project(proj_dir, allow_migration=False)
     assert ei.value.code == "PROJECT_MIGRATION_REQUIRED"
     opened = svc.open_project(proj_dir, allow_migration=True)
-    assert opened.db_schema_version == 6 and opened.migrated_from_db_version == 5
+    assert opened.db_schema_version == 7 and opened.migrated_from_db_version == 5
     assert opened.project.schema_version == 1
     svc.close_project()
 
@@ -675,7 +675,7 @@ def test_a2_a3_v5_full_project_migration_backup_preserves_rows_and_fault_rollbac
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
         assert list(conn.execute("PRAGMA foreign_key_check")) == []
         assert conn.execute("SELECT COUNT(*) FROM character_components WHERE viseme IS NOT NULL").fetchone()[0] == 0
-        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 6
+        assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0] == 7
         assert conn.execute("SELECT schema_version FROM project_meta").fetchone()[0] == 1
     proj_json = json.loads((proj_dir / "project.json").read_text(encoding="utf-8"))
     assert proj_json.get("schema_version", 1) == 1 or "project" in proj_json
@@ -683,7 +683,7 @@ def test_a2_a3_v5_full_project_migration_backup_preserves_rows_and_fault_rollbac
     # 3) A.3 v5 分支：追加 0007_fault_injection.sql 时 v5→v6 批整体回滚，之后可正式重开升级成功
     bad_migs = tmp_path / "migs_bad_0007"
     shutil.copytree(PROJECT_MIGRATIONS_DIR, bad_migs)
-    (bad_migs / "0007_fault_injection.sql").write_text(
+    (bad_migs / f"{int(max(f.name[:4] for f in bad_migs.glob('*.sql'))) + 1:04d}_fault_injection.sql").write_text(
         "CREATE TABLE partial_junk_table (id INTEGER NOT NULL);\n"
         "INSERT INTO table_that_does_not_exist_xyz VALUES (1);\n",
         encoding="utf-8",
@@ -718,6 +718,6 @@ def test_a2_a3_v5_full_project_migration_backup_preserves_rows_and_fault_rollbac
 
     svc_ok = ProjectService(AppConfig(dvds_home=str(tmp_path / "home_ok_after"), enable_file_logging=False))
     reopened = svc_ok.open_project(fault_proj_dir, allow_migration=True)
-    assert reopened.db_schema_version == 6 and reopened.migrated_from_db_version == 5
+    assert reopened.db_schema_version == 7 and reopened.migrated_from_db_version == 5
     svc_ok.close_project()
     assert _snap_tables(fault_proj_dir / DB_FILENAME) == before_snap
