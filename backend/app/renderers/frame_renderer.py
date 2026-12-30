@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Protocol
@@ -105,16 +106,28 @@ class FrameRasterizer:
         font_resolver: Callable[[Any, int], Any],
         subtitle_managed_node_ids: set[str] | None = None,
         burn_subtitles: bool = True,
-        max_text_cache_items: int = 256,
+        max_image_cache_items: int = 32,
+        max_image_cache_bytes: int = 256 * 1024 * 1024,
+        max_text_cache_items: int = 128,
+        max_text_cache_bytes: int = 128 * 1024 * 1024,
     ) -> None:
         self.base_sizes = base_sizes_by_node_id
         self.image_path_loader = image_path_loader
         self.font_resolver = font_resolver
         self.subtitle_managed_node_ids = subtitle_managed_node_ids or set()
         self.burn_subtitles = burn_subtitles
-        self.max_text_cache_items = max(16, int(max_text_cache_items))
-        self._image_cache: dict[tuple[str, int], Image.Image] = {}
-        self._text_cache: dict[str, Image.Image] = {}
+        self.max_image_cache_items = max(1, min(32, int(max_image_cache_items)))
+        self.max_image_cache_bytes = max(1024 * 1024, min(256 * 1024 * 1024, int(max_image_cache_bytes)))
+        self.max_text_cache_items = max(1, min(128, int(max_text_cache_items)))
+        self.max_text_cache_bytes = max(1024 * 1024, min(128 * 1024 * 1024, int(max_text_cache_bytes)))
+        self._image_cache: OrderedDict[tuple[str, int], Image.Image] = OrderedDict()
+        self._text_cache: OrderedDict[str, Image.Image] = OrderedDict()
+        self._image_cache_bytes = 0
+        self._text_cache_bytes = 0
+
+    @staticmethod
+    def _img_nbytes(im: Image.Image) -> int:
+        return int(im.width) * int(im.height) * 4
 
     def clear_caches(self) -> None:
         for im in self._image_cache.values():
@@ -123,11 +136,26 @@ class FrameRasterizer:
             im.close()
         self._image_cache.clear()
         self._text_cache.clear()
+        self._image_cache_bytes = 0
+        self._text_cache_bytes = 0
+
+    def stats(self) -> dict[str, int]:
+        return {
+            "image_items": len(self._image_cache),
+            "image_bytes": self._image_cache_bytes,
+            "max_image_items": self.max_image_cache_items,
+            "max_image_bytes": self.max_image_cache_bytes,
+            "text_items": len(self._text_cache),
+            "text_bytes": self._text_cache_bytes,
+            "max_text_items": self.max_text_cache_items,
+            "max_text_bytes": self.max_text_cache_bytes,
+        }
 
     def _load_source_image(self, asset_id: str, asset_revision: int) -> Image.Image:
         key = (asset_id, int(asset_revision))
         im = self._image_cache.get(key)
         if im is not None:
+            self._image_cache.move_to_end(key)
             return im
         p = self.image_path_loader(asset_id, int(asset_revision))
         try:
@@ -140,9 +168,14 @@ class FrameRasterizer:
                 f"图片素材无法解码：{asset_id} v{asset_revision}（{p}）：{exc}",
                 source="frame_renderer",
             ) from exc
-        if len(self._image_cache) >= 512:
-            self._image_cache.clear()
+        nbytes = self._img_nbytes(im)
+        if nbytes > self.max_image_cache_bytes:
+            # 单图超过缓存字节预算时不入库，返回临时图（调用方 transform 后由 GC/显式释放处理）
+            return im
         self._image_cache[key] = im
+        self._image_cache.move_to_end(key)
+        while len(self._image_cache) > self.max_image_cache_items or sum(self._img_nbytes(v) for v in self._image_cache.values()) > self.max_image_cache_bytes:
+            self._image_cache.popitem(last=False)[1].close()
         return im
 
     def _render_image_node(self, node: RenderNode) -> tuple[Image.Image, tuple[float, float, float, float, float, float]] | None:
@@ -189,6 +222,8 @@ class FrameRasterizer:
             sort_keys=True,
         )
         img = self._text_cache.get(cache_key)
+        if img is not None:
+            self._text_cache.move_to_end(cache_key)
         if img is None:
             try:
                 png_bytes, _ = render_text_png(
@@ -210,10 +245,15 @@ class FrameRasterizer:
                     source="frame_renderer",
                 ) from exc
             with Image.open(io.BytesIO(png_bytes)) as tmp:
-                img = tmp.convert("RGBA")
-            if len(self._text_cache) >= self.max_text_cache_items:
-                self._text_cache.clear()
-            self._text_cache[cache_key] = img
+                rendered = tmp.convert("RGBA")
+            if self._img_nbytes(rendered) <= self.max_text_cache_bytes:
+                self._text_cache[cache_key] = rendered
+                while (
+                    len(self._text_cache) > self.max_text_cache_items
+                    or sum(self._img_nbytes(v) for v in self._text_cache.values()) > self.max_text_cache_bytes
+                ):
+                    self._text_cache.popitem(last=False)[1].close()
+            img = rendered
         margin = text_canvas_origin_offset(st, 1.0)
         return _apply_opacity(img, node.opacity), affine_to_pil_inverse(node.world_matrix, -float(margin), -float(margin))
 

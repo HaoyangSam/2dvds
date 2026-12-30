@@ -491,3 +491,17 @@ def test_frame_rasterizer_black_mix_blends_toward_black() -> None:
     assert 120 <= hm <= 135, hm
     assert dark.getpixel((5, 5))[:3] == (0, 0, 0)
     r.clear_caches()
+
+
+def test_export_options_schema_invalid_crf_and_dimensions_422(env):
+    client, _app, _svc, pid, _tmp_path = env
+    # CRF 超出 0..51 或宽度为 0 触发 Pydantic Schema 直接 422
+    for bad in (
+        {"output_dir": "C:/Temp/dvds_t3_check", "filename": "bad_crf", "width": 640, "height": 360, "crf": 99},
+        {"output_dir": "C:/Temp/dvds_t3_check", "filename": "zero_w", "width": 0, "height": 360},
+        {"output_dir": "C:/Temp/dvds_t3_check", "filename": "neg_crf", "width": 640, "height": 360, "crf": -1},
+    ):
+        r = client.post(f"/api/v1/projects/{pid}/exports", json=bad)
+        assert r.status_code == 422, (bad, r.status_code, r.text)
+        rp = client.post(f"/api/v1/projects/{pid}/export/preflight", json=bad)
+        assert rp.status_code == 422, (bad, rp.status_code, rp.text)

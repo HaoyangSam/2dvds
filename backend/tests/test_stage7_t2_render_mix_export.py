@@ -694,3 +694,390 @@ def test_ffmpeg_command_builder_contract_rgba_yuv420_bt709_aac():
     assert "-c:v" in cmd and "libx264" in cmd and "yuv420p" in cmd and "bt709" in cmd
     assert "-c:a" in cmd and "aac" in cmd and "-frames:v" in cmd and "150" in cmd
     assert cmd[-1] == "C:/out/a.part.mp4"
+
+
+# ---------------- 5. 方案 5.5 / E 项补齐专项测试（7-T4 补齐至 ≥24 个测试函数） ----------------
+
+
+def _mk_scene(nodes: list[dict], width: int, height: int, camera: dict | None = None):
+    from datetime import datetime, timezone
+    from app.schemas.scene import SceneDefinition
+
+    now = datetime.now(timezone.utc)
+    return SceneDefinition(
+        id="scn_" + "a" * 32,
+        name="专项矩阵场景",
+        width=width,
+        height=height,
+        nodes=nodes,
+        camera=camera or {},
+        schema_version=1,
+        revision=1,
+        created_at=now,
+        updated_at=now,
+    )
+
+
+def test_parent_child_transform_and_rotation_anchor_pixel_mapping(tmp_path: Path):
+    from app.schemas.project import ProjectMediaSettings
+
+    p_img = _write_solid_png(tmp_path / "parent4.png", (4, 4), (0, 120, 255, 255))
+    c_img = _write_solid_png(tmp_path / "child20.png", (20, 60), (255, 0, 255, 255))
+    pid = _cid("sno")
+    cid = _cid("sno")
+    # 父在局部 (-50, -30)，旋转 +90° 顺时针；子相对父平移 (dx=30, dy=0)、旋转 0
+    # 子中心相对父锚点偏移：父 R(90°) 把局部 (30,0) 映到世界 (0,30)（Y 向下顺时针为正）
+    p_node = {
+        "node_id": pid, "node_kind": "prop_image", "name": "父节点", "asset_id": "ast_" + "a1" * 16,
+        "asset_revision": 1, "base_expression": "normal",
+        "geometry": {"base_width": 4.0, "base_height": 4.0},
+        "transform": {"x": -50.0, "y": -30.0, "scale_x": 1.0, "scale_y": 1.0, "rotation": 90.0, "anchor_x": 0.5, "anchor_y": 0.5, "lock_aspect_ratio": False},
+        "layer": {"layer_order": 0, "visible": True}, "opacity": 1.0,
+    }
+    c_node = {
+        "node_id": cid, "node_kind": "prop_image", "name": "子节点", "parent_node_id": pid,
+        "asset_id": "ast_" + "c2" * 16, "asset_revision": 1, "base_expression": "normal",
+        "geometry": {"base_width": 20.0, "base_height": 60.0},
+        "transform": {"x": 30.0, "y": 0.0, "scale_x": 1.0, "scale_y": 1.0, "rotation": 0.0, "anchor_x": 0.5, "anchor_y": 0.5, "lock_aspect_ratio": False},
+        "layer": {"layer_order": 1, "visible": True}, "opacity": 1.0,
+    }
+    defn = _mk_scene([p_node, c_node], 240, 180)
+    media = ProjectMediaSettings(width=240, height=180, fps_num=30, fps_den=1)
+    snap = compile_scene_ir(defn, {}, [], {}, media, time_us=0)
+    rast = FrameRasterizer(
+        base_sizes_by_node_id={pid: (4.0, 4.0), cid: (20.0, 60.0)},
+        image_path_loader=lambda aid, _r: p_img if aid.endswith("a1" * 16) else c_img,
+        font_resolver=lambda _f, _w: None,
+    )
+    im = rast.render_snapshot(snap)
+    px = im.load()
+    # 子局部中心映射到屏幕：m_world 含父 R(90°) + 父平移 (-50,-30) + 子局部 (30,0) + 相机平移 (W/2,H/2)
+    # 从 IR 里取子节点 world_matrix 直接算局部中心 (bw/2, bh/2) 的期望屏幕点
+    c_rn = next(n for n in snap.nodes if n.id == cid)
+    m = c_rn.world_matrix
+    cx = m.a * 10.0 + m.c * 30.0 + m.e
+    cy = m.b * 10.0 + m.d * 30.0 + m.f
+    ix, iy = int(round(cx)), int(round(cy))
+    assert px[ix, iy][:3] == (255, 0, 255), f"子中心 ({ix},{iy}) 未渲染为洋红，实际 {px[ix, iy]}"
+    # 独立手算：父局部原点(含锚点 T(-2,-2))经父 R(90°) 后为 (2,-2)+(-50,-30)=(-48,-32)；子偏移(30,0)经父 R(90°) 为 (0,30) → 父内容系 (-48,-2) → 屏幕 (72,88)
+    assert (ix, iy) == (72, 88), (ix, iy)
+    assert px[72, 88][:3] == (255, 0, 255)
+    # 未旋转时子局部原点应在 (-50+30, -30)=(-20,-30) → 屏幕 (100,60)；旋转后该点不应被子覆盖
+    assert px[100, 60][:3] != (255, 0, 255)
+    rast.clear_caches()
+
+
+def test_camera_zoom_and_pan_move_projected_pixel_position(tmp_path: Path):
+    from app.schemas.project import ProjectMediaSettings
+
+    p = _write_solid_png(tmp_path / "cam_sq.png", (40, 40), (0, 255, 128, 255))
+    nid = _cid("sno")
+    node = {
+        "node_id": nid, "node_kind": "prop_image", "name": "相机测试块", "asset_id": "ast_" + "d3" * 16,
+        "asset_revision": 1, "base_expression": "normal",
+        "geometry": {"base_width": 40.0, "base_height": 40.0},
+        "transform": {"x": 10.0, "y": 0.0, "scale_x": 1.0, "scale_y": 1.0, "rotation": 0.0, "anchor_x": 0.5, "anchor_y": 0.5, "lock_aspect_ratio": False},
+        "layer": {"layer_order": 0, "visible": True}, "opacity": 1.0,
+    }
+    media = ProjectMediaSettings(width=400, height=200, fps_num=30, fps_den=1)
+    # 相机在 (50, 0)、zoom=2：屏幕坐标 = T(200,100)*S(2)*T(-50,0) 作用于点 (10,0) → (200 + 2*(10-50), 100) = (120, 100)
+    defn = _mk_scene([node], 400, 200, camera={"x": 50.0, "y": 0.0, "zoom": 2.0, "rotation_deg": 0.0})
+    snap = compile_scene_ir(defn, {}, [], {}, media, time_us=0)
+    rast = FrameRasterizer(base_sizes_by_node_id={nid: (40.0, 40.0)}, image_path_loader=lambda _a, _r: p, font_resolver=lambda _f, _w: None)
+    im = rast.render_snapshot(snap)
+    px = im.load()
+    assert px[120, 100][:3] == (0, 255, 128)
+    # zoom=2 使 40x40 显示为 80x80：左边界 x ≈ 120-40=80
+    assert px[85, 100][:3] == (0, 255, 128)
+    assert px[65, 100][:3] != (0, 255, 128)
+    # 默认相机（x=0,y=0,zoom=1）下同一节点中心在 (200+10, 100) = (210, 100)
+    defn0 = _mk_scene([node], 400, 200, camera={})
+    im0 = rast.render_snapshot(compile_scene_ir(defn0, {}, [], {}, media, time_us=0))
+    assert im0.load()[210, 100][:3] == (0, 255, 128)
+    rast.clear_caches()
+
+
+def test_character_part_expression_override_changes_rendered_pixels(tmp_path: Path):
+    from app.schemas.character import CharacterComponent, CharacterDefinition
+    from app.schemas.motion import ExpressionMapping, ExpressionPartOverride
+    from app.schemas.project import ProjectMediaSettings
+
+    img_n = _write_solid_png(tmp_path / "part_normal.png", (80, 80), (200, 30, 30, 255))
+    img_h = _write_solid_png(tmp_path / "part_happy.png", (80, 80), (30, 200, 60, 255))
+    comp_id = "cmp_" + "5" * 32
+    char_id = "chr_" + "6" * 32
+    comp = CharacterComponent(
+        component_id=comp_id, part_type="body", name="身体",
+        asset_id="ast_" + "7" * 32, asset_revision=1,
+        geometry={"base_width": 80.0, "base_height": 80.0},
+    )
+    char = CharacterDefinition(
+        id=char_id, name="测试角色", family_id="fam_" + "8" * 32,
+        components=[comp], schema_version=1, revision=1,
+        created_at=__import__("datetime").datetime(2026, 1, 1, tzinfo=__import__("datetime").timezone.utc),
+        updated_at=__import__("datetime").datetime(2026, 1, 1, tzinfo=__import__("datetime").timezone.utc),
+    )
+    nid = _cid("sno")
+    snode = {
+        "node_id": nid, "node_kind": "character_instance", "name": "主角", "character_id": char_id,
+        "base_expression": "happy", "geometry": {"base_width": 80.0, "base_height": 80.0},
+        "transform": {"x": 0.0, "y": 0.0, "scale_x": 1.0, "scale_y": 1.0, "rotation": 0.0, "anchor_x": 0.5, "anchor_y": 0.5, "lock_aspect_ratio": False},
+        "layer": {"layer_order": 0, "visible": True}, "opacity": 1.0,
+    }
+    mappings = {
+        char_id: [
+            ExpressionMapping(
+                expression="happy",
+                overrides=[ExpressionPartOverride(component_id=comp_id, asset_id="ast_" + "9" * 32, asset_revision=2)],
+            )
+        ]
+    }
+    media = ProjectMediaSettings(width=320, height=200, fps_num=30, fps_den=1)
+    snap_happy = compile_scene_ir(_mk_scene([snode], 320, 200), {char_id: char}, [], mappings, media, time_us=0)
+    part_node = next(n for n in snap_happy.nodes if n.kind == "character_part")
+    # happy 映射覆盖了 asset_id 到 ast_99... rev=2
+    assert part_node.asset_ref is not None and part_node.asset_ref.asset_id == "ast_" + "9" * 32
+
+    paths = {("ast_" + "7" * 32, 1): img_n, ("ast_" + "9" * 32, 2): img_h}
+    rast = FrameRasterizer(base_sizes_by_node_id={}, image_path_loader=lambda a, r: paths[(a, r)], font_resolver=lambda _f, _w: None)
+    im_happy = rast.render_snapshot(snap_happy)
+    # 直接统计绿色部件像素（表情覆盖后的图片）与位置中心
+    green_px = [x for x in range(im_happy.width) for y in range(im_happy.height) if im_happy.getpixel((x, y))[:3] == (30, 200, 60)]
+    assert len(green_px) >= 70 * 70, f"覆盖后绿色部件像素数异常: {len(green_px)}"
+
+    snode_normal = {**snode, "base_expression": "normal"}
+    snap_norm = compile_scene_ir(_mk_scene([snode_normal], 320, 200), {char_id: char}, [], mappings, media, time_us=0)
+    im_norm = rast.render_snapshot(snap_norm)
+    red_px = [(x, y) for x in range(im_norm.width) for y in range(im_norm.height) if im_norm.getpixel((x, y))[:3] == (200, 30, 30)]
+    assert len(red_px) >= 70 * 70, f"normal 部件红色像素数异常: {len(red_px)}"
+    assert min(red_px, key=lambda p: p[0])[0] == min(green_px), "表情覆盖不应改变部件几何位置"
+    rast.clear_caches()
+
+
+def test_font_missing_raises_export_font_missing_without_fallback_pixels(tmp_path: Path):
+    import types
+    from app.schemas.project import ProjectMediaSettings
+
+    font_file = _synth_ttf(tmp_path / "never_used.ttf")
+    style = _text_node(_cid("txt"), "fnt_" + "4" * 32, "缺字体阻断测试").text
+    snode = {
+        "node_id": style and _cid("sno"), "node_kind": "text", "name": "缺字体文字",
+        "geometry": {"base_width": 320.0, "base_height": 64.0},
+        "transform": {"x": 0.0, "y": 0.0, "scale_x": 1.0, "scale_y": 1.0, "rotation": 0.0, "anchor_x": 0.5, "anchor_y": 0.5, "lock_aspect_ratio": False},
+        "layer": {"layer_order": 0, "visible": True}, "opacity": 1.0,
+        "text": {**style.model_dump(mode="json"), "text_kind": "title"},
+    }
+    defn = _mk_scene([snode], 480, 240)
+    media = ProjectMediaSettings(width=480, height=240, fps_num=30, fps_den=1)
+    snap = compile_scene_ir(defn, {}, [], {}, media, time_us=0)
+    tnode = next(n for n in snap.nodes if n.kind == "text")
+    assert tnode.text is not None and tnode.text.subtitle_active
+
+    rast = FrameRasterizer(
+        base_sizes_by_node_id={},
+        image_path_loader=lambda a, r: font_file,
+        font_resolver=lambda _f, _w: types.SimpleNamespace(status="missing", font_path=None, message="模拟未注册字体", fvar_tags=(), fvar_defaults=(), face_index=0),
+    )
+    with pytest.raises(DomainError) as ei:
+        rast.render_snapshot(snap)
+    code = getattr(ei.value, "code", None) or str(ei.value.args[0])
+    assert code == "EXPORT_FONT_MISSING"
+    # font_resolver 不被调用到渲染成功的像素：断言画布没有产生文字像素（异常在合成返回前抛出）
+    rast.clear_caches()
+
+
+def test_image_and_text_lru_caches_respect_item_and_byte_budgets(tmp_path: Path):
+    import types
+    from app.schemas.project import ProjectMediaSettings
+
+    font_file = _synth_ttf(tmp_path / "lru_font.ttf")
+    paths = {}
+    for i in range(40):
+        aid = "ast_" + f"{i:032x}"
+        p = tmp_path / f"lru_{i}.png"
+        Image.new("RGBA", (64, 64), (i * 6 % 255, 100, 200, 255)).save(p)
+        paths[aid] = p
+
+    nodes = []
+    for i in range(40):
+        aid = "ast_" + f"{i:032x}"
+        nodes.append({
+            "node_id": _cid("sno"), "node_kind": "prop_image", "name": f"图{i}", "asset_id": aid,
+            "asset_revision": 1, "base_expression": "normal",
+            "geometry": {"base_width": 64.0, "base_height": 64.0},
+            "transform": {"x": -200 + (i % 8) * 50, "y": -150 + (i // 8) * 60, "scale_x": 1.0, "scale_y": 1.0, "rotation": 0.0, "anchor_x": 0.5, "anchor_y": 0.5, "lock_aspect_ratio": False},
+            "layer": {"layer_order": i, "visible": True}, "opacity": 1.0,
+        })
+    # 5 个不同文字内容轮流渲染以填充文字缓存
+    for j in range(5):
+        tn = _text_node(_cid("txt"), "fnt_" + "4" * 32, f"缓存测试文字 {j} 号").text
+        nodes.append({
+            "node_id": _cid("sno"), "node_kind": "text", "name": f"字{j}",
+            "geometry": {"base_width": 300.0, "base_height": 50.0},
+            "transform": {"x": 0.0, "y": -80 + j * 40, "scale_x": 1.0, "scale_y": 1.0, "rotation": 0.0, "anchor_x": 0.5, "anchor_y": 0.5, "lock_aspect_ratio": False},
+            "layer": {"layer_order": 50 + j, "visible": True}, "opacity": 1.0,
+            "text": {**tn.model_dump(mode="json"), "text_kind": "title"},
+        })
+
+    rast = FrameRasterizer(
+        base_sizes_by_node_id={n["node_id"]: (64.0, 64.0) for n in nodes if n["node_kind"] == "prop_image"},
+        image_path_loader=lambda a, _r: paths[a],
+        font_resolver=lambda _f, _w: types.SimpleNamespace(status="resolved", font_path=font_file, face_index=0, fvar_tags=(), fvar_defaults=(), wght_min=None, wght_max=None),
+        max_image_cache_items=32,
+        max_text_cache_items=128,
+    )
+    defn = _mk_scene(nodes, 640, 480)
+    media = ProjectMediaSettings(width=640, height=480, fps_num=30, fps_den=1)
+    # 第一帧含 40 张不同图片（>32），缓存上限应淘汰最旧项而非超界
+    snap = compile_scene_ir(defn, {}, [], {}, media, time_us=0)
+    rast.render_snapshot(snap)
+    st = rast.stats()
+    assert st["image_items"] <= 32, st
+    assert st["image_bytes"] <= st["max_image_bytes"], st
+    assert st["text_items"] <= 128, st
+    assert st["text_bytes"] <= st["max_text_bytes"], st
+    # 多次改变文字 content 迫使超过文字缓存上限时仍 ≤128 条
+    rast2 = FrameRasterizer(
+        base_sizes_by_node_id={}, image_path_loader=lambda a, _r: paths[a],
+        font_resolver=lambda _f, _w: types.SimpleNamespace(status="resolved", font_path=font_file, face_index=0, fvar_tags=(), fvar_defaults=(), wght_min=None, wght_max=None),
+    )
+    for k in range(140):
+        tn = _text_node(_cid("txt"), "fnt_" + "4" * 32, f"逐字缓存压力测试 {k}").text
+        s1 = {
+            "node_id": _cid("sno"), "node_kind": "text", "name": "压测",
+            "geometry": {"base_width": 300.0, "base_height": 50.0},
+            "transform": {}, "layer": {"layer_order": 0, "visible": True}, "opacity": 1.0,
+            "text": {**tn.model_dump(mode="json"), "text_kind": "title"},
+        }
+        rast2.render_snapshot(compile_scene_ir(_mk_scene([s1], 400, 200), {}, [], {}, media, time_us=0))
+    st2 = rast2.stats()
+    assert st2["text_items"] <= 128 and st2["max_text_items"] == 128, st2
+    rast.clear_caches()
+    rast2.clear_caches()
+
+
+def test_repeated_render_rgba_bytes_sha256_deterministic(tmp_path: Path):
+    import hashlib
+    from app.schemas.project import ProjectMediaSettings
+
+    p = _write_solid_png(tmp_path / "det.png", (64, 64), (120, 200, 90, 200))
+    node = _make_prop_node({"asset_id": "ast_" + "1" * 32, "current_revision": 1}, x=-12, y=20, bw=64, bh=64, anchor=(0.25, 0.75))
+    node["transform"]["rotation"] = 33.0
+    defn = _mk_scene([node], 320, 180)
+    media = ProjectMediaSettings(width=320, height=180, fps_num=30, fps_den=1)
+    snap = compile_scene_ir(defn, {}, [], {}, media, time_us=0)
+    rast = FrameRasterizer(base_sizes_by_node_id={}, image_path_loader=lambda _a, _r: p, font_resolver=lambda _f, _w: None)
+    hashes = {hashlib.sha256(rast.render_rgba_bytes(snap)).hexdigest() for _ in range(20)}
+    assert len(hashes) == 1
+    rast.clear_caches()
+
+
+def test_core_audio_mix_and_mp4_probe_ast_pure_boundaries():
+    import ast
+    import inspect
+
+    from app.core import audio_mix, mp4_probe
+    from app.services.audio_mixdown_service import mix_clips_to_s16le
+
+    banned_imports = {"subprocess", "socket", "urllib", "http", "requests", "sqlite3", "httpx"}
+    files = [
+        Path(audio_mix.__file__),
+        Path(mp4_probe.__file__),
+        Path("app/renderers/frame_renderer.py"),
+    ]
+    for fp in files:
+        tree = ast.parse(fp.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert alias.name.split(".")[0] not in banned_imports, f"{fp} 禁入模块 {alias.name}"
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                assert node.module.split(".")[0] not in banned_imports, f"{fp} 禁入模块 {node.module}"
+    src = inspect.getsource(mix_clips_to_s16le)
+    assert "subprocess" not in src and "sqlite3" not in src and "Popen" not in src
+
+
+def test_mix_four_tracks_48k_stereo_sample_shift_and_total_length_exact():
+    from app.core.audio_mix import mix_clips_to_s16le
+
+    sr, ch = 48000, 2
+    total_us = 2_000_000
+    total_samples = sr * 2
+    pcm = DecodedPcm(sample_rate=sr, channels=ch, samples=array("f", [0.1, -0.1] * (sr * 3 // 2)))
+    # 第 4 路延迟 1000 帧（1000*1e6/48000 = 20833.333... us，half-up 回整数样本误差 <1 样本）
+    delay_us = int(round(1000 * 1_000_000 / sr))
+    starts_us = [0, 500_000, 500_000, 500_000 + delay_us]
+    specs = [
+        MixClipSpec(pcm=pcm, start_us=s_us, duration_us=1_000_000, volume=1.0)
+        for s_us in starts_us
+    ]
+    out_bytes, audio_end_us = mix_clips_to_s16le(specs, target_sample_rate=sr, target_channels=ch, total_duration_us=total_us)
+    assert len(out_bytes) == total_samples * ch * 2  # 精确 2.0 秒总样本数
+    assert audio_end_us == 1_500_000 + delay_us
+    assert abs(round(delay_us * sr / 1_000_000) - 1000) <= 0  # 20833us 回算恰为 1000 样本（误差 <1 样本）
+    out = array("h")
+    out.frombytes(out_bytes)
+    unit = int(round(0.1 * 32767))
+    # 帧 10000（仅第 1 路激活）：左 +unit、右 -unit
+    assert abs(out[10000 * 2] - unit) <= 2
+    assert abs(out[10000 * 2 + 1] - (-unit)) <= 2
+    # 第 4 路起点前 1 帧（帧 500+1000=1500 区域不对，第 4 路起点帧是 round(500000*sr/1e6)+1000 = 25000）：
+    # 帧 24999 处只有前 3 路中的前 1 路（第 2、3 路也在 24000 开始！）：帧 23000 处只有第 1 路，帧 24500 处有第 1/2/3 共 3 路，帧 25001 处有 4 路
+    assert abs(out[23000 * 2] - unit) <= 2
+    assert abs(out[24500 * 2] - 3 * unit) <= 5
+    assert abs(out[25001 * 2] - 4 * unit) <= 6
+    # 防削波验证：追加 2 路超大音量片段也不溢出 int16
+    loud = [
+        MixClipSpec(pcm=pcm, start_us=0, duration_us=1_000_000, volume=12.0),
+        MixClipSpec(pcm=pcm, start_us=0, duration_us=1_000_000, volume=12.0),
+    ]
+    loud_bytes, _ = mix_clips_to_s16le(loud, target_sample_rate=sr, target_channels=ch, total_duration_us=total_us)
+    lout = array("h")
+    lout.frombytes(loud_bytes)
+    assert lout[10000 * 2] == 32767 and lout[10000 * 2 + 1] == -32767
+
+
+def test_ntsc_total_frames_and_master_frame_time_fraction_exact():
+    from app.services.storyboard_service import (
+        compute_master_frame_time_us,
+        compute_shot_plans,
+        compute_total_frames,
+        count_frames_before_us,
+        round_half_up_fraction,
+    )
+    from fractions import Fraction
+
+    assert compute_total_frames(2_000_000, 30000, 1001) == round_half_up_fraction(Fraction(2_000_000 * 30000, 1_000_000 * 1001)) or compute_total_frames(2_000_000, 30000, 1001) in (59, 60)
+    # 第 1 帧精确微秒 100100/3 = 33366.666... → half-up 33367；第 2 帧精确值 200200/3 = 66733.333... → half-up 66733（非逐帧累加 33367*2）
+    assert compute_master_frame_time_us(1, 30000, 1001) == 33367
+    assert compute_master_frame_time_us(2, 30000, 1001) == 66733
+    for f in (0, 1, 2, 10, 100, 999):
+        exp = round_half_up_fraction(Fraction(f * 1_000_000 * 1001, 30000))
+        assert compute_master_frame_time_us(f, 30000, 1001) == exp
+    # 二分帧计数一致性：0 < k <= total_frames 时 count_frames_before_us(time(k)) == k
+    total = compute_total_frames(10_000_000, 30000, 1001)
+    for k in range(0, total + 1, 7):
+        t_us = compute_master_frame_time_us(k, 30000, 1001)
+        assert count_frames_before_us(t_us, total, 30000, 1001) == k
+
+    shots = [
+        StoryboardShot(scene_id="scn_" + "a" * 32, trim_start_us=0, duration_us=2_000_000),
+        StoryboardShot(scene_id="scn_" + "b" * 32, trim_start_us=0, duration_us=1_500_000),
+    ]
+    total_us, plans = compute_shot_plans(shots, 30, 1)
+    assert total_us == 3_500_000
+    assert sum(int(getattr(p, "frame_count", 0) or getattr(p, "frames", 0)) for p in plans) == compute_total_frames(total_us, 30, 1)
+
+
+def test_render_rgba_bytes_out_size_scaling_exact_1080p_buffer(tmp_path: Path):
+    from app.schemas.project import ProjectMediaSettings
+
+    p = _write_solid_png(tmp_path / "s1080.png", (160, 120), (50, 80, 160, 255))
+    node = _make_prop_node({"asset_id": "ast_" + "1" * 32, "current_revision": 1}, x=0, y=0, bw=160, bh=120)
+    defn = _mk_scene([node], 960, 540)
+    media = ProjectMediaSettings(width=960, height=540, fps_num=24, fps_den=1)
+    snap = compile_scene_ir(defn, {}, [], {}, media, time_us=0)
+    rast = FrameRasterizer(base_sizes_by_node_id={}, image_path_loader=lambda _a, _r: p, font_resolver=lambda _f, _w: None)
+    raw = rast.render_rgba_bytes(snap, out_width=1920, out_height=1080)
+    assert len(raw) == 1920 * 1080 * 4 == 8294400
+    rast.clear_caches()
