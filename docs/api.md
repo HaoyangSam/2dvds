@@ -350,3 +350,54 @@
 
 ### 阶段 5 TTS / 强制对齐接口回归说明
 `GET /api/v1/audio-adapters`、`POST /api/v1/audio-adapters/tts`、`POST /api/v1/audio-adapters/alignment` 代码零改动，仍默认 `enabled=false`，调用禁用执行器返回 503 `MODEL_FEATURE_NOT_CONFIGURED`；模型配置面板只读调用 `GET /api/v1/audio-adapters` 展示状态。
+
+## 阶段 7 API 增量（视频制作：FFmpeg 自检、分镜、预检、导出、取消与核验）
+
+全部 12 个路由定义在 `backend/app/api/v1/video_export.py`（前缀 `/api/v1`），模型定义在 `backend/app/schemas/video_export.py`。所有项目路由先校验当前打开项目的 `project_id` 与路径参数一致（不一致或项目未打开由既有会话检查拒绝）。业务 Schema 字段非法（如 `width` 为奇数、相对路径 `output_dir`、`filename` 含 `../` 路径穿越、`width>3840`/`height>2160`）在 Pydantic/Schema 层直接返回 **422**（FastAPI 校验错误格式）；通过 Schema 但预检业务不通过时，`preflight` 返回 **HTTP 200** `can_export=false`，`start` 返回 **422 `EXPORT_PREFLIGHT_FAILED`**。
+
+### 12 个路由清单
+
+| 方法 | 路径 | 请求体 / 参数 | 响应 `response_model` | 关键语义 |
+|---|---|---|---|---|
+| `GET` | `/api/v1/system/ffmpeg-config` | 无 | `FfmpegMachineConfig` | 读取 `app.db` KV `machine_ffmpeg_config` 中保存的机器级 FFmpeg 路径配置 |
+| `PUT` | `/api/v1/system/ffmpeg-config` | `FfmpegMachineConfig` | `FfmpegMachineConfig` | 保存机器级 FFmpeg 路径（仅存 `app.db` KV，不触碰项目库，校验路径形态） |
+| `GET` | `/api/v1/system/ffmpeg-candidates` | Query `dir`（可选，≤900 字符） | `FfmpegCandidatesResponse` | 列候选路径（`app_settings`、`env:DVDS_FFMPEG_PATH`、`PATH`、`user_directory` 四来源）；**只查不存、不执行自检** |
+| `POST` | `/api/v1/system/ffmpeg-probe` | `FfmpegProbeRequest \| null`（`ffmpeg_path` 可选、`video_encoder_mode` 可选） | `FfmpegCapabilityReport` | 真实运行 `ffmpeg -version` / `-encoders` / `-decoders` 与 4 编码器 1 帧试编码自检（`use_cache=False`），返回 `probes` 与 `selection`（`EncoderSelectionDecision`） |
+| `GET` | `/api/v1/projects/{project_id}/storyboard` | Path `project_id` | `StoryboardView` | 返回已保存分镜（`revision`、`shots` 数组及钉住的 `scene_timeline_revision`、更新时间） |
+| `POST` | `/api/v1/projects/{project_id}/storyboard/save` | `SaveStoryboardRequest`（`base_revision`、`shots[]`、`command_id` 等） | `SaveStoryboardResult` | 保存分镜草稿：`committed`、`idempotent_replay`、`revision`、`storyboard`、`warnings`；服务端钉住当前场景时间轴 revision；乐观锁冲突 409 |
+| `POST` | `/api/v1/projects/{project_id}/export/preflight` | `ExportOptions` | `ExportPreflightReport` | **只读零写库**预检。业务不通过仍返回 **200** `can_export=false` + `issues`；通过返回 `can_export=true`、`total_frames`、`total_duration_us`、`suggested_output_dir` 与编码器决策摘要 |
+| `POST` | `/api/v1/projects/{project_id}/exports` | `ExportOptions` | `ExportJobView` | 创建并后台启动导出任务（内部再次跑预检，预检不通过抛 **422 `EXPORT_PREFLIGHT_FAILED`**；已有 `pending/running` 任务抛 **409 `EXPORT_JOB_RUNNING`**） |
+| `GET` | `/api/v1/projects/{project_id}/exports` | Query `limit`、`offset` | `ExportJobListResponse` | 分页查询 `export_jobs` 账本（`items` + `total`），按 `created_at DESC, export_id DESC` 排序 |
+| `GET` | `/api/v1/projects/{project_id}/exports/{export_id}` | Path `export_id` | `ExportJobView` | 单任务状态/进度（`encoded_frames`/`total_frames`）、编码器与 `used_fallback`、时长、sha256、`attempts` 等；不存在 404 |
+| `POST` | `/api/v1/projects/{project_id}/exports/{export_id}/cancel` | Path `export_id` | `ExportJobView` | 请求取消任务；终态任务取消返回 **409 `EXPORT_NOT_RUNNING`**（已终态/重复取消按实现码处理） |
+| `POST` | `/api/v1/projects/{project_id}/exports/{export_id}/verify` | Path `export_id` | `ExportVerifyResult` | 对账本记录的文件重算 sha256、MP4 box 解析与全片解码自检；**文件被删或被篡改也返回 HTTP 200**，在响应字段 `sha256_matches` / `decode_self_check_passed`（界面展示 `decode_ok`）中如实标 `false` |
+
+`ExportOptions` 字段：`output_dir`（必填绝对路径，禁止项目源目录内与盘符根）、`filename`（可不带 `.mp4`，服务端规范化补全）、`width`/`height`（正偶数且 ≤3840/≤2160，或 null 用项目尺寸）、`crf`（0..51）、`include_audio`（默认 true）、`burn_subtitles`（默认 true）、`overwrite_existing`（默认 false）、`video_encoder_mode`（`'auto'|'cpu'|'hardware'|null`，null 跟随全局 `hardware_settings`）。**没有 `fps` 字段**：帧率取项目 `settings.fps_num/fps_den`。
+
+### 阶段 7 错误码映射（`main.py` `_VIDEO_EXPORT_ERROR_STATUS` 实际表）
+
+| 错误码 `code` | HTTP | 触发条件 / 说明 |
+|---|---|---|
+| `STORYBOARD_REVISION_CONFLICT` | **409** | 分镜保存 `base_revision` 与当前 `video_storyboards.revision` 不一致（乐观锁，非预期业务 4xx 只弹 UI 提示不触发 console.error） |
+| `EXPORT_JOB_RUNNING` | **409** | ①有 `pending/running` 导出任务时再次 `POST .../exports`（并发导出保护）；②有活动导出任务时 `POST /api/v1/projects/close` 关闭项目（项目生命周期保护，前端弹 Modal 提示去「视频制作 → 导出任务与历史」取消） |
+| `EXPORT_NOT_RUNNING` | **409** | 对非运行中（已终态）任务执行取消 |
+| `STORYBOARD_SHOT_INVALID` | **422** | 镜头场景不存在、区间为空或 `trim_start_us + duration_us` 超出场景可用时长（`max(时间轴时长, 未静音音频结束)`） |
+| `STORYBOARD_FADE_INVALID` | **422** | 淡入/淡出时长为负或淡入+淡出超过镜头时长 |
+| `FFMPEG_PATH_INVALID` | **422** | 指定的 FFmpeg 路径为空、非 `.exe` 或文件不存在 |
+| `FFMPEG_UNAVAILABLE` | **422** | FFmpeg 无法执行/自检失败，或所选编码器（含强制硬件模式指定项）自检不可用 |
+| `FFMPEG_AAC_MISSING` | **422** | `include_audio=true` 但 FFmpeg `-encoders` 列表缺 `aac`（可关闭音频绕过或换完整 FFmpeg） |
+| `EXPORT_MP3_DECODER_MISSING` | **422** | 引用了 MP3 音频素材但 FFmpeg `-decoders` 未检测到 MP3 解码器 |
+| `EXPORT_PREFLIGHT_FAILED` | **422** | `POST .../exports` 正式创建任务时预检不通过，响应详情附带 `issues` 列表（预检接口本身同类业务问题返回 200 `can_export=false`） |
+| `EXPORT_OUTPUT_EXISTS` | **422** | 目标同名文件已存在且 `overwrite_existing=false`（预检 issues 亦给此 code） |
+| `EXPORT_DIR_FORBIDDEN` | **422** | 输出目录位于项目源目录内或为盘符根目录（预检 issues 亦给此 code） |
+| `EXPORT_FILENAME_INVALID` | **422** | 文件名为空或包含非法字符/路径分隔符（Schema 层亦拦截 `../`） |
+| `EXPORT_DIMENSIONS_INVALID` | **422** | 宽高非正偶数或超过 3840×2160（Schema 层对奇数宽高直接抛 ValidationError 422） |
+| `EXPORT_FONT_MISSING` | **422** | 分镜文字或需烧录字幕引用了项目未导入/缺失的字体（禁止静默替换系统字体） |
+| `EXPORT_ANCHOR_UNRESOLVED` | **422** | 分镜引用的音频相对锚点等时间轴锚点无法解析 |
+| `EXPORT_ASSET_FILE_MISSING` | **422** | 分镜所需图片/音频/字体二进制文件在项目资源目录中缺失 |
+| `DB_VERSION_UNSUPPORTED` | **422** | 项目 DB 版本不受支持（预检 issues 亦可能给出磁盘空间不足 `EXPORT_DISK_SPACE_INSUFFICIENT` / 偏低 `EXPORT_DISK_SPACE_LOW`、目录不可写 `EXPORT_DIR_NOT_WRITABLE` 等业务码） |
+| `EXPORT_JOB_NOT_FOUND` | **404** | 请求或取消/核验不存在的 `export_id` |
+| `EXPORT_IMAGE_DECODE_FAILED` | **422** | 导出帧光栅化时图片素材解码失败 |
+| `EXPORT_ENCODE_FAILED` | **500** | 编码与回退后仍失败、FFmpeg 异常退出或导出执行器未分类内部错误（任务账本同步记 `failed` 与 `error_message`） |
+
+说明：预检 `issues` 中的业务检查码（如 `EXPORT_DIR_FORBIDDEN`、`EXPORT_OUTPUT_EXISTS`、`EXPORT_FONT_MISSING`、`FFMPEG_UNAVAILABLE` 等）在 `POST /export/preflight` 中以 HTTP 200 返回；调用方若要直接创建任务需看 `can_export` 或处理 `POST /exports` 返回的 422 `EXPORT_PREFLIGHT_FAILED`。

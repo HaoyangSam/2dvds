@@ -253,3 +253,51 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_tests.ps1
   - 输出文件：`docs/stage-reports/6-e2e-raw.json`（含 `results`、`interactionAudit`（区分 `real_ui_mouse_keyboard_input` 与 `api_fixture_preset_disclosed`）、`uncaughtExceptions`、`consoleErrors` 和 runner 合并的 `cleanup` 字段）与截图目录 `docs/stage-reports/screenshots-6/`（≥10 张 PNG；全过时无 `99_e2e_failure.png`、无 `6-e2e-progress.json`）。
   - `finally` 清理：强制结束本次 8000/9333 监听与属于 `$tmp` 的 Chrome/python 进程，删除 `$tmp` 临时根，核对 `%LOCALAPPDATA%\2dvds` 最大修改时间与存在性前后不变、无残留 `ffmpeg/ffprobe` 进程，并把 cleanup 结果写回 raw JSON。
   - 不修改既有 `scripts/run_tests.ps1`、`scripts/run_stage5_e2e.ps1` 或 `scripts/stage5_e2e_cdp.mjs`；E2E 测试阶段 5 回归时可继续单独运行原阶段 5 脚本。
+
+## 阶段 7 开发、测试、基准与真实 Chrome E2E 复现
+
+### 1. 五步门禁（统一全量回归）
+在仓库根目录执行（与阶段 1～6 同一入口，脚本零改动）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_tests.ps1
+```
+
+门禁依次覆盖：①Schema 生成/一致性测试（当前契约断言共 **258** 份）；②后端 pytest 全量（含阶段 7 T1/T2/T3 共 **72** 个测试函数及旧库 v6→v7 迁移回归）；③前端 `tsc --noEmit`；④前端纯模型 Node 测试（`test:core` 共 **89 pass / 0 fail**，自动发现 `frontend/src/**/__tests__/*.test.ts` 中的 `videoExportModel.test.ts` 7 个用例）；⑤Vite `npm run build` 生产构建。门禁会重导 `contracts/schemas/*.json`，正常应无 git diff 残留。
+
+### 2. 阶段 7 定向测试与纯 CPU 基准
+
+```powershell
+# 阶段 7 后端三个测试文件定向复测（共 28 + 26 + 18 = 72 个测试函数）
+Set-Location C:\Users\admin\Documents\2dvds\backend
+.\.venv\Scripts\python.exe -m pytest tests\test_stage7_t1_storyboard_ffmpeg.py tests\test_stage7_t2_render_mix_export.py tests\test_stage7_t3_api.py -q
+Set-Location ..
+
+# 阶段 7 纯 CPU 性能与确定性基准（约 1~2 分钟，写 docs/stage-reports/7-benchmark-raw.json）
+.\backend\.venv\Scripts\python.exe backend\scripts\benchmark_stage7.py
+```
+
+基准脚本在 `%TEMP%\dvds_bench7_*` 独立 `DVDS_HOME` 与项目中运行（不触碰本机 `%LOCALAPPDATA%\2dvds`），通过 `_ps_mod.SaveProjectRequest` 将测试项目帧率设为精确 24/1，使 2.0s 恰为 48 帧；强制 `video_encoder_mode='cpu'`（libx264）测量 1080p 光栅 100 帧 mean/p95、RGBA 字节数与 LRU 容量上限、20 次重复渲染 SHA256 一致性、960×540 48 帧真实导出 wall/fps/帧数/音视频时长、30s 4 轨 48kHz 混音耗时、50 镜头分镜保存/读取与 50 条历史查询延迟。所有门槛通过（`all_gates_passed=true`）且退出码为 0 才合格；脚本 `finally` 关闭日志 FileHandler 与所有 SQLite 连接并删除临时根（`cleanup.temp_root_removed=true`）。
+
+### 3. 任意 Windows 机器配置完整 FFmpeg（导出与 E2E 前置）
+
+导出不内置、不下载、不复制 FFmpeg 二进制（外部 gyan essentials 等为 **GPLv3** 许可，本软件只引用用户本机已有的可执行文件路径，严禁打包或分发其二进制；「只引用路径」同时适用于 `ffmpeg.exe` 与同目录的可选 `ffprobe.exe`——有 `ffprobe` 可作补充，无 `ffprobe` 自动使用内置 MP4 box 解析 + `ffmpeg -f null -` 全片解码双核验）。要求是可执行文件且 `ffmpeg -encoders` 列表包含 **`libx264`**（软件 H.264 编码兜底）；`include_audio=true` 时还需 FFmpeg 含 **`aac`** 音频编码器（若缺 `aac`，预检报 `FFMPEG_AAC_MISSING` 阻断，可在界面关闭「包含音频」导出纯视频）。
+
+三种配置方式（优先级：界面已保存的 `app.db` 配置 / 显式请求 `ffmpeg_path` 参数 → `DVDS_FFMPEG_PATH` 环境变量 → `PATH`）：
+
+1. **界面配置（推荐，持久化到当前用户 `%LOCALAPPDATA%\2dvds\app.db` 或自定义 `DVDS_HOME`）**：打开左导航第 5 项「视频制作 → FFmpeg 与编码器自检」，把本机 `ffmpeg.exe` 完整路径粘贴到路径输入框（如 `C:\Tools\ffmpeg\bin\ffmpeg.exe`），点「保存配置」保存路径，再点「保存并运行自检」真实跑 `-version`、编码器/解码器列表和 4 种编码器 1 帧试编码。
+2. **环境变量**：在当前用户环境变量或启动终端中设置 `DVDS_FFMPEG_PATH=C:\Tools\ffmpeg\bin\ffmpeg.exe`（无需重启机器，重开应用生效）。E2E runner 查找测试 FFmpeg 时还会优先读取 **`DVDS_TEST_FFMPEG_PATH`**（仅供测试脚本定位用，普通运行软件用 `DVDS_FFMPEG_PATH`）。
+3. **PATH**：把 `ffmpeg.exe` 所在目录加入系统或用户 `PATH`；「FFmpeg 与编码器自检」页的候选下拉（`GET /api/v1/system/ffmpeg-candidates`）会列出 `app_settings`、`env:DVDS_FFMPEG_PATH`、`PATH` 与用户指定目录来源的候选路径供选择（候选只列出、不自动保存或执行）。
+
+注意：部分工具链自带的精简 `ffmpeg`（如 `--disable-everything` 构建或只有解码无编码器的版本）虽然能播放/转码特定格式，但不含 `libx264`，会在自检或预检阶段报不可用。请使用完整发行版（例如 gyan.dev `release-full` 或 `essentials` 含 `libx264`/`aac` 的构建），软件不会把仅含解码器的精简二进制误报为可用。
+
+### 4. 阶段 7 真实 Chrome CDP E2E 复现
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run_stage7_e2e.ps1
+```
+
+- runner `scripts/run_stage7_e2e.ps1` 为**纯 ASCII**（0 非 ASCII 字节，Windows PowerShell 5.1 兼容）。流程：定位含 `libx264` 的真实 FFmpeg（找不到直接报错退出，绝不伪造）→ `npm run build` → 记录 `%LOCALAPPDATA%\2dvds` 文件数与最大修改时间 → 在 `%TEMP%\dvds_s7_e2e_<8hex>` 下生成 2 段 WAV（440Hz/660Hz 48kHz 3s）、3 张不同颜色 PNG（背景深蓝/红道具/蓝道具）与 fontTools 合成 TTF（绝不复制系统字体）及分镜/时间轴夹具 JSON → 启动隔离 `start_app.ps1 -Port 8000 -DvdsHome <tmp>\dvds_home -NoBuildCheck` 与本机 Chrome（`--remote-debugging-port=9333` 独立 profile）。
+- `scripts/stage7_e2e_cdp.mjs` 覆盖锁定方案 **I0–I.8**：无项目真实工作台与 FFmpeg 面板（I0）→ 真实 4 编码器自检表与 CPU 模式 `libx264` 决策（I.1）→ UI 新建项目验 `db_schema_version=7` + API 预置夹具（已用 `markFixture` 显式披露）后 UI 关开（I.2）→ UI 分镜增删/改时长入点/上下移/保存 revision=1/整片时间轴点击游标与局部预览画布（I.3）→ UI 预检 105 帧 640×360 与真实 libx264 导出、UI 核验和外部 Python MP4 box + FFmpeg `-xerror` 全片解码复核（I.4）→ `EXPORT_DIR_FORBIDDEN` 与 `EXPORT_OUTPUT_EXISTS` 负向预检阻断（I.5）→ 1080p 导出中关闭项目 409 `EXPORT_JOB_RUNNING` 保护弹窗、取消无 `.part.mp4` 残留、再关闭成功（I.6）→ 重开恢复、UI 手动备份、备份后改分镜并新增导出记录、UI 恢复备份 + SQLite 只读核对账本回滚并再次 UI 关开验证（I.7）→ `uncaughtExceptions=0`、`consoleErrors=0`、交互审计计数与截图数量门槛（I.8）。
+- 输出：`docs/stage-reports/7-e2e-raw.json` 与 `docs/stage-reports/screenshots-7/`（≥16 张成功截图，预期 23 张）。成功时 runner `finally` 强制清理测试 Chrome/后端进程与 `$tmp` 整个临时根（含测试产出的 MP4 与 WAV，磁盘核验事实已先写入 `boundaryFacts.exportedFile`），删除 `99_e2e_failure.png` 与 `e2e_progress.json`，并核对 8000/9333 无监听、无残留 `ffmpeg/ffprobe` 进程、`%LOCALAPPDATA%\2dvds` 未变，把 `cleanup` 合并进 raw JSON 且 `allPassed` 同步受 cleanup 结果约束。
+- 保护纪律：不运行、不修改 `run_stage5_e2e.ps1` / `stage5_e2e_cdp.mjs` / `run_stage6_e2e.ps1` / `stage6_e2e_cdp.mjs`；绝不覆盖 `screenshots-5/` 与 `screenshots-6/`。

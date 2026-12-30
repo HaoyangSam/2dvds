@@ -214,3 +214,33 @@
 ### 验收脚本与报告
 - `scripts/run_stage6_e2e.ps1`（纯 ASCII）+ `scripts/stage6_e2e_cdp.mjs`：真实 Chrome CDP I.1–I.8 全流程验收，产出 `docs/stage-reports/6-e2e-raw.json` 与 `docs/stage-reports/screenshots-6/`（不改阶段 5 脚本）。
 - 文档与三态报告：`docs/stage-reports/6.md`（按锁定 `docs/stage6-plan.md` A–K 逐项三态核验）。
+
+## 阶段 7 新增模块与测试索引
+
+### 数据库与契约 Schema
+- 迁移：`backend/app/db/project_migrations/0007_video_export.sql`（`video_storyboards`、`export_jobs` 两表与 `idx_export_jobs_created`、`idx_export_jobs_status` 两索引；`backend/app/db/migrator.py` 仅把 `LATEST_PROJECT_DB_VERSION` 从 6 改为 7，`app.db` 仍 v2）。
+- Pydantic 模型：`backend/app/schemas/video_export.py`（共 **20** 个模型类：`StoryboardShot`、`StoryboardView`、`SaveStoryboardRequest`、`SaveStoryboardResult`、`FfmpegMachineConfig`、`FfmpegCandidateItem`、`FfmpegCandidatesResponse`、`FfmpegProbeRequest`、`FfmpegCapabilityReport`、`ExportOptions`、`ExportShotPlan`、`ExportPreflightIssue`、`ExportEncoderSummary`、`ExportPreflightReport`、`ExportAttemptRecord`、`SceneRevisionEntry`、`ExportSourceFingerprint`、`ExportJobView`、`ExportJobListResponse`、`ExportVerifyResult`），导出至 `contracts/schemas/*.json`（Schema 契约测试断言共 **258** 份）。
+- 薄模块（供外部/测试稳定导入路径）：`backend/app/core/audio_mix.py`、`backend/app/core/mp4_probe.py`（纯 re-export，不含独立实现）。
+
+### 服务与渲染模块（均在阶段 7 新增文件中实现）
+- `backend/app/services/storyboard_service.py`：分镜读取、规范化与区间/淡入淡出校验、`trim_start_us + duration_us` 上限核对、服务端钉住 `scene_timeline_revision`、乐观锁与 `command_id` 幂等保存；`compute_total_frames`、`compute_master_frame_time_us`（half-up 分数）、`compute_shot_plans`。
+- `backend/app/services/ffmpeg_runtime.py`：FFmpeg 路径解析（界面保存 `app.db` KV → `DVDS_FFMPEG_PATH` → `PATH`）、`list_ffmpeg_candidates`（4 来源只查不存不执行）、`probe_ffmpeg`（真实 `-version`/`-encoders`/`-decoders` 与 4 编码器 1 帧试编码自检）、`fallback_after_encoder_failure` 联动与 `build_video_encoder_args`。
+- `backend/app/services/export_preflight.py`：导出前只读预检（目录禁用/可写性/磁盘空间、尺寸偶数与 ≤3840×2160、分镜非空与镜头区间、时间轴锚点与字体缺失 `EXPORT_FONT_MISSING`、素材文件存在、同名覆盖、编码器自检可用、`aac` 编码器与 MP3 解码器存在）。
+- `backend/app/services/audio_mixdown_service.py`：WAV 纯 Python PCM 解码、MP3 调 FFmpeg 解码为统一 PCM，`MixClipSpec` 混音、淡入淡出、防削波限幅输出 s16le 与总有效音频结束时间。
+- `backend/app/services/mp4_inspect.py`：纯 Python MP4 box 解析（`parse_mp4`，识别 `avc1`/`mp4a`、分辨率、timescale 时长）、`full_decode_self_check`（`ffmpeg -f null -`）、`verify_export_file`（sha256 + box + 全片解码 + 容器时长容差 150,000 μs）与 `sha256_file`。
+- `backend/app/renderers/frame_renderer.py`：`FrameRasterizer`（RGBA 图层包围盒裁剪光栅、文字透明边预裁缓存、整数平移直通 `alpha_composite`、有界 `OrderedDict` LRU 与 `stats()`）及导出字幕图层生成；`backend/app/renderers/text_render.py` 仅提取 `text_canvas_origin_offset` 公共偏移原语（基线 PNG 字节输出不变）。
+- `backend/app/services/export_runner.py`：后台单顺序 worker 导出执行器（有界帧队列 `maxsize=max(1,min(frame_buffer_count,8))`、FFmpeg stdin RGBA 管道与 `-progress pipe:1` 进度解析、WAV 混音生成、`.part.mp4` 临时文件、核验后 `os.replace` 原子落盘、`export_jobs` 账本更新、取消/失败清理、非 CPU 编码中途失败回退 `libx264` 重跑、`recover_interrupted_jobs` 崩溃恢复与临时目录清理）。core 薄封装 `backend/app/core/audio_mix.py`、`backend/app/core/mp4_probe.py`。
+- 路由与挂载：`backend/app/api/v1/video_export.py`（12 个 REST 端点）+ `backend/app/main.py`（错误码映射、关闭项目 `EXPORT_JOB_RUNNING` 409 钩子、启动中断任务恢复）；`backend/app/services/app_db_service.py` 仅新增 FFmpeg 机器配置两个 KV 读写方法；`backend/app/schemas/__init__.py` 注册新模型。
+
+### 前端模块
+- `frontend/src/modules/video/videoExportModel.ts`：纯函数模型（分镜草稿区间/总帧数/游标定位计算、镜头移动/增删、预检问题摘要、导出进度视图计算）。
+- `frontend/src/modules/video/VideoProductionPage.tsx`：「视频制作」真实工作台（4 子标签 `shots`/`timeline`/`ffmpeg`/`export`；本地草稿轻量撤销/重做、分镜表格与时间轴分段点击、`ScenePreviewKonva` 局部预览、FFmpeg 自检表与决策卡、预检/导出进度/取消/核验与历史表格）。
+- 最小接入（仅改白名单文件）：`App.tsx`（`video` 路由挂载 `VideoProductionPage` 并传 `{api, project, isActive}`、关闭项目捕获 `EXPORT_JOB_RUNNING` 弹窗提示）、`api/types.ts`、`api/client.ts`（12 个接口客户端方法）、`workspace/navConfig.ts`（仅 `WORKSPACE_NAV_ITEMS` 的 `video` 项 `implemented=true`/`stageLabel=null` 与注释，`LEFT_NAV_ITEMS` 常量段零字节改动）。
+
+### 测试、基准与 E2E 脚本（AST 实测计数）
+- 后端新增测试（pytest 函数 AST 计数，不含参数化展开倍数）：
+  - `backend/tests/test_stage7_t1_storyboard_ffmpeg.py`：**28** 个 `test_` 函数（分镜区间/钉住 revision/乐观锁/幂等、v3→v7 与旧库迁移备份、FFmpeg 路径/候选/自检、预检 12 类阻断含 MP3 解码器缺失/编码器自检失败与奇数尺寸、FFmpeg 命令构造与 .part 命名）。
+  - `backend/tests/test_stage7_t2_render_mix_export.py`：**26** 个 `test_` 函数（光栅渲染、字幕烧录与高亮/省略号像素变化、WAV/MP3 解码混音防削波与直通、MP4 box 与全片自检、整片导出闭环含 AAC/核验/篡改与删文件核验、背压 `maxsize` 联动、非 CPU 回退 `libx264`、save-as/备份恢复行为）。
+  - `backend/tests/test_stage7_t3_api.py`：**18** 个 `test_` 函数（12 路由契约、422 `EXPORT_PREFLIGHT_FAILED`、409 并发与关闭项目 `EXPORT_JOB_RUNNING`、分镜 409/404、取消/核验幂等、备份恢复整库回滚、save-as 账本行为、崩溃遗留任务恢复）。
+- 前端纯模型测试：`frontend/src/modules/video/__tests__/videoExportModel.test.ts` **7** 个 `test()`（`test:core` 由阶段 6 的 82 增至 **89 pass / 0 fail**）。
+- 基准与 E2E 脚本：`backend/scripts/benchmark_stage7.py`（输出 `docs/stage-reports/7-benchmark-raw.json`）、`scripts/run_stage7_e2e.ps1`（纯 ASCII runner）与 `scripts/stage7_e2e_cdp.mjs`（输出 `docs/stage-reports/7-e2e-raw.json` 与 `docs/stage-reports/screenshots-7/`）。

@@ -295,3 +295,45 @@ FastAPI 路由层
 - `App.tsx` 顶部菜单 key 保持 `'future-ai-tools'`，label 更新为「外部模型/AI 工具配置（模型与 AI 适配器）」，点击执行 `goHomeTab('adapters')`（`setActiveNav('home')` + `setHomeTabKey('adapters')`）；`TabsRouter` 在 `activeKey==='adapters'` 时无论是否打开项目都直接渲染懒加载 `ModelAdaptersTab`（未打开项目时不显示通用 fallback Alert，方便先配置机器级适配器）；已开项目 `Tabs` 末尾新增 `key='adapters'` 标签。
 - 左导航严格保持 6 项（`navConfig.ts` 零改动），「视频制作」仍为未实现占位；动作与表情仍保持原 5 个子标签（时间轴 AI 功能集成在 `TimelineTab` 工具栏与弹窗内，不新增第 6 个子标签）。
 - **硬件与性能口径**：所有阶段 6 Mock 计算（文本规则解析、Pillow 内存色块图、SHA-256 哈希、DSL 编译与重叠预检、SQLite 事务、DPAPI 调用）**纯 CPU 执行**，`device_used` 如实为 `cpu`；`resolve_device` 只做设备规划与预算检查（本机 GT 730 2GB 在 `vram_budget_mb=8192` 下实测 `device_fallback=true` 回退 `cpu`），不虚报独显推理加速。`ModelAdaptersTab` 懒加载独立 chunk（构建实测约 14.94 kB / gzip 5.56 kB），不影响主包以外其他页面加载。
+
+## 12. 阶段 7 架构增量（视频制作：分镜、总时间轴、光栅/混音、编码导出与核验账本）
+
+### 12.1 数据与生命周期架构
+- **唯一事实源**：分镜（单例行 `storyboard_id='default'`，`shots_json` + `revision`）与导出账本（`export_jobs`）均落在项目 `project.sqlite3`（迁移 v7，`0007_video_export.sql` 只新增两表与两个索引，不动 `0001~0006`）；MP4 二进制与临时混音 WAV 只落文件系统，绝不入库。JSON 快照聚合契约 `ProjectSnapshotFile` 不扩改。
+- **事务与并发**：分镜保存 `storyboard_service.save_storyboard` 走 `BEGIN IMMEDIATE`、幂等 `command_id` 指纹校验与 `base_revision` 乐观锁，服务端钉住各镜头当前 `scene_timeline_revision`；区间校验 `trim_start_us + duration_us <= max(场景时间轴 duration_us, 未静音音频片段结束时间)`。
+- **备份/恢复与另存为**：手动备份/恢复基于 SQLite 在线整库备份与回写（恢复前自动生成 `pre_restore` 保护备份），分镜与 `export_jobs` 随整库一并原子回滚。既有 save-as 用 SQLite `src_conn.backup()` 整库复制后改写新 `project_meta` 并清理会话/恢复快照/`operation_journal`：分镜与 `export_jobs` 记录被一并复制到副本，但历史行的 `output_path` 仍指源项目导出文件路径（仅作历史展示，核验接口按真实磁盘文件计算 sha256 与全片解码，文件缺失/篡改返回 200 且 `sha256_matches=false`）。
+- **运行中保护**：`main.py` 在 `POST /api/v1/projects/close` 路由层检查活动导出任务（`pending/running`），存在时返回 **409 `EXPORT_JOB_RUNNING`**（不改受保护的 `project_service.py`）；服务启动时 `recover_interrupted_jobs` 把上次异常退出遗留的 `pending/running` 账本标记为 `failed` 并清理孤儿临时文件。
+
+### 12.2 成片渲染与混音流水线（纯 CPU、确定性、无 ffprobe 双核验）
+```
+分镜 SQLite (video_storyboards, revision)
+  -> 整片镜头半开区间 [global_start_us, global_end_us) 与 Fraction 精确帧时间 compute_master_frame_time_us
+  -> 导出开始读取一次项目快照（渲染循环不再访问项目 SQLite；producer 字体解析用独立只读连接）
+  -> 逐帧 compile_scene_ir / evaluate_timeline_at 精确求值 + 镜头区间字幕 cue 过滤
+  -> FrameRasterizer (Pillow RGBA 光栅化，frame_renderer.py)
+  -> 有界背压队列 Queue(maxsize=max(1, min(frame_buffer_count, 8)))
+  -> FFmpeg stdin 管道 (-f rawvideo -pix_fmt rgba -s WxH -framerate num/den -i pipe:0)
+     + 音频混音 WAV 临时文件 (-i mix.wav)：WAV 纯 Python wave 解码、MP3 由 FFmpeg 解码统一 PCM，
+       mix_clips_to_s16le 同参数直通 + 稳态块加法 + 淡入淡出/重叠逐帧防削波限幅 s16
+  -> 编码参数：libx264 -preset medium -crf CRF -pix_fmt yuv420p；硬编映射见 12.3；
+     -r fps_num/fps_den -color_primaries bt709 -color_trc bt709 -colorspace bt709；
+     含音频 -c:a aac -b:a 192k -ar <sr>，无音频 -an；-movflags +faststart -progress pipe:1
+  -> 写 .{stem}.{export_id}.part.mp4 临时文件（注意实际命名是 .part.mp4，非方案早期文字示例 .partial.mp4）
+  -> 核验：纯 Python MP4 box 解析（avc1 / mp4a、分辨率、容器时长容差 150ms）+ ffmpeg -v error -xerror 全片解码
+     （本机无 ffprobe，双保险兜底）+ 非静音/时长核对
+  -> os.replace(part_path, final_path) 原子落盘（同卷原子替换）+ export_jobs 写 succeeded / file_sha256 / 时长
+  -> 取消或失败：终止编码子进程、清理 .part.mp4 与临时混音 WAV，账本记 cancelled/failed 与 error_code
+```
+
+### 12.3 编码器自检、优先级与回退策略
+- **自检为真实命令行试编码**：`ffmpeg_runtime.probe_ffmpeg` 每次显式自检（`use_cache=False` 接口路径）运行 `-version`、`-encoders`、`-decoders`（核对 `aac` 编码器与 `libmp3lame`/MP3 解码列表），并对 `h264_nvenc`、`h264_qsv`、`h264_amf`、`libx264` 各跑 1 帧编码验证 `listed_in_ffmpeg` 与 `one_frame_self_check_passed` 双条件。
+- **选择纯函数 `encoder_policy.select_video_encoder`**：`cpu` 模式恒选 `libx264`（`used_fallback=false`）；显式 `preferred_encoder` 非 `auto`/`libx264` 且自检未过时回退 `libx264` 并标 `used_fallback=true`；`auto` 模式按 `_HW_PRIORITY = ("h264_nvenc", "h264_qsv", "h264_amf")` 顺序找第一个列表存在且 1 帧自检通过者，全失败则回退 `libx264`（若列表中存在但自检失败或用户强制 `hardware`，`used_fallback=true`）。输出固定 `pixel_format=yuv420p`、BT.709 色彩矩阵。
+- **质量参数与中途失败**：`build_video_encoder_args` 中 `libx264` 用 `-preset medium -crf <crf>`；NVENC 用 `-cq min(crf,51)`；QSV 用 `-global_quality <crf>`；AMF 用 `-rc cqp -qp_i <crf> -qp_p <crf>`（直接沿用 CRF 数值映射，未按硬件独立标定码率曲线，记 TD-043）。非 CPU 编码执行中途非取消失败时调用 `fallback_after_encoder_failure` 以 `libx264` 重跑并在 `attempts_json` 记录尝试历史、标记 `used_fallback=true`。
+- **字体与字幕烧录**：字幕与文字节点全部走项目字体光栅器（`text_render` 与 `frame_renderer` 提取公共 `text_canvas_origin_offset` 原语，PNG 字节输出不变）；若分镜用到文字/字幕但项目缺对应已注册字体，预检报 `EXPORT_FONT_MISSING` 阻断。原因：①不静默回退系统字体可避免跨设备字形/度量漂移导致成片换行与预览不一致；②系统字体受授权约束，只引用不复制分发，未导入授权字体的字形不应被静默打包进成片。
+
+### 12.4 单顺序渲染 worker 取舍与本轮性能优化（像素零变化）
+- **单顺序 worker 决策**：第一版成片导出固定单顺序渲染 worker（`max_parallel_frame_workers` 不用于并行乱序出帧，记 TD-041）。原因：①保证帧序严格单调送入 FFmpeg stdin（无需额外重排缓冲）；②共享有界 LRU 光栅缓存命中率高且内存上界可证明；③多进程/多线程 Pillow 与 Python 求值在 Windows 上有 GIL/序列化与进程启动成本。已有有界队列 + `frame_buffer_count` 背压 + 包围盒裁剪降低单帧开销；`test_export_frame_queue_maxsize_linked_to_frame_buffer_count` 实测 `frame_buffer_count` 变化直接决定队列 `maxsize`。
+- **本轮性能优化（仅改阶段 7 自有新文件）**：
+  - `frame_renderer.py`：按图层变换后屏幕包围盒裁剪，仅对画布交集区域做 `Image.transform` 重采样再 `alpha_composite`；文字/字幕缓存 PNG 预裁全透明边并同步修正仿射偏移；纯整数平移图层免 BICUBIC 重采样直接 `alpha_composite`（事先实测 Pillow 整数平移 BICUBIC 与直接合成逐位一致）；缓存改为 `OrderedDict` LRU，图片默认/上限 ≤32 条、≤256 MiB，文字 ≤128 条、≤128 MiB，`stats()` 实时累加字节。
+  - `audio_mixdown_service.py`：同采样率/声道且参数默认片段直通；稳态重叠段用 `zip` 块加法替代逐样本 Python 函数调用；仅当存在淡入淡出且重叠时走逐帧保底公式；删除无效空转循环并一次性构造限幅 `array('h', ...)`。
+- **优化前后对比（纯 CPU 实测，`7-benchmark-raw.json`）**：1080p 光栅 mean **559.716 → 76.58 ms**（p95 **603.157 → 79.535 ms**，约 7.3×）；960×540 libx264 48 帧导出 wall **38.795 → 6.798 s**（约 5.7×，精确 48 帧，音视频/容器时长均精确 2,000,000 μs）；30s 4 轨混音 mean **10487.387 → 1898.251 ms**（约 5.5×）。同一基准场景优化前到全部优化后 20 次重复渲染 RGBA SHA256 恒为 `c3e70fb31f32002fd726a39a9c36c27fafe3e6dbf472436be451653abcf033fb`，实现「性能提速但像素逐位零变化」。

@@ -1,0 +1,40 @@
+{
+  "all_ok": true,
+  "letters_ok": true,
+  "ak_count": 11,
+  "statuses_ok": true,
+  "status_counts": {
+    "已实测通过": 11
+  },
+  "full_test_refs_checked": 68,
+  "bad_full_test_refs": [],
+  "bare_py_file_refs_checked": 5,
+  "missing_bare_py_files": [],
+  "screenshot_refs_checked": 10,
+  "missing_screenshots": [],
+  "screenshots_png_count_on_disk": 23,
+  "failure_screenshot_exists": false,
+  "progress_file_exists": false,
+  "e2e_results_step_ids": [
+    "I0",
+    "I.1",
+    "I.2",
+    "I.3",
+    "I.4",
+    "I.5",
+    "I.6",
+    "I.7"
+  ],
+  "e2e_crosscheck_ok": true,
+  "benchmark_crosscheck_ok": true,
+  "protection_audit_ok": true,
+  "plan_unchanged_vs_lock_8419566_and_blob_equal": true,
+  "docs8_updated_ok": true,
+  "tech_debt_td041_to_td045_present": true,
+  "e2e_runner_ps1_pure_ascii": true,
+  "schemas_json_count_on_disk": 258,
+  "schemas_count_258_ok": true,
+  "git_remotes": "",
+  "git_tags": "",
+  "note": "本文件落盘后本地 commit，随后在最终提交 HEAD 运行 scripts/run_tests.ps1 确认退出码 0、git status --short 为空、remote/tag 为空（该结果在最终 HEAD 直接复验，不回写本 JSON 以保持提交后工作区干净）。"
+}

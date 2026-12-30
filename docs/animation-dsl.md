@@ -203,3 +203,11 @@
 
 - 可视化关键帧曲线编辑器、GSAP 驱动渲染与成片逐帧 MP4 编码导出**仍未实现**（阶段 7 及后续边界；当前浏览器预览使用 `evaluate_timeline_at` 确定性求值）。
 - 重叠事件的自动裁剪/拆段 UI 未实现（冲突通过预检报告列出事件 ID，由用户调整起止或显式声明 `allow_overlap`）。
+
+## 7. 阶段 7 成片导出与时间轴/DSL 的关系（已交付待验收）
+
+- **成片导出直接使用已保存的 SQLite 时间轴与求值内核**：阶段 7 视频制作导出**不经过外部剧本 DSL 文本编译路径**，而是直接读取项目库中已保存的 `scene_timelines` 事件、`video_storyboards` 分镜区间（`trim_start_us`、`duration_us`、`fade_in_us`、`fade_out_us`）与字幕轨 cue，对每个主游标帧时间 `compute_master_frame_time_us`（`Fraction` 精确分数、half-up 取整微秒）换算出当前镜头的局部 `local_time_us`（`local_time_us = global_frame_time_us - global_start_us + trim_start_us`），调用既有 `evaluate_timeline_at` / `compile_scene_ir`（`time_us=local_time_us`）逐帧确定性求值。
+- **导出侧与浏览器预览的一致性**：导出与「整片总时间轴与预览」页使用同一套场景 IR 编译与时间轴求值语义（帧与帧之间无 GSAP/浏览器时钟漂移，导出每帧时间只由 `Fraction` 帧序号公式决定）；镜头淡入淡出通过导出帧光栅后的黑场混合（`black_mix`）实现，打字机、位移运动、显隐透明度与高亮等在阶段 7 正常路径下按保存事件逐帧呈现。
+- **字幕与字体**：`burn_subtitles=true` 时按当前局部/锚点求值激活的字幕 cue 生成字幕文本图层并光栅烧入视频帧（不依赖浏览器 DOM 截图，因此不会把编辑器控件或隐藏面板截进成片）；字幕与文字只使用项目内已导入字体文件（缺字体预检报 `EXPORT_FONT_MISSING`）。
+- **仍未实现部分（边界不变）**：可视化**关键帧曲线编辑器**与 **GSAP** 驱动仍未实现，也未提前开发；`AnimationDslDocument` 外部剧本契约保持阶段 6 版本不变，不为视频导出扩字段。
+- **已知边缘边界（记 TD-045，保护文件未改）**：基线保护文件 `backend/app/renderers/scene_ir.py` 在「文字只有 `highlight` 高亮事件、没有任何 typewriter 打字机事件」的罕见分支会把内部求值对象 `EvaluatedHighlight` 直接赋给要求 `TextHighlightSpan` 的载荷字段触发 Pydantic 校验错误。因该文件在阶段 7 属 0 字节保护文件，本阶段未修改；正常「打字机 + 高亮」路径及高亮像素测试（先有打字机揭示事件再叠加高亮）已实测通过，后续非保护窗口应将该分支同样构造为 `TextHighlightSpan` 并补无打字机纯高亮回归用例。

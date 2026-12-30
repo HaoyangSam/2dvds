@@ -1,0 +1,769 @@
+{
+  "allPassed": true,
+  "pure_cpu": true,
+  "gpu_used_for_main_export": false,
+  "note": "Main export I.4 and all gate checks ran with video_encoder_mode=cpu (libx264). In I.1 auto mode probe only, encoder self-check ran hardware 1-frame tests; auto selected_encoder on this machine is recorded in boundaryFacts.autoModeSelection.",
+  "project_db_schema_version": 7,
+  "project_id": "proj_c75dd8b7f1f54c599e01e8a68d29231e",
+  "scene_ids": {
+    "sceneA": "scn_a6f5f8986e9f4151968e4487ccfa0531",
+    "sceneB": "scn_ce6f09a8832741b7971d270247073424"
+  },
+  "export_id_main": "exp_7fbd87c24c614ae1b3bfd8fb86722c6d",
+  "backup_id_used": "bkp_4fc5693e08b948e9",
+  "results": [
+    {
+      "stepId": "I0",
+      "title": "左导航精确6项且视频制作为第5项；无项目可进真实工作台并打开 FFmpeg 自检子面板",
+      "status": "PASS",
+      "details": {
+        "navLabels": [
+          "项目主页",
+          "角色资产",
+          "场景资产",
+          "动作与表情",
+          "视频制作",
+          "素材库"
+        ],
+        "videoNavIndex1Based": 5
+      },
+      "timestamp": "2026-12-30T08:14:07.519Z"
+    },
+    {
+      "stepId": "I.1",
+      "title": "FFmpeg 路径保存、自检、4 编码器布尔值与 CPU 模式决策真实可查看且与 API 一致",
+      "status": "PASS",
+      "details": {
+        "uiEncoderRows": {
+          "h264_nvenc": {
+            "listed": "true",
+            "selfCheck": "false",
+            "note": "编码器在列表中但 1 帧试编码失败（已按回退处理）：[out#0/mp4 @ 00000190de4c3580] Nothing was written into output file, because at least one of its streams received no packets."
+          },
+          "h264_qsv": {
+            "listed": "true",
+            "selfCheck": "true",
+            "note": "1 帧试编码自检通过"
+          },
+          "h264_amf": {
+            "listed": "true",
+            "selfCheck": "false",
+            "note": "编码器在列表中但 1 帧试编码失败（已按回退处理）：[out#0/mp4 @ 0000020604515800] Nothing was written into output file, because at least one of its streams received no packets."
+          },
+          "libx264": {
+            "listed": "true",
+            "selfCheck": "true",
+            "note": "1 帧试编码自检通过"
+          }
+        },
+        "autoSelected": "h264_qsv",
+        "cpuDecisionText": "selected_encoder=libx264 · used_fallback=false · pixel_format=yuv420p · color_matrix=bt709\n原因：用户设置 video_encoder_mode=cpu，使用 CPU 软编 libx264"
+      },
+      "timestamp": "2026-12-30T08:14:15.224Z"
+    },
+    {
+      "stepId": "I.2",
+      "title": "UI 新建项目 db_schema_version=7；API 预置字体/素材/两场景/字幕/时间轴/音频后 UI 关闭重开加载成功",
+      "status": "PASS",
+      "details": {
+        "pid": "proj_c75dd8b7f1f54c599e01e8a68d29231e",
+        "dbSchemaVer": 7,
+        "sidA": "scn_a6f5f8986e9f4151968e4487ccfa0531",
+        "sidB": "scn_ce6f09a8832741b7971d270247073424",
+        "tlRevA": 1,
+        "tlRevB": 1,
+        "fixtureDisclosed": true
+      },
+      "timestamp": "2026-12-30T08:14:27.253Z"
+    },
+    {
+      "stepId": "I.3",
+      "title": "UI 添加两镜头、脏标记、时长/入点修改、上下移排序、保存 revision=1 钉住场景 revision、整片时间轴点击游标定位与局部预览",
+      "status": "PASS",
+      "details": {
+        "shot1Id": "sht_e93a4c40990a72f5c5fd1fecee3bfd31",
+        "shot2Id": "sht_590dd66342c5f7de03af9f33d3d29d0e",
+        "totalDurationUs": 3500000,
+        "masterCursorText": "整片游标 time_us = 2000000 μs（游标输入 2000000）· 当前帧 61 / 105（0 起帧号 60）· 总时长 3.5 秒 (3500000 μs)",
+        "localTimeText": "当前镜头 2：镜头场景B（073424）· 局部 local_time_us = 0 μs"
+      },
+      "timestamp": "2026-12-30T08:14:39.137Z"
+    },
+    {
+      "stepId": "I.4",
+      "title": "UI 导出设置、预检 can_export=true（105帧 640×360）、真实导出成功（libx264 used_fallback=false）、UI 核验与外部 MP4 解析+FFmpeg 全片解码复核",
+      "status": "PASS",
+      "details": {
+        "mainExportId": "exp_7fbd87c24c614ae1b3bfd8fb86722c6d",
+        "sizeBytes": 93469,
+        "sha256": "86792037f2e5896ea2cc56b61491e999bba3fbbbd5e6eb68d8c5749409d7493f",
+        "videoDurationUs": 3500000,
+        "containerDurationUs": 3500000,
+        "verifyResultText": "sha256_matches=true · decode_ok=true\n任务 exp_7fbd87c24c614ae1b3bfd8fb86722c6d · exists=true · 编码 avc1 / 音频 mp4a · 尺寸 640×360 · FFmpeg 全片解码自检通过（exit 0）；MP4 容器解析：brand=isom vcodec=avc1 acodec=mp4a 尺寸=640x360 时长=3500000us（期望 3500000us）"
+      },
+      "timestamp": "2026-12-30T08:14:53.770Z"
+    },
+    {
+      "stepId": "I.5",
+      "title": "负向预检：项目源目录内输出 EXPORT_DIR_FORBIDDEN 与同名覆盖关闭 EXPORT_OUTPUT_EXISTS 均阻断且开始按钮禁用、零新增账本",
+      "status": "PASS",
+      "details": {
+        "jobsCountUnchanged": 1
+      },
+      "timestamp": "2026-12-30T08:14:56.899Z"
+    },
+    {
+      "stepId": "I.6",
+      "title": "导出运行中关闭项目返回 409 EXPORT_JOB_RUNNING 保护弹窗且项目保持打开；取消后任务 cancelled、无 .part.mp4 残留、可正常关闭项目",
+      "status": "PASS",
+      "details": {
+        "cancelEid": "exp_fd2360859a6242f9b85adba100851f28",
+        "status": 200,
+        "leftoverPartCount": 0
+      },
+      "timestamp": "2026-12-30T08:15:08.557Z"
+    },
+    {
+      "stepId": "I.7",
+      "title": "重开项目完整恢复分镜 revision=1 两镜头与 I.4 导出记录；手动备份后改分镜并新增导出，经 UI 备份恢复与再重开后分镜与 export_jobs 均精确回退",
+      "status": "PASS",
+      "details": {
+        "backupId": "bkp_4fc5693e08b948e9",
+        "jobsTotalAtBackup": 2,
+        "jobsCountBeforeRestore": 3,
+        "afterRestoreJobsTotal": 2,
+        "extraJobRowsAfterRestore": 0,
+        "storyboardRevisionAfterRestore": 1
+      },
+      "timestamp": "2026-12-30T08:15:43.831Z"
+    }
+  ],
+  "interactionAudit": [
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(112,315)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(575,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(505,421)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"ffmpeg-path-input\"]=C:\\Users\\admin\\Documents\\transcribe\\.venv\\Lib\\site-packages\\imageio_ffmpeg\\binaries\\ffmpeg-win-x86_64-v9.0.2.exe)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1300,421)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(310,461)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(806,571)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(310,461)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1517,288)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(852,197)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"dialog-dir-input\"]=C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s7_e2e_b8ae53da\\proj_main)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(840,267)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"dialog-create-name\"]=阶段7视频验收项目)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1025,311)"
+    },
+    {
+      "type": "api_fixture_preset_disclosed",
+      "detail": "Import synth TTF, 3 PNGs, 2 WAVs; create scene A (bg+red prop+subtitle cue+motion 2s+WAV 2s) and scene B (bg+blue prop+text+motion 1.5s+WAV 1.5s)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1517,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "action": "project-close",
+      "detail": "UI 点击关闭项目并正常关闭会话"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1517,328)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(856,199)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"dialog-dir-input\"]=C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s7_e2e_b8ae53da\\proj_main)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1025,338)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "action": "project-open",
+      "detail": "UI 打开项目对话框输入路径并点击检查并打开"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(112,315)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(274,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(274,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1080,446)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1283,375)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1080,414)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1283,375)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(640,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"shot-trim-input-sht_e93a4c40990a72f5c5fd1fecee3bfd31\"]=0)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(766,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"shot-duration-input-sht_e93a4c40990a72f5c5fd1fecee3bfd31\"]=2.0)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(640,527)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"shot-trim-input-sht_590dd66342c5f7de03af9f33d3d29d0e\"]=0)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(766,527)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"shot-duration-input-sht_590dd66342c5f7de03af9f33d3d29d0e\"]=1.5)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(340,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(288,527)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(289,453)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(411,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1111,434)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(724,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(553,430)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-output-dir-input\"]=C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s7_e2e_b8ae53da\\export_out)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(409,471)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-filename-input\"]=e2e_stage7_main)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(598,471)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-width-input\"]=640)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(732,471)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-height-input\"]=360)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(876,471)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-crf-input\"]=23)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(855,571)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(303,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(412,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1219,766)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(553,430)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-output-dir-input\"]=C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s7_e2e_b8ae53da\\proj_main)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(303,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(553,430)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-output-dir-input\"]=C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s7_e2e_b8ae53da\\export_out)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(303,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(409,471)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-filename-input\"]=e2e_stage7_cancel)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(598,471)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-width-input\"]=1920)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(732,471)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-height-input\"]=1080)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(303,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(424,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1517,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(987,290)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(724,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(508,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(724,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1517,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "action": "project-close",
+      "detail": "UI 点击关闭项目并正常关闭会话"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1517,328)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(863,200)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"dialog-dir-input\"]=C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s7_e2e_b8ae53da\\proj_main)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1025,338)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "action": "project-open",
+      "detail": "UI 打开项目对话框输入路径并点击检查并打开"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(112,315)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(724,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(112,139)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(432,146)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1276,427)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(112,315)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(274,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1288,527)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(289,453)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(724,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(553,430)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-output-dir-input\"]=C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s7_e2e_b8ae53da\\export_out)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(855,571)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(409,471)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-filename-input\"]=e2e_stage7_extra)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(598,471)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-width-input\"]=320)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(732,471)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"export-height-input\"]=180)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(303,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(421,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(112,139)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(432,146)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(936,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(978,276)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1517,500)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "action": "project-close",
+      "detail": "UI 点击关闭项目并正常关闭会话"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1517,328)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(856,199)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "keyboard_input([data-testid=\"dialog-dir-input\"]=C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s7_e2e_b8ae53da\\proj_main)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(1025,338)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "action": "project-open",
+      "detail": "UI 打开项目对话框输入路径并点击检查并打开"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(112,315)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(274,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(724,316)"
+    },
+    {
+      "type": "real_ui_mouse_keyboard_input",
+      "detail": "mouse_click(274,316)"
+    }
+  ],
+  "interactionAuditCounts": {
+    "real_ui_mouse_keyboard_input": 118,
+    "api_fixture_preset_disclosed": 1
+  },
+  "uncaughtExceptions": [],
+  "consoleErrors": [],
+  "screenshots": [
+    "01_I0_video_real_workbench_no_project_ffmpeg_panel.png",
+    "02_I1_ffmpeg_four_encoders_selfcheck_table_auto.png",
+    "03_I1_ffmpeg_cpu_mode_libx264_decision.png",
+    "04_I2_ui_created_project_db_v7.png",
+    "05_I2_reopened_project_scene_fixture_ready.png",
+    "06_I3_storyboard_two_shots_added_dirty.png",
+    "07_I3_storyboard_2shots_3_5s_reorder_restored.png",
+    "08_I3_storyboard_saved_clean_revision1.png",
+    "09_I3_master_timeline_shot2_cursor_2s_preview_canvas.png",
+    "10_I4_export_preflight_pass_640x360_105frames.png",
+    "11_I4_export_progress_running_panel.png",
+    "12_I4_mp4_export_succeeded_libx264_verify_ok.png",
+    "13_I5_preflight_forbidden_dir_blocked.png",
+    "14_I5_preflight_output_exists_overwrite_off_blocked.png",
+    "15_I6_close_project_blocked_export_job_running_modal.png",
+    "16_I6_export_cancelled_no_partial_files_disk_clean.png",
+    "17_I6_after_cancel_project_closed_cleanly.png",
+    "18_I7_reopen_storyboard_and_export_history_restored.png",
+    "19_I7_manual_backup_created_via_ui.png",
+    "20_I7_storyboard_modified_after_backup_revision_bumped.png",
+    "21_I7_extra_export_added_after_backup_ledger_grew.png",
+    "22_I7_restore_modal_contains_backup_id.png",
+    "23_I7_after_backup_restore_storyboard_and_jobs_rolled_back.png"
+  ],
+  "navLabels": [
+    "项目主页",
+    "角色资产",
+    "场景资产",
+    "动作与表情",
+    "视频制作",
+    "素材库"
+  ],
+  "boundaryFacts": {
+    "encoderProbesUi": {
+      "h264_nvenc": {
+        "listed": "true",
+        "selfCheck": "false",
+        "note": "编码器在列表中但 1 帧试编码失败（已按回退处理）：[out#0/mp4 @ 00000190de4c3580] Nothing was written into output file, because at least one of its streams received no packets."
+      },
+      "h264_qsv": {
+        "listed": "true",
+        "selfCheck": "true",
+        "note": "1 帧试编码自检通过"
+      },
+      "h264_amf": {
+        "listed": "true",
+        "selfCheck": "false",
+        "note": "编码器在列表中但 1 帧试编码失败（已按回退处理）：[out#0/mp4 @ 0000020604515800] Nothing was written into output file, because at least one of its streams received no packets."
+      },
+      "libx264": {
+        "listed": "true",
+        "selfCheck": "true",
+        "note": "1 帧试编码自检通过"
+      }
+    },
+    "autoModeSelection": {
+      "selected_encoder": "h264_qsv",
+      "pixel_format": "yuv420p",
+      "color_primaries": "bt709",
+      "color_matrix": "bt709",
+      "used_fallback": false,
+      "reason": "auto 优先级命中：h264_qsv 列表存在且 1 帧试编码自检通过",
+      "hardware_settings_used": {
+        "video_encoder_mode": "auto",
+        "preferred_encoder": "auto",
+        "browser_render_mode": "auto",
+        "max_parallel_frame_workers": 4,
+        "frame_buffer_count": 8
+      }
+    },
+    "cpuModeDecisionText": "selected_encoder=libx264 · used_fallback=false · pixel_format=yuv420p · color_matrix=bt709\n原因：用户设置 video_encoder_mode=cpu，使用 CPU 软编 libx264",
+    "project_db_schema_version": 7,
+    "sceneIds": {
+      "sceneA": "scn_a6f5f8986e9f4151968e4487ccfa0531",
+      "sceneB": "scn_ce6f09a8832741b7971d270247073424"
+    },
+    "timelinePinnedRevisions": {
+      "sceneA": 1,
+      "sceneB": 1
+    },
+    "fontId": "font_032c0c7cc53f45aeba939c17f695f015",
+    "exportedFile": {
+      "video_codec": "avc1",
+      "audio_codec": "mp4a",
+      "major_brand": "isom",
+      "track_count": 2,
+      "width": 640,
+      "height": 360,
+      "container_duration_us": 3500000,
+      "ffmpeg_stream_info_h264_yuv420p_aac": true,
+      "ffmpeg_stream_info_excerpt": [
+        "Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 640x360, 8 kb/s, 30 fps, 30 tbr, 15360 tbn (default)",
+        "Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 191 kb/s (default)"
+      ],
+      "sha256": "86792037f2e5896ea2cc56b61491e999bba3fbbbd5e6eb68d8c5749409d7493f",
+      "size_bytes": 93469,
+      "exists": true,
+      "video_duration_us": 3500000,
+      "audio_duration_us": 3500000,
+      "expected_duration_us": 3500000,
+      "path": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s7_e2e_b8ae53da\\export_out\\e2e_stage7_main.mp4",
+      "external_ffmpeg_full_decode_exit": 0,
+      "note": "Verified on disk before temporary root cleanup in runner finally; video_duration_us/audio_duration_us from succeeded job ledger, container_duration_us from MP4 mvhd box."
+    },
+    "cancelJobCheck": {
+      "exportId": "exp_fd2360859a6242f9b85adba100851f28",
+      "status": 200,
+      "outputDirEntriesAfterCancel": [
+        "e2e_stage7_main.mp4"
+      ],
+      "leftoverPartialFiles": [],
+      "mainMp4StillIntact": true
+    },
+    "restoreSqliteProof": {
+      "sqlite_export_jobs_total": 2,
+      "extra_job_rows_after_restore": 0,
+      "main_job_rows_after_restore": 1,
+      "sqlite_storyboard_revision": 1,
+      "jobsTotalAtBackup": 2,
+      "jobsCountBeforeRestore": 3,
+      "extraExportId": "exp_7af59d7ebf1a4e20ad93d9cda7ecf88a",
+      "mainExportId": "exp_7fbd87c24c614ae1b3bfd8fb86722c6d"
+    }
+  },
+  "cleanup": {
+    "failure_screenshot_exists": false,
+    "port_9333_listening_after": false,
+    "progress_json_exists": false,
+    "export_mp4_files_remaining_in_temp": 0,
+    "localappdata_2dvds_untouched": true,
+    "success_png_count": 23,
+    "port_8000_listening_after": false,
+    "ffmpeg_or_ffprobe_running_after": 0,
+    "temp_root_removed": true,
+    "leftover_test_processes_after": 0,
+    "all_cleanup_gates_passed": true
+  }
+}

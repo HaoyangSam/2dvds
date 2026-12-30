@@ -220,3 +220,60 @@ JSON 信封结构为 `{ "_snapshot": { object_type, object_id, schema_version, r
   - **正常关闭与重新打开**：`operation_journal` 存于 `project.sqlite3` 内，关闭重开完整保留，时间轴 `revision` 与生成记录不变。
   - **手动备份与恢复**：备份为 SQLite 在线整库备份，恢复为整库回写（先生成 `pre_restore` 保护备份），因此恢复备份后时间轴 `events`/`revision` 与 `ai_generation_record` 行一并回退到备份时刻。
   - **另存为（save-as）边界披露**：既有 `backup_service.py` 的 save-as 会执行 `DELETE FROM operation_journal` 以重置命令幂等账本，因此副本中 `ai_generation_record` 记录一并清空（副本 `GET ai-generations` 返回 `total=0`，但时间轴事件本身保留）；源项目的生成记录不受影响（TD-037）。
+
+## 11. 阶段 7 数据库结构与视频导出契约（项目 DB 迁移 v7，App DB 保持 v2）
+
+### 11.1 版本与迁移文件
+- 项目数据库 `DB_FILENAME = "project.sqlite3"` 的版本常量 `LATEST_PROJECT_DB_VERSION` 从 `6` 升至 **`7`**（`backend/app/db/migrator.py` 仅改该常量值，保护文件 `0001`～`0006` SQL 一字节未动）。迁移脚本 `0007_video_export.sql` **只新增两张表与两个索引**，绝不修改旧表结构或既有行数据。
+- 打开 v3/v5 等旧版项目时，既有的「先自动备份原库 → 逐版本应用迁移 → 失败回滚」机制直接升级到 v7（既有测试与阶段 7 新增 `test_v3_database_open_with_migration_confirm_auto_backups_and_upgrades_to_v7` 实测 `PRAGMA user_version == 7`）。
+- 全局机器库 `app.db` 版本仍为 **v2**（`LATEST_APP_DB_VERSION` 不变）：阶段 7 的 FFmpeg 机器路径配置保存于既有 `app_settings` 表的 KV 键 **`machine_ffmpeg_config`**（`FfmpegMachineConfig` JSON），编码器模式/偏好编码器沿用既有硬件设置 KV，不新建 App DB 表。
+
+### 11.2 新增两表 DDL 原文（`0007_video_export.sql`）
+
+```sql
+CREATE TABLE IF NOT EXISTS video_storyboards (
+    storyboard_id TEXT PRIMARY KEY CHECK (storyboard_id = 'default'),
+    shots_json TEXT NOT NULL DEFAULT '[]',
+    revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS export_jobs (
+    export_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'running', 'succeeded', 'failed', 'cancelled')),
+    output_path TEXT NOT NULL,
+    output_dir TEXT NOT NULL,
+    filename TEXT NOT NULL,
+    file_sha256 TEXT,
+    file_size_bytes INTEGER CHECK (file_size_bytes IS NULL OR file_size_bytes >= 0),
+    selected_encoder TEXT,
+    used_fallback INTEGER NOT NULL DEFAULT 0 CHECK (used_fallback IN (0, 1)),
+    decision_reason TEXT NOT NULL DEFAULT '',
+    requested_options_json TEXT NOT NULL,
+    source_fingerprint_json TEXT NOT NULL,
+    total_frames INTEGER NOT NULL DEFAULT 0 CHECK (total_frames >= 0),
+    encoded_frames INTEGER NOT NULL DEFAULT 0 CHECK (encoded_frames >= 0),
+    video_duration_us INTEGER NOT NULL DEFAULT 0 CHECK (video_duration_us >= 0),
+    audio_duration_us INTEGER NOT NULL DEFAULT 0 CHECK (audio_duration_us >= 0),
+    container_duration_us INTEGER NOT NULL DEFAULT 0 CHECK (container_duration_us >= 0),
+    error_code TEXT,
+    error_message TEXT NOT NULL DEFAULT '',
+    attempts_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    started_at TEXT,
+    finished_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_export_jobs_created ON export_jobs(created_at DESC, export_id DESC);
+CREATE INDEX IF NOT EXISTS idx_export_jobs_status ON export_jobs(status);
+```
+
+### 11.3 列含义与约束口径
+- **`video_storyboards`**：每个项目库只有一行（`CHECK (storyboard_id = 'default')`）。`shots_json` 为 `StoryboardShot[]` 规范数组（字段 `shot_id`、`scene_id`、`scene_timeline_revision`、`trim_start_us`、`duration_us`、`fade_in_us`、`fade_out_us`、`label`）；`revision` 初始为 `1`，每次非幂等回放保存递增 1；`updated_at` 为 ISO8601 时间戳。保存时服务端钉住当前各场景时间轴的 `revision` 写入每个镜头的 `scene_timeline_revision`（用于历史来源记录与前端提示，不改场景时间轴本身）。
+- **`export_jobs`**：导出任务账本。`status` 受 CHECK 约束限定为 `pending`/`running`/`succeeded`/`failed`/`cancelled`；`used_fallback` 为 0/1 整型布尔；`file_sha256`、`file_size_bytes`、`selected_encoder` 在导出成功落盘后填写；`requested_options_json` 存规范化后的 `ExportOptions`（含补齐的 `.mp4` 文件名与输出参数），`source_fingerprint_json` 记录导出时的分镜/场景来源指纹，`attempts_json` 记录编码尝试与回退历史（如非 CPU 编码中途失败回退 `libx264` 的两段记录）。临时 `.part.mp4` 路径不入库——只有核验通过并 `os.replace` 原子落盘后的最终 `output_path` 才作为成功产物路径保存。
+- **二进制边界**：实际 MP4、临时混音 WAV、PNG、TTF 等二进制文件一律由文件系统与项目 `assets/` 资源目录管理，不入 SQLite BLOB。
+
+### 11.4 生命周期与 JSON 快照关系
+- **手动备份与恢复**：沿用既有整库 SQLite 在线备份/回写机制（`POST /api/v1/projects/backup` 与 `POST /api/v1/projects/restore`）。恢复时先生成恢复前保护备份再整库回写，因此 `video_storyboards`（镜头数组与 `revision`）和 `export_jobs` 账本行（含备份之后新增的导出记录会被删除回滚）随整库回到备份时刻状态（阶段 7 T3 测试与 E2E `I.7` 实测验证，含直接只读 SQLite 查询 `COUNT(*)` 核对）。
+- **另存为（save-as）**：既有 save-as 使用 SQLite `src_conn.backup()` 做整库复制，再改写新 `project_meta`（新 `id`、`revision=1`）并清理会话/恢复快照与 `operation_journal`。因此 `video_storyboards` 与 `export_jobs` 记录**一并复制**到副本；但历史 `export_jobs.output_path` 仍指向**原项目导出文件路径**（仅作历史记录展示；对副本执行 `verify` 接口时核验器按该 `output_path` 读真实磁盘文件计算 sha256 与解码，文件不存在或不匹配返回 `sha256_matches=false`/`exists=false` 而不伪造成功，对应 T3 `test_save_as_copies_sqlite_including_storyboard_and_export_jobs`）。
+- **JSON 快照契约不扩改**：聚合快照文件契约 `ProjectSnapshotFile` 保持阶段 6 既有结构不扩改（分镜与导出账本不塞入既有 JSON 快照聚合模型，SQLite 为这两类数据的唯一事实源）；分镜保存不触碰 JSON 快照聚合契约，恢复/迁移备份的对应关系由整库 SQLite 文件与既有备份元数据保证。
