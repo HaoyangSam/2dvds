@@ -123,7 +123,18 @@ def run_export_preflight(
         scene_ids = sorted({s.scene_id for s in canon_shots}) if canon_shots else sorted({s.scene_id for s in raw_shots})
         checked_fonts: set[tuple[str, str, int]] = set()
         for sid in scene_ids:
-            defn = ssnap.read_scene_definition_conn(conn, sid)
+            try:
+                defn = ssnap.read_scene_definition_conn(conn, sid)
+            except DomainError as exc:
+                issues.append(
+                    ExportPreflightIssue(
+                        code=exc.code or "STORYBOARD_SHOT_INVALID",
+                        severity="error",
+                        scene_id=sid,
+                        message=f"分镜镜头引用的场景不可用：{exc.message}",
+                    )
+                )
+                continue
             trow = conn.execute("SELECT revision FROM scene_timelines WHERE scene_id=?", (sid,)).fetchone()
             tl_rev = int(trow["revision"]) if trow is not None else 0
             scene_tl_revs.append(SceneRevisionEntry(scene_id=sid, revision=tl_rev))

@@ -39,6 +39,19 @@ def load_pillow_font(
     return font
 
 
+def text_canvas_origin_offset(style: TextStyle, scale: float = 1.0) -> int:
+    """文字光栅画布内排版原点（文本框左上角）的像素边距。
+
+    与 render_text_png 内部 margin 公式严格一致，供整片帧合成器将 PNG 画布原点对齐到节点局部坐标 (0,0)。
+    """
+    sc = float(scale)
+    stroke_px = float(style.stroke.width_px) * sc if style.stroke else 0.0
+    blur_px = float(style.shadow.blur_px) * sc if style.shadow else 0.0
+    sh_dx = float(style.shadow.offset_x_px) * sc if style.shadow else 0.0
+    sh_dy = float(style.shadow.offset_y_px) * sc if style.shadow else 0.0
+    return int(math.ceil(stroke_px + blur_px * 2.0 + abs(sh_dx) + abs(sh_dy) + 16.0 * sc))
+
+
 def render_text_png(
     *,
     content: str,
@@ -91,7 +104,7 @@ def render_text_png(
     blur_px = float(style.shadow.blur_px) * sc if style.shadow else 0.0
     sh_dx = float(style.shadow.offset_x_px) * sc if style.shadow else 0.0
     sh_dy = float(style.shadow.offset_y_px) * sc if style.shadow else 0.0
-    margin = int(math.ceil(stroke_px + blur_px * 2.0 + abs(sh_dx) + abs(sh_dy) + 16.0 * sc))
+    margin = text_canvas_origin_offset(style, sc)
 
     # 合成斜体（合成字体或缺少斜体字面时按 style.italic 施加确定性右倾斜切，不改变排版坐标与输入对象）
     italic_shear = 0.26 if bool(style.italic) else 0.0
@@ -186,4 +199,4 @@ def render_text_png(
     return buf.getvalue(), layout
 
 
-__all__ = ["load_pillow_font", "render_text_png"]
+__all__ = ["load_pillow_font", "render_text_png", "text_canvas_origin_offset"]
