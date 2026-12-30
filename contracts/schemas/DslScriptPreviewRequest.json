@@ -1,0 +1,464 @@
+{
+  "$defs": {
+    "DslFramesPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "frames": {
+          "minimum": 0,
+          "title": "Frames",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "frames"
+      ],
+      "title": "DslFramesPoint",
+      "type": "object"
+    },
+    "DslSecondsPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Seconds",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seconds"
+      ],
+      "title": "DslSecondsPoint",
+      "type": "object"
+    },
+    "ExternalScriptCamera": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "camera_pan",
+            "camera_zoom",
+            "camera_shake"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        },
+        "target_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target X"
+        },
+        "target_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Y"
+        },
+        "target_zoom": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Zoom"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ExternalScriptCamera",
+      "type": "object"
+    },
+    "ExternalScriptDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "default_character_target": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Character Target"
+        },
+        "default_shot_duration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "default": "2",
+          "title": "Default Shot Duration"
+        },
+        "default_subtitle_target": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Default Subtitle Target"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "shots": {
+          "items": {
+            "$ref": "#/$defs/ExternalScriptShot"
+          },
+          "maxItems": 500,
+          "minItems": 1,
+          "title": "Shots",
+          "type": "array"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "shots"
+      ],
+      "title": "ExternalScriptDocument",
+      "type": "object"
+    },
+    "ExternalScriptMotion": {
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "enum": [
+            "position",
+            "rotation",
+            "scale",
+            "opacity"
+          ],
+          "title": "Channel",
+          "type": "string"
+        },
+        "target_opacity": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Opacity"
+        },
+        "target_rotation": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Rotation"
+        },
+        "target_scale_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scale X"
+        },
+        "target_scale_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scale Y"
+        },
+        "target_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target X"
+        },
+        "target_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Y"
+        }
+      },
+      "required": [
+        "channel"
+      ],
+      "title": "ExternalScriptMotion",
+      "type": "object"
+    },
+    "ExternalScriptShot": {
+      "additionalProperties": false,
+      "properties": {
+        "audio_clip_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Clip Id"
+        },
+        "camera": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExternalScriptCamera"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "character_target": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Character Target"
+        },
+        "dialogue": {
+          "default": "",
+          "maxLength": 10000,
+          "title": "Dialogue",
+          "type": "string"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration"
+        },
+        "expression": {
+          "anyOf": [
+            {
+              "enum": [
+                "normal",
+                "happy",
+                "sad",
+                "angry",
+                "surprised",
+                "hesitant",
+                "afraid",
+                "embarrassed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expression"
+        },
+        "motion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExternalScriptMotion"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "shot_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Shot Id"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start"
+        },
+        "subtitle_target": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subtitle Target"
+        }
+      },
+      "title": "ExternalScriptShot",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "base_revision": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Base Revision",
+      "type": "integer"
+    },
+    "duration_us": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Duration Us"
+    },
+    "script": {
+      "$ref": "#/$defs/ExternalScriptDocument"
+    }
+  },
+  "required": [
+    "script"
+  ],
+  "title": "DslScriptPreviewRequest",
+  "type": "object"
+}

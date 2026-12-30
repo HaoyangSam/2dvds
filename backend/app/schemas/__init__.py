@@ -42,6 +42,13 @@ from .asset_library import (
     UpdateAssetMetaRequest,
 )
 from .api import AdapterSwitchConfig, ApiErrorPayload, ApiWarning, ErrorDetailItem, ErrorResponse
+from .external_dsl import (
+    AnimationDslDocument,
+    DslPreviewRequest,
+    DslPreviewResponse,
+    DslScriptPreviewRequest,
+    ExternalScriptDocument,
+)
 from .base import EntityMeta
 from .model_adapter import (
     GpuSummaryItem,
@@ -451,6 +458,11 @@ SCHEMA_EXPORTS: dict[str, Any] = {
     "AudioAdapterInfo": AudioAdapterInfo,
     "AudioAdaptersStatusResponse": AudioAdaptersStatusResponse,
     "GpuSummaryItem": GpuSummaryItem,
+    "AnimationDslDocument": AnimationDslDocument,
+    "ExternalScriptDocument": ExternalScriptDocument,
+    "DslPreviewRequest": DslPreviewRequest,
+    "DslPreviewResponse": DslPreviewResponse,
+    "DslScriptPreviewRequest": DslScriptPreviewRequest,
     "ImageGenerationRequest": ImageGenerationRequest,
     "ImageGenerationResponse": ImageGenerationResponse,
     "ModelAdapterProfile": ModelAdapterProfile,

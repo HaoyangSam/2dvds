@@ -161,6 +161,12 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "AUDIO_TRACK_SCHEMA_NOT_READY": 409,
     "MODEL_FEATURE_NOT_CONFIGURED": 503,
     "MODEL_NOT_ENABLED": 503,
+    "DSL_SCHEMA_INVALID": 422,
+    "DSL_TIME_INVALID": 422,
+    "DSL_LIMIT_EXCEEDED": 422,
+    "DSL_SCRIPT_INVALID": 422,
+    "TIME_PRECISION_OVERFLOW": 422,
+    "TIME_NEGATIVE": 422,
     "MODEL_DEVICE_UNAVAILABLE": 422,
     "MODEL_SECRET_STORE_UNSUPPORTED": 422,
     "MODEL_SECRET_ENCRYPT_FAILED": 500,
@@ -383,6 +389,7 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     from app.api.v1 import characters as characters_routes
     from app.api.v1 import fonts as fonts_routes
     from app.api.v1 import motion as motion_routes
+    from app.api.v1 import external_dsl as external_dsl_routes
     from app.api.v1 import model_adapters as model_adapter_routes
     from app.api.v1 import scenes as scenes_routes
     from app.api.v1 import subtitles as subtitles_routes
@@ -395,6 +402,7 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     app.include_router(audio_routes.router)
     app.include_router(audio_adapter_routes.router)
     app.include_router(model_adapter_routes.router)
+    app.include_router(external_dsl_routes.router)
     app.include_router(characters_routes.router)
     app.include_router(scenes_routes.router)
     app.include_router(motion_routes.router)

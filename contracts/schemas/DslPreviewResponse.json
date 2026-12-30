@@ -1,0 +1,1996 @@
+{
+  "$defs": {
+    "AnimationDslDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "camera": "#/$defs/DslCameraEvent",
+                "expression": "#/$defs/DslExpressionEvent",
+                "lip_sync": "#/$defs/DslLipSyncEvent",
+                "motion": "#/$defs/DslMotionEvent",
+                "subtitle": "#/$defs/DslSubtitleEvent"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/DslMotionEvent"
+              },
+              {
+                "$ref": "#/$defs/DslExpressionEvent"
+              },
+              {
+                "$ref": "#/$defs/DslCameraEvent"
+              },
+              {
+                "$ref": "#/$defs/DslLipSyncEvent"
+              },
+              {
+                "$ref": "#/$defs/DslSubtitleEvent"
+              }
+            ]
+          },
+          "maxItems": 2000,
+          "minItems": 1,
+          "title": "Events",
+          "type": "array"
+        },
+        "meta": {
+          "$ref": "#/$defs/DslMeta"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "events"
+      ],
+      "title": "AnimationDslDocument",
+      "type": "object"
+    },
+    "AudioAnchor": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_mode": {
+          "default": "absolute",
+          "enum": [
+            "absolute",
+            "audio_relative"
+          ],
+          "title": "Anchor Mode",
+          "type": "string"
+        },
+        "audio_clip_instance_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Clip Instance Id"
+        },
+        "offset_us": {
+          "default": 0,
+          "title": "Offset Us",
+          "type": "integer"
+        }
+      },
+      "title": "AudioAnchor",
+      "type": "object"
+    },
+    "CameraMotionParams": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "camera_pan",
+            "camera_zoom",
+            "camera_shake"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        },
+        "target_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target X"
+        },
+        "target_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Y"
+        },
+        "target_zoom": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Zoom"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "CameraMotionParams",
+      "type": "object"
+    },
+    "CameraTimelineEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/AudioAnchor"
+        },
+        "channel": {
+          "minLength": 1,
+          "title": "Channel",
+          "type": "string"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "event_kind": {
+          "const": "camera",
+          "default": "camera",
+          "title": "Event Kind",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/CameraMotionParams"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "span": {
+          "discriminator": {
+            "mapping": {
+              "frame": "#/$defs/FrameSpan",
+              "microsecond": "#/$defs/MicrosecondSpan"
+            },
+            "propertyName": "mode"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MicrosecondSpan"
+            },
+            {
+              "$ref": "#/$defs/FrameSpan"
+            }
+          ],
+          "title": "Span"
+        },
+        "target_instance_id": {
+          "minLength": 1,
+          "title": "Target Instance Id",
+          "type": "string"
+        },
+        "track_id": {
+          "minLength": 1,
+          "title": "Track Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target_instance_id",
+        "track_id",
+        "channel",
+        "span",
+        "params"
+      ],
+      "title": "CameraTimelineEvent",
+      "type": "object"
+    },
+    "ColorValue": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "A",
+          "type": "number"
+        },
+        "b": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "B",
+          "type": "number"
+        },
+        "g": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "G",
+          "type": "number"
+        },
+        "r": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "R",
+          "type": "number"
+        }
+      },
+      "required": [
+        "r",
+        "g",
+        "b"
+      ],
+      "title": "ColorValue",
+      "type": "object"
+    },
+    "DslAnchorSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "clip_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clip Id"
+        },
+        "mode": {
+          "default": "absolute",
+          "enum": [
+            "absolute",
+            "audio_relative"
+          ],
+          "title": "Mode",
+          "type": "string"
+        }
+      },
+      "title": "DslAnchorSpec",
+      "type": "object"
+    },
+    "DslCameraEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "align_to": {
+          "default": "microsecond",
+          "enum": [
+            "microsecond",
+            "frame"
+          ],
+          "title": "Align To",
+          "type": "string"
+        },
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/DslAnchorSpec"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "title": "Duration"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "camera_pan",
+            "camera_zoom",
+            "camera_shake"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "title": "Start"
+        },
+        "target_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target X"
+        },
+        "target_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Y"
+        },
+        "target_zoom": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Zoom"
+        },
+        "type": {
+          "const": "camera",
+          "default": "camera",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "duration",
+        "kind"
+      ],
+      "title": "DslCameraEvent",
+      "type": "object"
+    },
+    "DslExpressionEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "align_to": {
+          "default": "microsecond",
+          "enum": [
+            "microsecond",
+            "frame"
+          ],
+          "title": "Align To",
+          "type": "string"
+        },
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/DslAnchorSpec"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "default": "0.5",
+          "title": "Duration"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "expression": {
+          "enum": [
+            "normal",
+            "happy",
+            "sad",
+            "angry",
+            "surprised",
+            "hesitant",
+            "afraid",
+            "embarrassed"
+          ],
+          "title": "Expression",
+          "type": "string"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "title": "Start"
+        },
+        "target": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "expression",
+          "default": "expression",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "expression",
+        "start"
+      ],
+      "title": "DslExpressionEvent",
+      "type": "object"
+    },
+    "DslFramesPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "frames": {
+          "minimum": 0,
+          "title": "Frames",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "frames"
+      ],
+      "title": "DslFramesPoint",
+      "type": "object"
+    },
+    "DslLipSyncCue": {
+      "additionalProperties": false,
+      "properties": {
+        "align_to": {
+          "anyOf": [
+            {
+              "enum": [
+                "microsecond",
+                "frame"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Align To"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "title": "At"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration"
+        },
+        "viseme": {
+          "enum": [
+            "A",
+            "E",
+            "I",
+            "O",
+            "U",
+            "MBP",
+            "FV",
+            "REST"
+          ],
+          "title": "Viseme",
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "viseme"
+      ],
+      "title": "DslLipSyncCue",
+      "type": "object"
+    },
+    "DslLipSyncEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "align_to": {
+          "default": "microsecond",
+          "enum": [
+            "microsecond",
+            "frame"
+          ],
+          "title": "Align To",
+          "type": "string"
+        },
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/DslAnchorSpec"
+        },
+        "cues": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/DslLipSyncCue"
+              },
+              "maxItems": 1000,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cues"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "default": "0.12",
+          "title": "Duration"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start"
+        },
+        "target": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "const": "lip_sync",
+          "default": "lip_sync",
+          "title": "Type",
+          "type": "string"
+        },
+        "viseme": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "E",
+                "I",
+                "O",
+                "U",
+                "MBP",
+                "FV",
+                "REST"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Viseme"
+        }
+      },
+      "required": [
+        "target"
+      ],
+      "title": "DslLipSyncEvent",
+      "type": "object"
+    },
+    "DslMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "default": "external_script",
+          "maxLength": 200,
+          "title": "Source",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "title": "DslMeta",
+      "type": "object"
+    },
+    "DslMotionEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "align_to": {
+          "default": "microsecond",
+          "enum": [
+            "microsecond",
+            "frame"
+          ],
+          "title": "Align To",
+          "type": "string"
+        },
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/DslAnchorSpec"
+        },
+        "channel": {
+          "enum": [
+            "position",
+            "rotation",
+            "scale",
+            "opacity"
+          ],
+          "title": "Channel",
+          "type": "string"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "title": "Duration"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "title": "Start"
+        },
+        "target": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "target_opacity": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Opacity"
+        },
+        "target_rotation": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Rotation"
+        },
+        "target_scale_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scale X"
+        },
+        "target_scale_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scale Y"
+        },
+        "target_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target X"
+        },
+        "target_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Y"
+        },
+        "type": {
+          "const": "motion",
+          "default": "motion",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "duration",
+        "target",
+        "channel"
+      ],
+      "title": "DslMotionEvent",
+      "type": "object"
+    },
+    "DslPreflightIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "severity": {
+          "default": "error",
+          "enum": [
+            "warning",
+            "error"
+          ],
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "DslPreflightIssue",
+      "type": "object"
+    },
+    "DslSecondsPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Seconds",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seconds"
+      ],
+      "title": "DslSecondsPoint",
+      "type": "object"
+    },
+    "DslSubtitleEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "align_to": {
+          "default": "microsecond",
+          "enum": [
+            "microsecond",
+            "frame"
+          ],
+          "title": "Align To",
+          "type": "string"
+        },
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/DslAnchorSpec"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "title": "Duration"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "end_chars": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Chars"
+        },
+        "highlight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DslSubtitleHighlight"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/DslSecondsPoint"
+            },
+            {
+              "$ref": "#/$defs/DslFramesPoint"
+            }
+          ],
+          "title": "Start"
+        },
+        "start_chars": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Start Chars",
+          "type": "integer"
+        },
+        "target": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 10000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "subtitle",
+          "default": "subtitle",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "duration",
+        "target",
+        "text"
+      ],
+      "title": "DslSubtitleEvent",
+      "type": "object"
+    },
+    "DslSubtitleHighlight": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/ColorValue"
+        },
+        "from_char": {
+          "default": 0,
+          "minimum": 0,
+          "title": "From Char",
+          "type": "integer"
+        },
+        "to_char": {
+          "exclusiveMinimum": 0,
+          "title": "To Char",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "to_char",
+        "color"
+      ],
+      "title": "DslSubtitleHighlight",
+      "type": "object"
+    },
+    "ExpressionEventParams": {
+      "additionalProperties": false,
+      "properties": {
+        "expression": {
+          "enum": [
+            "normal",
+            "happy",
+            "sad",
+            "angry",
+            "surprised",
+            "hesitant",
+            "afraid",
+            "embarrassed"
+          ],
+          "title": "Expression",
+          "type": "string"
+        },
+        "kind": {
+          "const": "expression",
+          "default": "expression",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "title": "ExpressionEventParams",
+      "type": "object"
+    },
+    "ExpressionTimelineEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/AudioAnchor"
+        },
+        "channel": {
+          "minLength": 1,
+          "title": "Channel",
+          "type": "string"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "event_kind": {
+          "const": "expression",
+          "default": "expression",
+          "title": "Event Kind",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/ExpressionEventParams"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "span": {
+          "discriminator": {
+            "mapping": {
+              "frame": "#/$defs/FrameSpan",
+              "microsecond": "#/$defs/MicrosecondSpan"
+            },
+            "propertyName": "mode"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MicrosecondSpan"
+            },
+            {
+              "$ref": "#/$defs/FrameSpan"
+            }
+          ],
+          "title": "Span"
+        },
+        "target_instance_id": {
+          "minLength": 1,
+          "title": "Target Instance Id",
+          "type": "string"
+        },
+        "track_id": {
+          "minLength": 1,
+          "title": "Track Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target_instance_id",
+        "track_id",
+        "channel",
+        "span",
+        "params"
+      ],
+      "title": "ExpressionTimelineEvent",
+      "type": "object"
+    },
+    "FrameSpan": {
+      "additionalProperties": false,
+      "description": "帧对齐事件：整数帧号存储，不预先转换为有损整数微秒。",
+      "properties": {
+        "duration_frames": {
+          "minimum": 0,
+          "title": "Duration Frames",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "frame",
+          "default": "frame",
+          "title": "Mode",
+          "type": "string"
+        },
+        "start_frame": {
+          "minimum": 0,
+          "title": "Start Frame",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_frame",
+        "duration_frames"
+      ],
+      "title": "FrameSpan",
+      "type": "object"
+    },
+    "LipSyncParams": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "lip_sync",
+          "default": "lip_sync",
+          "title": "Kind",
+          "type": "string"
+        },
+        "viseme": {
+          "enum": [
+            "A",
+            "E",
+            "I",
+            "O",
+            "U",
+            "MBP",
+            "FV",
+            "REST"
+          ],
+          "title": "Viseme",
+          "type": "string"
+        }
+      },
+      "required": [
+        "viseme"
+      ],
+      "title": "LipSyncParams",
+      "type": "object"
+    },
+    "LipSyncTimelineEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/AudioAnchor"
+        },
+        "channel": {
+          "minLength": 1,
+          "title": "Channel",
+          "type": "string"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "event_kind": {
+          "const": "lip_sync",
+          "default": "lip_sync",
+          "title": "Event Kind",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/LipSyncParams"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "span": {
+          "discriminator": {
+            "mapping": {
+              "frame": "#/$defs/FrameSpan",
+              "microsecond": "#/$defs/MicrosecondSpan"
+            },
+            "propertyName": "mode"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MicrosecondSpan"
+            },
+            {
+              "$ref": "#/$defs/FrameSpan"
+            }
+          ],
+          "title": "Span"
+        },
+        "target_instance_id": {
+          "minLength": 1,
+          "title": "Target Instance Id",
+          "type": "string"
+        },
+        "track_id": {
+          "minLength": 1,
+          "title": "Track Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target_instance_id",
+        "track_id",
+        "channel",
+        "span",
+        "params"
+      ],
+      "title": "LipSyncTimelineEvent",
+      "type": "object"
+    },
+    "MicrosecondSpan": {
+      "additionalProperties": false,
+      "description": "普通任意时间事件：整数微秒存储。",
+      "properties": {
+        "duration_us": {
+          "minimum": 0,
+          "title": "Duration Us",
+          "type": "integer"
+        },
+        "mode": {
+          "const": "microsecond",
+          "default": "microsecond",
+          "title": "Mode",
+          "type": "string"
+        },
+        "start_us": {
+          "minimum": 0,
+          "title": "Start Us",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start_us",
+        "duration_us"
+      ],
+      "title": "MicrosecondSpan",
+      "type": "object"
+    },
+    "OverlapConflict": {
+      "additionalProperties": false,
+      "properties": {
+        "channel": {
+          "title": "Channel",
+          "type": "string"
+        },
+        "event_a_id": {
+          "title": "Event A Id",
+          "type": "string"
+        },
+        "event_b_id": {
+          "title": "Event B Id",
+          "type": "string"
+        },
+        "overlap_end_us": {
+          "$ref": "#/$defs/RationalValue"
+        },
+        "overlap_start_us": {
+          "$ref": "#/$defs/RationalValue"
+        },
+        "target_instance_id": {
+          "title": "Target Instance Id",
+          "type": "string"
+        },
+        "warning_only": {
+          "title": "Warning Only",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "target_instance_id",
+        "channel",
+        "event_a_id",
+        "event_b_id",
+        "overlap_start_us",
+        "overlap_end_us",
+        "warning_only"
+      ],
+      "title": "OverlapConflict",
+      "type": "object"
+    },
+    "RationalValue": {
+      "additionalProperties": false,
+      "description": "可 JSON 序列化的最简分数（分母恒为正）。",
+      "properties": {
+        "denominator": {
+          "exclusiveMinimum": 0,
+          "title": "Denominator",
+          "type": "integer"
+        },
+        "numerator": {
+          "title": "Numerator",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "title": "RationalValue",
+      "type": "object"
+    },
+    "TextHighlightParams": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/$defs/ColorValue"
+        },
+        "from_char": {
+          "default": 0,
+          "minimum": 0,
+          "title": "From Char",
+          "type": "integer"
+        },
+        "kind": {
+          "const": "subtitle_highlight",
+          "default": "subtitle_highlight",
+          "title": "Kind",
+          "type": "string"
+        },
+        "to_char": {
+          "exclusiveMinimum": 0,
+          "title": "To Char",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "to_char",
+        "color"
+      ],
+      "title": "TextHighlightParams",
+      "type": "object"
+    },
+    "TextTimelineEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/AudioAnchor"
+        },
+        "channel": {
+          "minLength": 1,
+          "title": "Channel",
+          "type": "string"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "event_kind": {
+          "const": "text",
+          "default": "text",
+          "title": "Event Kind",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "params": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TextTypewriterParams"
+            },
+            {
+              "$ref": "#/$defs/TextHighlightParams"
+            }
+          ],
+          "title": "Params"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "span": {
+          "discriminator": {
+            "mapping": {
+              "frame": "#/$defs/FrameSpan",
+              "microsecond": "#/$defs/MicrosecondSpan"
+            },
+            "propertyName": "mode"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MicrosecondSpan"
+            },
+            {
+              "$ref": "#/$defs/FrameSpan"
+            }
+          ],
+          "title": "Span"
+        },
+        "target_instance_id": {
+          "minLength": 1,
+          "title": "Target Instance Id",
+          "type": "string"
+        },
+        "track_id": {
+          "minLength": 1,
+          "title": "Track Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target_instance_id",
+        "track_id",
+        "channel",
+        "span",
+        "params"
+      ],
+      "title": "TextTimelineEvent",
+      "type": "object"
+    },
+    "TextTypewriterParams": {
+      "additionalProperties": false,
+      "properties": {
+        "end_chars": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Chars"
+        },
+        "kind": {
+          "const": "typewriter",
+          "default": "typewriter",
+          "title": "Kind",
+          "type": "string"
+        },
+        "start_chars": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Start Chars",
+          "type": "integer"
+        }
+      },
+      "title": "TextTypewriterParams",
+      "type": "object"
+    },
+    "TransformMotionEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/AudioAnchor"
+        },
+        "channel": {
+          "minLength": 1,
+          "title": "Channel",
+          "type": "string"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "event_kind": {
+          "const": "motion",
+          "default": "motion",
+          "title": "Event Kind",
+          "type": "string"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/TransformMotionParams"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "span": {
+          "discriminator": {
+            "mapping": {
+              "frame": "#/$defs/FrameSpan",
+              "microsecond": "#/$defs/MicrosecondSpan"
+            },
+            "propertyName": "mode"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/MicrosecondSpan"
+            },
+            {
+              "$ref": "#/$defs/FrameSpan"
+            }
+          ],
+          "title": "Span"
+        },
+        "target_instance_id": {
+          "minLength": 1,
+          "title": "Target Instance Id",
+          "type": "string"
+        },
+        "track_id": {
+          "minLength": 1,
+          "title": "Track Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "target_instance_id",
+        "track_id",
+        "channel",
+        "span",
+        "params"
+      ],
+      "title": "TransformMotionEvent",
+      "type": "object"
+    },
+    "TransformMotionParams": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "transform",
+          "default": "transform",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target_opacity": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Opacity"
+        },
+        "target_rotation": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Rotation"
+        },
+        "target_scale_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scale X"
+        },
+        "target_scale_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Scale Y"
+        },
+        "target_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target X"
+        },
+        "target_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Y"
+        }
+      },
+      "title": "TransformMotionParams",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "base_revision": {
+      "title": "Base Revision",
+      "type": "integer"
+    },
+    "current_revision": {
+      "title": "Current Revision",
+      "type": "integer"
+    },
+    "dsl_document": {
+      "$ref": "#/$defs/AnimationDslDocument"
+    },
+    "dsl_sha256": {
+      "maxLength": 64,
+      "minLength": 64,
+      "title": "Dsl Sha256",
+      "type": "string"
+    },
+    "duration_us": {
+      "minimum": 0,
+      "title": "Duration Us",
+      "type": "integer"
+    },
+    "event_count": {
+      "minimum": 0,
+      "title": "Event Count",
+      "type": "integer"
+    },
+    "events": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "camera": "#/$defs/CameraTimelineEvent",
+            "expression": "#/$defs/ExpressionTimelineEvent",
+            "lip_sync": "#/$defs/LipSyncTimelineEvent",
+            "motion": "#/$defs/TransformMotionEvent",
+            "text": "#/$defs/TextTimelineEvent"
+          },
+          "propertyName": "event_kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/TransformMotionEvent"
+          },
+          {
+            "$ref": "#/$defs/ExpressionTimelineEvent"
+          },
+          {
+            "$ref": "#/$defs/CameraTimelineEvent"
+          },
+          {
+            "$ref": "#/$defs/LipSyncTimelineEvent"
+          },
+          {
+            "$ref": "#/$defs/TextTimelineEvent"
+          }
+        ]
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "fps_den": {
+      "title": "Fps Den",
+      "type": "integer"
+    },
+    "fps_num": {
+      "title": "Fps Num",
+      "type": "integer"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/DslPreflightIssue"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "persisted": {
+      "const": false,
+      "default": false,
+      "title": "Persisted",
+      "type": "boolean"
+    },
+    "preflight_ok": {
+      "title": "Preflight Ok",
+      "type": "boolean"
+    },
+    "revision_matches": {
+      "title": "Revision Matches",
+      "type": "boolean"
+    },
+    "scene_id": {
+      "title": "Scene Id",
+      "type": "string"
+    },
+    "soft_overlaps": {
+      "items": {
+        "$ref": "#/$defs/OverlapConflict"
+      },
+      "title": "Soft Overlaps",
+      "type": "array"
+    }
+  },
+  "required": [
+    "scene_id",
+    "fps_num",
+    "fps_den",
+    "base_revision",
+    "current_revision",
+    "revision_matches",
+    "preflight_ok",
+    "duration_us",
+    "event_count",
+    "dsl_document",
+    "dsl_sha256"
+  ],
+  "title": "DslPreviewResponse",
+  "type": "object"
+}
