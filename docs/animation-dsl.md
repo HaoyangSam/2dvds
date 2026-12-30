@@ -99,3 +99,107 @@
   区间 `[resolved_start_us, resolved_end_us)`，**不叠加 `span.start_us`**。
 - 未解析保护：保存时若引用的片段不在当前场景音频轨中，或预览/求值未提供该片段映射，返回 409 `AUDIO_ANCHOR_UNRESOLVED`（Schema 校验/求值错误码一致），绝不静默当 `t=0`；`offset_us` 使绝对起点 `< 0` 时同样拒绝。运动事件在真实区间结束后采用「保持末态」语义（例如锚点窗口 `[1.3s, 2.1s)`、目标旋转 45°，则 0.5s 为 0°、1.5s 为 11.25°、8.4s 保持 45°——若在 8.4s 重启窗口说明错误叠加了 `span.start_us`）。
 - 前端预览安全函数 `evaluateTimelinePreviewSafe`（`sceneEvalModel.ts`）：正常时返回 `{ok:true, result, errorCode:null}`；草稿存在未解析锚点导致 `DomainError` 时捕获并回退到基础场景求值结果，返回 `{ok:false, result:fallback, errorCode}`，保证时间轴摘要与 Konva 画布在编辑中间态不崩溃。
+
+## 阶段 6 已实现的外部剧本 Animation DSL（`AnimationDslDocument` v1，已实测）
+
+> 本节正式落地「对外以秒/帧描述剧本、内部统一整数微秒 `*_us` 与整数帧 `FrameSpan`」的外部剧本编译器。Schema 定义于 `backend/app/schemas/dsl.py`（导出 `AnimationDslDocument.json` 等），Python 纯函数编译器位于 `backend/app/core/dsl_compiler.py`（`compile_animation_dsl` / `parse_dsl_document_json`），前端同构纯函数位于 `frontend/src/modules/motion/dslCompiler.ts`（`compileAnimationDslClient`，BigInt 精确分数运算 + 纯 TS 同步 SHA-256 生成与 Python 完全一致的确定性事件 ID，**不使用 `parseFloat * 1e6`**）。两侧共享 `contracts/vectors/dsl_compiler_vectors.json`（27 个向量：14 个正常 + 13 个错误码向量）并在 pytest 与 Node 测试中逐条比对。
+
+### 1. 顶层文档 `AnimationDslDocument`
+
+| 字段 | 类型与默认值 | 规则 |
+|---|---|---|
+| `version` | `Literal[1]`，默认 `1` | 外部 DSL 主版本号固定为 1 |
+| `name` | `str`，默认 `"未命名剧本"` | 剧本名称 |
+| `seed` | `int`（`0..2147483647`），默认 `42` | 用于未给自定义 `id` 的事件 ID 哈希与 `camera_shake` 缺省种子注入 |
+| `duration` | 十进制秒字符串 `str \| None`，默认 `None` | 可选总时长（≥0）；给出时 `result_duration_us = max(事件最大精确结束微秒上取整, duration_us)` |
+| `items` | `list[DslTimelineItem]`（1～2000 项） | 空列表或超 2000 项被 Schema 拒绝 |
+
+### 2. 条目 `DslTimelineItem`
+
+- `kind`：`"motion" | "expression" | "camera" | "lip_sync" | "text"`（判别 `params.kind` 必须与之一致；`camera` 对应 `camera_pan`/`camera_zoom`/`camera_shake`，`text` 对应 `typewriter`/`highlight`）。
+- `id`：可选；缺省生成 `"evt_" + sha256(f"{doc.seed}:{index}:{canonical_item_json}")[:32]`；自定义 `id` 必须符合 `ID_PATTERN` 且全文档唯一，重复抛 422 `DSL_DUPLICATE_EVENT_ID`。
+- `target`：字符串。可以是场景节点的 `node_id` 或节点 `name`（优先精确匹配 `node_id`，无匹配再按 `name` 匹配）；相机目标用 `CAMERA_TARGET_ID`（`"scene_camera"`）。0 匹配报 `TIMELINE_TARGET_NOT_FOUND`；多个同名节点匹配报 422 `DSL_TARGET_AMBIGUOUS`（不猜目标）。
+- 时间表达（`time_mode` 二选一，字段互斥）：
+  - `time_mode="seconds"`（默认）：使用 `start`（默认 `"0"`）与 `duration`（默认 `"0"`）十进制秒字符串，可配 `align_to`（`"microsecond"` 默认 | `"frame"`）、`rounding`（`"half_even" | "half_up" | "floor" | "ceil"`，缺省 `null` 表示**不允许舍入**）、`frame_rounding`（默认 `"floor"`，仅 `align_to="frame"` 生效）。**此时不能出现非空 `start_frame`/`duration_frames`**（非空或键冲突抛 422 `DSL_FIELD_CONFLICT`）。
+  - `time_mode="frames"`：必须使用 `start_frame` 与 `duration_frames` 非负整数（输出 `FrameSpan`），**字典中不得出现 `start` 或 `duration` 键**（以字段是否被设置 `model_fields_set` 判定，非 null 检查，避免 `"0"` 与 `0` 混用歧义）。
+- `params`：严格复用既有强类型参数模型（`TransformMotionParams` / `ExpressionEventParams` / `CameraMotionParams` / `LipSyncParams` / `TextTypewriterParams` / `TextHighlightParams`），`extra='forbid'` 拒绝未知字段。
+  - `motion` 的 `channel`：若 params 只命中一种通道（`position`/`rotation`/`scale`/`opacity`）自动推断；若多通道字段并存且未显式指定 `channel` 则报 422 `DSL_FIELD_CONFLICT`（复合动作拆成多条不同通道 item 并行表达）。`target_x/target_y` 为插值绝对目标坐标。
+  - `camera_shake` 未显式给 `seed` 时先注入文档 `seed` 再实例化 `CameraMotionParams`，保证确定性可复现。
+  - `channel` 缺省推导：motion 按 params 推断，expression→`expression`，camera→`camera`，lip_sync→`lip_sync`，text 按 `params.kind` 为 `typewriter`/`highlight`。
+  - `track_id` 缺省推导：`track_motion`/`track_expression`/`track_camera`/`track_lip_sync`/`track_text`。
+- `anchor`（`DslAnchor`）：`mode: "absolute" | "audio_relative"`；`offset`（十进制秒字符串，允许负值如 `"-0.1"`）与 `offset_us`（整数微秒）**二选一，不能同时给**；`audio_relative` 必须提供非空 `audio_clip_instance_id` 且 `mode='audio_relative'`。编译输出标准 `AudioAnchor`（`offset_us` 为整数微秒；非整微秒 `offset` 未给 `rounding` 时同样报 `TIME_PRECISION_OVERFLOW`）。
+- `priority`（默认 0）、`allow_overlap`（默认 `false`）、`easing`（`linear`/`ease_in_out`/`ease_out`，默认 `linear`）。
+
+### 3. 精度规则（铁律）
+
+- `align_to="microsecond"`（默认）：调用 1A 时间内核 `seconds_to_us(value, allow_round=(rounding is not None), rounding_mode=rounding or "half_even")`。例如 `"0.0000005"` 秒（半微秒）在无显式 `rounding` 时抛 `DomainError("TIME_PRECISION_OVERFLOW", ...)`（HTTP **422**），绝不静默截断为 0；显式声明 `rounding: "half_even"`（或 `half_up`/`floor`/`ceil`）才按该模式舍入为整数微秒。
+- `align_to="frame"` 或 `time_mode="frames"`：通过 `align_seconds_to_frame_explicit(value, fps_num, fps_den, mode=frame_rounding)` 进入整数帧域，保留 `FrameSpan` 原值（不预转微秒）；求值时按项目 `fps_num/fps_den` 用精确 `Fraction` 判半开区间（23.976 `24000/1001` NTSC 帧率不误判）。
+
+### 4. 完整 JSON 示例
+
+```json
+{
+  "version": 1,
+  "name": "主角入场与镜头推近示例",
+  "seed": 42,
+  "items": [
+    {
+      "kind": "expression",
+      "target": "主角",
+      "start": "0.5",
+      "duration": "1.0",
+      "params": { "kind": "expression", "expression": "happy" }
+    },
+    {
+      "kind": "motion",
+      "target": "主角",
+      "start": "0.5",
+      "duration": "1.0",
+      "channel": "position",
+      "easing": "ease_out",
+      "params": { "kind": "transform", "target_x": 480 }
+    },
+    {
+      "kind": "motion",
+      "target": "主角",
+      "time_mode": "frames",
+      "start_frame": 90,
+      "duration_frames": 24,
+      "anchor": {
+        "mode": "audio_relative",
+        "audio_clip_instance_id": "acl_example_001",
+        "offset": "0.25"
+      },
+      "params": { "kind": "transform", "target_rotation": 45 }
+    },
+    {
+      "kind": "camera",
+      "target": "scene_camera",
+      "start": "1.0",
+      "duration": "1.5",
+      "params": { "kind": "camera_zoom", "target_zoom": 1.3 }
+    },
+    {
+      "kind": "text",
+      "target": "字幕文字",
+      "start": "0",
+      "duration": "2.0",
+      "params": { "kind": "typewriter", "start_chars": 0, "end_chars": null }
+    }
+  ]
+}
+```
+
+### 5. 纯函数编译与预检契约
+
+- 签名：`compile_animation_dsl(doc, *, nodes, fps_num, fps_den, audio_clip_starts_us=None, existing_events=(), semantic_check=True) -> DslCompileResult`。
+  - 纯函数：不读写磁盘或数据库，不修改入参；相同输入字节级输出一致。
+  - `DslCompileResult.source_sha256` 为规范化 `AnimationDslDocument` JSON 的 SHA-256（`canonical_json_sha256(doc.model_dump(mode="json"))`），与 `ai_origin.proposal_sha256` 保存时核对口径完全一致。
+  - `semantic_check=True` 时合并 `existing_events` 调用既有 `validate_scene_timeline_events`：硬重叠抛 `TIMELINE_OVERLAP_CONFLICT`（409/预检报告）、目标类型不符抛 `TIMELINE_TARGET_TYPE_MISMATCH`、未解析或负起点音频锚点抛 `AUDIO_ANCHOR_UNRESOLVED`、双方 `allow_overlap=True` 生成 `TIMELINE_OVERLAP_WARNING` 软警告；并返回 `DslResolvedItemInfo`（含精确有理数起止 `RationalValue`）。
+  - 语义预检接口 `POST /api/v1/projects/{project_id}/scenes/{scene_id}/dsl/compile` 支持 `semantic_check=false` 把硬冲突放入 `hard_conflicts` 返回 `can_merge_cleanly=false`，**全程只读数据库，不写任何表、不推进任何 revision、不新增 `operation_journal` 行**。
+  - AI 自然语言入口先经 `MockTextModelAdapter`（`mock.dsl_text`）与 `mock_dsl_planner.plan_dsl_from_prompt` 产出上述 `AnimationDslDocument` JSON，再进入**同一个** `compile_animation_dsl` 编译器，不做特殊捷径。
+
+### 6. 仍未实现部分（后续阶段边界）
+
+- 可视化关键帧曲线编辑器、GSAP 驱动渲染与成片逐帧 MP4 编码导出**仍未实现**（阶段 7 及后续边界；当前浏览器预览使用 `evaluate_timeline_at` 确定性求值）。
+- 重叠事件的自动裁剪/拆段 UI 未实现（冲突通过预检报告列出事件 ID，由用户调整起止或显式声明 `allow_overlap`）。

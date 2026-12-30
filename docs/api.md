@@ -296,3 +296,57 @@
 - 导入/格式：`AUDIO_EXTENSION_UNSUPPORTED`（422/4xx，非 wav/mp3 扩展名）、`AUDIO_FORMAT_MISMATCH`（扩展名与真实格式不符，如 PNG 改名 `.wav`）、`AUDIO_FORMAT_UNSUPPORTED`（非 PCM 压缩 WAV 等）、`AUDIO_FILE_CORRUPT`（截断 RIFF/空文件/坏帧 MP3）、`AUDIO_FILENAME_INVALID`、超大文件 `ASSET_FILE_TOO_LARGE`；图片导入端点传音频仍返回原 `IMAGE_EXTENSION_UNSUPPORTED`。
 - 元数据/片段/轨：`AUDIO_META_BUCKETS_INVALID`（422）、`AUDIO_CLIP_RANGE_INVALID`（422）、`AUDIO_CLIP_OVERLAP_CONFLICT`（409）、`AUDIO_TRACK_NOT_FOUND`（404）、`AUDIO_TRACK_SCHEMA_NOT_READY`（409/503）、`AUDIO_CLIP_IN_USE`（409）、`REVISION_CONFLICT`（409，复用）。
 - 锚点与模型：`AUDIO_ANCHOR_UNRESOLVED`（409，时间轴与字幕共用）、`MODEL_FEATURE_NOT_CONFIGURED`（503）。
+## 阶段 6 API 增量（通用模型适配器、剧本 DSL 编译与 AI 时间轴提案/生成记录）
+
+> 安全与网络声明：阶段 6 全部接口**不发起任何外部 HTTP/网络请求、不启动外部模型子进程、不下载模型权重**。Mock 输出强制 `mock=true`；外部禁用桩即使配置 `enabled=true` 也一律返回 503 `MODEL_FEATURE_NOT_CONFIGURED`。所有响应与错误详情绝不包含 API Key 明文；含密钥的 `ModelAdapterProfilePutRequest.api_key` 在 Schema 中标记 `writeOnly=True`。
+
+### 模型适配器与生成接口（`api/v1/model_adapters.py`，机器级，不要求打开项目，前缀 `/api/v1`）
+
+| 方法 | 路径 | 请求体与响应/行为 |
+|---|---|---|
+| GET | `/model-adapters/overview` | 返回 `ModelProfileListResponse`：`profiles`（`ModelAdapterProfilePublic[]`，含 `enabled` 默认 `false`、`has_api_key`、`api_key_source`、`api_key_masked`、`device_resolved`、`device_fallback`、`device_note`）、`plugins`（插件目录，`runtime_kind` 为 `mock` 或 `disabled_stub`）、`hardware_summary`（CPU 逻辑核、内存 MB、GPU 名称/显存/虚拟适配器标记、NVIDIA 存在性）、`audio_adapters_note`（TTS/对齐未接入说明）。未打开项目也可调用 |
+| PUT | `/model-adapters/profiles/{profile_key}` | body `ModelAdapterProfilePutRequest`（非密钥字段 + `api_key`（`null` 保留/非空设置/空串清除）、`clear_api_key`）；未知 profile 或 capability 与插件不匹配 422/404；`base_url` 含 `user:pass@` userinfo 或 query 含 `key=`/`api_key=` 参数 422 拒绝；DPAPI 加密写 `secrets/model_api_keys.json`，返回脱敏 `ModelAdapterProfilePublic`。非 Windows 提交非空密钥抛 422 `MODEL_SECRET_STORE_UNSUPPORTED` |
+| POST | `/model-adapters/profiles/{profile_key}/test` | 纯本地配置自检，返回 `ModelConnectionTestResult`（`ok`、`mock`、`checked_locally=true`、`network_contacted=false`（恒 false）、`message`、`warnings`）；仅检查密钥/环境变量是否存在与设备预算，绝不发起网络连接 |
+| POST | `/model-adapters/text-generate` | body `TextGenerationRequest { profile_key, prompt, seed?, max_output_chars }` → `TextGenerationResponse`（`text`、`mock`、`device_used='cpu'`、`prompt_sha256`、`output_sha256`、`elapsed_ms`、`notice` 等）。Mock profile 未启用 503 `MODEL_NOT_ENABLED`；`disabled_stub` 无论 `enabled` 均 503 `MODEL_FEATURE_NOT_CONFIGURED` |
+| POST | `/model-adapters/image-generate` | body `ImageGenerationRequest { profile_key, prompt, width=256, height=256, seed? }`（宽高须 64 倍数且 ≤1024）→ `ImageGenerationResponse`（`image_data_uri='data:image/png;base64,...'`、`image_sha256`、`persisted=false`、`mock=true`、`device_used='cpu'` 等）。Pillow 纯内存绘制，**不落盘、不入素材库/资产表**；未启用/外部桩错误码同上 |
+
+### 场景 DSL 编译预览与 AI 提案/生成记录（`api/v1/ai_timeline.py`，前缀 `/api/v1/projects/{project_id}/scenes/{scene_id}`）
+
+> 与项目内其他路由一致，逐一执行 `_assert_project_id(request, project_id)` 校验当前打开会话项目（不匹配 409 `PROJECT_ID_MISMATCH`）。
+
+| 方法 | 路径 | 请求体与响应/行为 |
+|---|---|---|
+| POST | `/dsl/compile` | body `CompileDslRequest { dsl_text?: str, document?: AnimationDslDocument, merge_with_existing=true, semantic_check=true }`（`dsl_text` 与 `document` 二选一）。返回 `DslPreviewResponse { compile: DslCompileResult, hard_conflicts: [...], can_merge_cleanly, base_timeline_revision, current_event_count, preview_event_count }`。`semantic_check=true` 遇语义错误抛对应 4xx `DomainError`（如 422 `TIME_PRECISION_OVERFLOW`、409/422 目标或重叠码）；`semantic_check=false` 把冲突放进 `hard_conflicts` 并置 `can_merge_cleanly=false`。**纯只读预览：不写任何表、不推进 revision、不写快照或 `operation_journal`** |
+| POST | `/ai-timeline/propose` | body `AiTimelineProposalRequest { prompt, profile_key="text.mock_dsl", seed?, base_timeline_revision（必填）, anchor_audio_clip_instance_id?, merge_with_existing=true }`。先检查 `base_timeline_revision` 与当前 `scene_timelines` 一致（不符 409 `REVISION_CONFLICT`）；未启用 profile 503 `MODEL_NOT_ENABLED`；外部禁用桩 503 `MODEL_FEATURE_NOT_CONFIGURED`；经注册表 `create` 调用 `MockTextModelAdapter.generate` 产出 DSL 并编译、合并已保存事件预检，返回 `AiTimelineProposalResponse`（`proposal_sha256`、`dsl_text`、`document`、`compile`、`proposed_events`、`base_timeline_revision`、`existing_event_count`、`projected_event_count`、`can_apply`、`conflicts`、`warnings`、`adapter`（`ModelGenerationMeta`）、`notice='Mock 模拟，未调用真实模型；仅生成候选提案，未修改任何项目数据'`）。无法解析指令返回 422 `AI_DSL_UNPARSEABLE`（附 `suggestion` 示例，不编造事件）。**纯内存预检，零写库** |
+| GET | `/ai-generations` | 查询参数 `limit=50`（1～200）、`offset=0`；返回 `AiGenerationRecordListResponse { records: AiGenerationRecord[], total }`（只返回当前 `scene_id` 的记录） |
+| POST | `/ai-generations/{record_id}/verify` | 返回 `AiGenerationVerifyResult { record_id, proposal_hash_valid, events_present_in_saved_timeline, current_timeline_revision, record_timeline_revision, detail }`；记录不存在返回 404 `AI_GENERATION_NOT_FOUND` |
+
+### 保存时间轴接口扩展（`PUT /api/v1/projects/{project_id}/scenes/{scene_id}/timeline`）
+
+- `SaveSceneTimelineRequest` 新增可选字段 `ai_origin: AiGenerationOrigin | null = null`（默认 `null`；不传或传 `null` 时保存行为、事件校验与 `operation_journal` 写入与阶段 5 完全一致）。
+- `ai_origin` 非空时：除原有乐观锁/幂等/语义校验外，事务内额外执行 prompt/proposal SHA-256 核对、`compile_animation_dsl` 重编译与 `candidate_event_ids` 子集对账（失败 422 `AI_PROPOSAL_INTEGRITY_MISMATCH` 或 422 `AI_PROPOSAL_EVENT_MISMATCH`，整事务回滚），并在同一事务内写入一行 `operation_type='ai_generation_record'` 到 `operation_journal`。
+- `SaveSceneTimelineResult` 新增可选字段 `ai_generation_record: AiGenerationRecord | null = null`；幂等回放重放时返回原记录且不重复插行。
+
+### 阶段 6 新增错误码与 HTTP 映射（`main.py` `_ERROR_STATUS_MAP` 只新增键，既有键值零改动）
+
+| 错误码 | HTTP | 触发场景 |
+|---|---|---|
+| `MODEL_NOT_ENABLED` | **503** | 调用 `enabled=false` 的 Mock 文本/图像适配器（直接函数调用 1A `ensure_adapter_enabled` 仍保持原默认行为） |
+| `MODEL_FEATURE_NOT_CONFIGURED` | **503**（沿用阶段 5 键） | 外部模型禁用桩（或阶段 5 TTS/对齐禁用适配器）被调用 |
+| `MODEL_DEVICE_UNAVAILABLE` | **422** | `device='cuda'` 或显存预算不足且 `allow_cpu_fallback=false` |
+| `MODEL_SECRET_STORE_UNSUPPORTED` | **422** | 不支持本地 DPAPI 密钥落盘的平台上提交非空 `api_key` |
+| `MODEL_SECRET_DECRYPT_FAILED` | **500** | DPAPI 密文解密失败（详情脱敏） |
+| `TIME_PRECISION_OVERFLOW` | **422** | DSL 秒值非整微秒且未给显式 `rounding`（或 `offset` 非整微秒） |
+| `DSL_DOCUMENT_INVALID` | **422** | `dsl_text` JSON 解析失败、非对象或不符合 `AnimationDslDocument` Schema（`details` 定位信息截断 500 字符） |
+| `DSL_TARGET_AMBIGUOUS` | **422** | `target` 名称匹配到多个同名场景节点 |
+| `DSL_DUPLICATE_EVENT_ID` | **422** | DSL 内显式指定了重复的 `id` |
+| `DSL_FIELD_CONFLICT` | **422** | 同时给出 `start` 与非空 `start_frame`、`offset` 与 `offset_us`、`audio_relative` 缺 clip id、motion 多通道未显式 `channel` 等字段冲突 |
+| `AI_DSL_UNPARSEABLE` | **422** | Mock 指令解析未命中任何支持的动作模式（0 个 item，附 `suggestion`） |
+| `AI_PROPOSAL_INTEGRITY_MISMATCH` | **422** | 保存时 `prompt_sha256` 或 `proposal_sha256` 与实际文本/规范化 DSL 不符 |
+| `AI_PROPOSAL_EVENT_MISMATCH` | **422** | 保存时 `candidate_event_ids` 不在重编译事件与 `req.events` 交集中（防手工事件伪装 AI 结果） |
+| `AI_GENERATION_NOT_FOUND` | **404** | `verify` 请求的目标 `record_id` 不存在 |
+
+复用的既有错误码保持原 HTTP 值：`REVISION_CONFLICT`(409)、`COMMAND_CONFLICT`(409)、`TIMELINE_OVERLAP_CONFLICT`(409)、`TIMELINE_TARGET_NOT_FOUND`/`TIMELINE_TARGET_TYPE_MISMATCH`/`AUDIO_ANCHOR_UNRESOLVED` 等原映射不动。
+
+### 阶段 5 TTS / 强制对齐接口回归说明
+`GET /api/v1/audio-adapters`、`POST /api/v1/audio-adapters/tts`、`POST /api/v1/audio-adapters/alignment` 代码零改动，仍默认 `enabled=false`，调用禁用执行器返回 503 `MODEL_FEATURE_NOT_CONFIGURED`；模型配置面板只读调用 `GET /api/v1/audio-adapters` 展示状态。

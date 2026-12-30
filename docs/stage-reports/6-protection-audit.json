@@ -1,0 +1,32 @@
+{
+  "protected_non_empty_diffs": {},
+  "protected_count_checked": 18,
+  "plan_diff_vs_e05d4bb": 0,
+  "plan_diff_vs_66050bb": 45939,
+  "baseline_py_test_files_count": 26,
+  "baseline_py_test_files_diff_nonempty": 0,
+  "baseline_ts_test_files_count": 19,
+  "baseline_ts_test_files_changed": [],
+  "modified_existing_backend_frontend_files": [
+    "M\tbackend/app/main.py",
+    "M\tbackend/app/schemas/__init__.py",
+    "M\tbackend/app/schemas/motion.py",
+    "M\tbackend/app/services/app_db_service.py",
+    "M\tbackend/app/services/motion_service.py",
+    "M\tfrontend/src/App.tsx",
+    "M\tfrontend/src/api/client.ts",
+    "M\tfrontend/src/api/types.ts",
+    "M\tfrontend/src/modules/motion/MotionExpressionPage.tsx"
+  ],
+  "stage6_py_test_counts": {
+    "backend/tests/test_stage6_t1_models.py": 29,
+    "backend/tests/test_stage6_t2_dsl.py": 25,
+    "backend/tests/test_stage6_t3_ai.py": 17
+  },
+  "stage6_node_test_counts": {
+    "frontend/src/modules/motion/dslCompiler.test.ts": 3,
+    "frontend/src/modules/motion/aiDraftModel.test.ts": 5
+  },
+  "git_remotes": "",
+  "git_tags": ""
+}

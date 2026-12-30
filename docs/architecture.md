@@ -244,3 +244,54 @@
 - `AudioTrackTab` 的「有声同步合成预览」用单一共享 Web Audio `AudioContext` 时钟驱动播放游标（seek 时调度各片段 `AudioBufferSourceNode`，按 `start_us`、`source_offset_sample`、`sample_count` 精确裁剪播放并乘 `volume`/静音开关），UI 动画帧读取同一游标驱动本地 `evaluateTimelineAt`/`compileSceneIr` 与 `ScenePreviewKonva` 渲染画面、嘴型与激活字幕；暂停冻结游标、恢复继续、停止归零并停止/断开全部活动源节点。`AudioBufferLruCache` 容量上限 8 防多素材撑爆内存。HTTP `preview-ir` 在播放期间低频节流请求存在短暂网络滞后，本地 IR 每帧与游标严格同步，暂停/停止后两者一致。
 - 阶段 5 全部为纯 CPU 计算（Python 后端解析与校验、Node/浏览器波形、Web Audio 解码与调度），基准 `pure_cpu=true, gpu_used=false`；无独显加速虚报。编码加速偏好（GPU）仅为项目设置预留项，阶段 7 成片编码阶段生效。
 - TTS 与强制对齐：`TTSAdapter`/`AlignmentAdapter` 接口契约与 Schema 完整，默认 `enabled=False, device='cpu'`；`GET /api/v1/audio-adapters` 查询状态，`POST` 对合法参数返回 503 `MODEL_FEATURE_NOT_CONFIGURED`、非法参数返回 422；`InMemoryMock*` 仅在 pytest 内存中验证契约，不落文件、不写 `assets` 表。
+## 11. 阶段 6 架构增量（通用模型适配层、外部 DSL 编译与可审阅 AI 提案闭环）
+
+### 11.1 分层与注册表边界（纯工具层 + 适配器接口，不内嵌 AI 调用）
+
+```
+用户指令 / 外部 DSL JSON
+   │  （前端 ModelAdaptersTab 或 TimelineTab「AI / DSL 生成时间轴」审阅弹窗）
+   ▼
+FastAPI 路由层
+  ├─ api/v1/model_adapters.py   （机器级：overview / PUT profile / test / text-generate / image-generate）
+  └─ api/v1/ai_timeline.py      （项目级：dsl/compile 纯预览、ai-timeline/propose 纯内存预检、ai-generations 查询与 verify）
+   ▼
+服务层
+  ├─ services/model_config_service.py（app.db KV 非密钥配置 + DPAPI 密钥文件 + 设备预算 resolve_device + redact_secrets + 注册表 create）
+  ├─ services/ai_timeline_service.py（编排 propose：读 profile→开关守卫→registry.create→MockTextModelAdapter.generate→编译与预检）
+  └─ services/motion_service.py      （save_scene_timeline：仅在 ai_origin 非空时做事务内重编译对账、上下文权威重读、journal 写入）
+   ▼
+适配器与插件注册（继承 1A adapters/ai/base.py ABC，通过 PluginRegistry category="ai_adapter" 注册）
+  ├─ adapters/model/mock_adapters.py     （MockTextModelAdapter / MockImageGenerationAdapter；purpose="generic"|"dsl"）
+  ├─ adapters/model/disabled_stubs.py    （外部文本/图像禁用桩：无条件抛 503 MODEL_FEATURE_NOT_CONFIGURED）
+  └─ adapters/model/registry_factory.py  （build_model_plugin_registry / get_model_plugin_registry 单例，PLUGIN_META 与注册表一致）
+   ▼
+纯函数内核（无 DB/磁盘/网络副作用，不修改入参）
+  ├─ core/mock_dsl_planner.py  （确定性中文/英文关键词与正则规则 → AnimationDslDocument；0 命中抛 AI_DSL_UNPARSEABLE）
+  ├─ core/dsl_compiler.py      （AnimationDslDocument → TimelineEventEntity[] + DslResolvedItemInfo + source_sha256）
+  └─ core/timebase.py          （1A seconds_to_us / align_seconds_to_frame_explicit，Fraction 精确运算，不静默舍入）
+
+前端同构纯函数：
+  modules/motion/dslCompiler.ts（BigInt 精确秒/帧换算 + 纯 TS 同步 SHA-256 事件 ID，与 Python 逐字节一致）
+  modules/motion/aiDraftModel.ts（mergeProposalIntoTimelineDraft / buildAiGenerationOrigin，纯函数不改 draft 入参）
+  modules/system/ModelAdaptersTab.tsx（React.lazy 机器级配置面板） + TimelineTab 内嵌 AI/DSL Modal 与生成记录卡片
+```
+
+- **保护边界**：1A `schemas/api.py`（`AdapterSwitchConfig` 默认 `enabled=False`、`api_key` `writeOnly=True`）、`plugins/registry.py`（`DEFAULT_PLUGIN_CATEGORIES` 8 项）与 `adapters/ai/base.py` 零改动；`MultimodalAdapter` 不实例化文件读取实现。阶段 5 `core/audio_adapters.py` 与 `api/v1/audio_adapters.py` 零改动。
+
+### 11.2 密钥安全与脱敏链路
+- 非密钥配置与密钥物理分离：非密钥 profile 存 `DVDS_HOME/app.db`（`app_settings` KV，机器级跨项目共享），密钥存 `DVDS_HOME/secrets/model_api_keys.json`（Windows DPAPI 当前用户域密文 base64，`core/atomic_io` 原子替换）。密码框永不回填，`api_key=None` 保留、非空覆盖、`""`/`clear_api_key` 清除。
+- 读取密钥仅在发起适配器调用前于内存组装 `AdapterSwitchConfig(enabled=..., provider=..., model=..., api_key=...)`（Mock 无需密钥）；日志只记 `profile_key/plugin_name/device/device_fallback/latency_ms` 与 prompt sha256 前 16 位，错误 `details` 不含 `api_key`；`redact_secrets` 对已知密钥统一替换为 `***REDACTED***`（包括 prompt 入库前的兜底脱敏与重算哈希）。
+- 网络与子进程零调用通过双重防线保证：① 外部执行器是抛 503 的禁用桩；② pytest 与 E2E 启动前均用 Python `ast` 静态审计阶段 6 相关模块源码树无 `socket/httpx/requests/urllib/aiohttp` 网络导入与 `subprocess`/`os.system` 进程调用。
+
+### 11.3 双端同构编译与「AI 提案 ≠ 已提交事实」闭环
+- Python `dsl_compiler.py` 与 TS `dslCompiler.ts` 共享 `contracts/vectors/dsl_compiler_vectors.json`：秒字符串用十进制解析成精确分数/整数微秒（TS 用 BigInt 分子分母运算），SHA-256 使用标准 64 轮纯 TS 同步实现（`sceneEvalModel.ts` 的 `sha256Bytes(string)`），因此 `event.id`（`evt_<sha256[:32]>`）与 `proposal_sha256` 在前后端完全一致。
+- **提案阶段（propose / dsl/compile）**：纯只读数据库 + 纯内存编译，返回候选事件、`proposal_sha256`、`can_apply` 与硬/软冲突；未写 SQLite、未写 JSON 快照、未增 `operation_journal`、未改 `revision`。
+- **应用阶段（应用到本地草稿）**：前端 `mergeProposalIntoTimelineDraft` 在本地 draft 副本上追加事件并跑客户端 `validateSceneTimelineClient`（若本地已有未保存草稿则基于本地 draft 合并检查），调用既有 `applyDraft` 写入 `sceneTimelineScope(sid)` 撤销栈，因此 Ctrl+Z / Ctrl+Y 直接由既有作用域历史栈撤销/重做；同时在 `pendingAiOriginRef` 暂存 `AiGenerationOrigin`（含 `candidate_event_ids`）。若用户撤销掉部分候选事件，保存时自动过滤仍在草稿中的候选 ID；全部被撤销则按普通保存（`ai_origin=None`）提交。重载/切换场景清空 `pendingAiOriginRef`。
+- **提交阶段（手动保存）**：只有用户显式点击「保存时间轴」才发起 `PUT .../timeline`。后端不信任前端自报上下文：在写库同一事务内用当前 DB 场景节点/音频片段/fps 重编译 `dsl_document` 并校验哈希与 `candidate_event_ids`，权威生成 `context_summary`，原子写入 `scene_timelines`、快照索引与 `operation_journal`（`ai_generation_record`）。后续用户手动增删事件不会改变已落库生成记录中的原始提案快照；`verify` 接口以 `applied_event_ids` 核对当前保存时间轴中这些事件是否仍在且未变。
+- **恢复与备份架构语义**：AI 生成记录与时间轴数据同在 `project.sqlite3` 中，因此「关闭/重开」与「整库 SQLite 手动备份/恢复」天然保持时间轴与生成记录的一致回退，无需额外跨表补偿事务（详见 `data-schema.md` 与 `tech-debt.md` TD-037 的 save-as 账本清空边界）。
+
+### 11.4 前端工作区与性能/硬件边界
+- `App.tsx` 顶部菜单 key 保持 `'future-ai-tools'`，label 更新为「外部模型/AI 工具配置（模型与 AI 适配器）」，点击执行 `goHomeTab('adapters')`（`setActiveNav('home')` + `setHomeTabKey('adapters')`）；`TabsRouter` 在 `activeKey==='adapters'` 时无论是否打开项目都直接渲染懒加载 `ModelAdaptersTab`（未打开项目时不显示通用 fallback Alert，方便先配置机器级适配器）；已开项目 `Tabs` 末尾新增 `key='adapters'` 标签。
+- 左导航严格保持 6 项（`navConfig.ts` 零改动），「视频制作」仍为未实现占位；动作与表情仍保持原 5 个子标签（时间轴 AI 功能集成在 `TimelineTab` 工具栏与弹窗内，不新增第 6 个子标签）。
+- **硬件与性能口径**：所有阶段 6 Mock 计算（文本规则解析、Pillow 内存色块图、SHA-256 哈希、DSL 编译与重叠预检、SQLite 事务、DPAPI 调用）**纯 CPU 执行**，`device_used` 如实为 `cpu`；`resolve_device` 只做设备规划与预算检查（本机 GT 730 2GB 在 `vram_budget_mb=8192` 下实测 `device_fallback=true` 回退 `cpu`），不虚报独显推理加速。`ModelAdaptersTab` 懒加载独立 chunk（构建实测约 14.94 kB / gzip 5.56 kB），不影响主包以外其他页面加载。

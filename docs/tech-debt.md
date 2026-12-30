@@ -42,3 +42,15 @@
 | TD-031 | 低（TTS/强制对齐仅接口契约） | TTS 与强制对齐目前只有 Schema、`TTSAdapter`/`AlignmentAdapter` 接口、内存 Mock 和禁用守卫 API（503 `MODEL_FEATURE_NOT_CONFIGURED`），未下载模型权重、未接 GPU 推理、未实现从模型输出应用到字幕轨/时间轴的审阅编辑流程。 | 属方案锁定范围（默认 `enabled=False, device='cpu'`）。后续接入本地 TTS/对齐模型时，必须新增显式的「结果审阅编辑 → 手动应用」UI 与真实推理后端，并把 `enabled` 与硬件画像/显存预算联动。 |
 | TD-032 | 低（播放期 HTTP `preview-ir` 节流滞后） | 有声同步预览播放中，游标由本地 `AudioContext` 时钟每帧驱动，本地 IR 嘴型立即切换；`data-http-ir-mouth-ids` 由低频节流 HTTP `preview-ir` 刷新，连续播放跨区间瞬间可观察到本地已切 `REST` 而 HTTP 字段仍为上一次的短暂滞后（暂停/停止/seek 静止后两者一致）。 | E2E `I5-sync-player...` 快照已如实记录该现象。HTTP IR 用于校验与静止同步对账而非每帧渲染源；若后续要求播放中远端 IR 逐帧一致，应改用本地已求值 IR 上报或提高对账频率，不增加每帧阻塞式 HTTP 往返。 |
 | TD-033 | 低（固定宽度文本框折行视觉边界） | E2E 截图 `08`/`11`/`12` 中，测试夹具字幕文本框固定宽度在系统 CJK 回退字形度量下把最后一字「行」折到框外，画布内可见 `音频锚点字幕·第一`，而字幕 DOM 摘要、激活 cue 列表与 `subtitle` 数据均完整包含「音频锚点字幕·第一行」。 | 非阶段 5 音频/锚点逻辑缺陷（阶段 4 文字排版与合成夹具框宽共同作用）；如实记录截图目检发现。后续文字排版阶段可优化文本框宽度自适应建议或换行余量提示。 |
+
+## 阶段 6 新增技术债务与后续阶段边界
+
+| 编号 | 级别 | 问题与现状 | 处置计划 / 边界说明 |
+|---|---|---|---|
+| TD-034 | 低（测试初始化顺序） | 单独第一个执行 `pytest tests/test_schemas.py` 会触发 1A 既有 Schema 注册与 `app.main` 之间的循环导入初始化顺序问题（先运行任一加载 `app.main` 的测试或执行全量 `run_tests.ps1` 均正常通过）；非阶段 6 引入。 | 不影响全量门禁与日常运行；后续可单独立项梳理 `schemas/__init__.py` 导出懒加载顺序，不改任何测试断言。 |
+| TD-035 | 中（Mock 自然语言解析能力边界） | `mock_dsl_planner.py` 是确定性中文/英文关键词与正则规则解析器，只覆盖预定义动作/表情/镜头/嘴型/打字机/高亮模板与显式「第 X 秒」「持续 X 秒」「相对音频」参数；不理解自由语义或复杂剧本上下文。解析出 0 个有效指令时返回 422 `AI_DSL_UNPARSEABLE` 并附 `suggestion` 示例，绝不硬塞无关事件冒充理解成功。 | 符合阶段 6「确定性 Mock、不伪装真实智能」定位。未来若接入真实文本模型输出 DSL，仍必须经过同一 `compile_animation_dsl` 严格编译与审阅预检后才能进入草稿。 |
+| TD-036 | 中（外部真实推理执行器未接入） | DeepSeek / OpenAI 兼容 / Kimi / Gemini 文本与 SDXL / FLUX 图像全部为 `runtime_kind="disabled_stub"`，即使 `enabled=true`、填了 `base_url` 与密钥也一律抛 503 `MODEL_FEATURE_NOT_CONFIGURED`；`MultimodalAdapter` 保留 1A ABC 未实例化文件读取型实现（避免扩大任意路径读取面）。 | 属锁定边界。若后续获准接入真实外部服务，须另行评审网络库引入、超时/限流、密钥作用域、费用与用户二次确认流程，并保留默认关闭。 |
+| TD-037 | 中（另存为 save-as 清空 AI 生成记录账本） | 既有 `backup_service.py` 的 save-as 逻辑执行 `DELETE FROM operation_journal` 重置命令幂等账本；因 AI 生成记录复用该表（`operation_type='ai_generation_record'`）且不升 DB 版本、不建新表、不改 `backup_service.py`，另存为副本中 AI 生成记录随命令账本一起清空（时间轴事件本身保留），源项目不受影响。手动备份/恢复为整库 SQLite 在线备份，记录随备份正确回滚。 | 按锁定方案 2 节如实披露，不暗改既有 save-as 语义；已在 `docs/data-schema.md` 与报告中明示。若未来要求副本保留 AI 审计记录，需另建新表并评估 DB 迁移。 |
+| TD-038 | 低（TTS 与强制对齐仍未接入真实模型） | 阶段 6 模型面板只读展示阶段 5 `GET /api/v1/audio-adapters` 状态（全部 `enabled=false`、503 `MODEL_FEATURE_NOT_CONFIGURED`），不改写音频禁用执行器。 | 沿用 TD-031，留待用户后续明确授权并选型本地 TTS/对齐模型后实施。 |
+| TD-039 | 低（未保存 AI 来源引用仅存于会话内存） | 前端「应用到本地草稿」后尚未手动保存的 `AiGenerationOrigin` 存于 `TimelineTab` 的 `pendingAiOriginRef`（与 TD-013 未保存草稿同为浏览器会话内存）；刷新浏览器、重载草稿或切换场景后清空，保存时自动过滤已被撤销掉的候选事件 ID。 | 不丢失已保存数据；手动保存一旦成功即原子写入 SQLite `operation_journal` 持久化。若未来实现草稿崩溃恢复（扩展 TD-013），可将 `pendingAiOrigin` 一并纳入命名空间草稿快照。 |
+| TD-040 | 低（多通道 motion 需显式指定 channel） | 外部 DSL 单条 `kind='motion'` 的 `params` 若同时包含多类目标字段（如 `target_x` 与 `target_rotation`）而未显式给 `channel`，编译器返回 422 `DSL_FIELD_CONFLICT` 要求显式指定 `channel`（底层重叠分组为 `(target_instance_id, channel)`，单条事件只能归属一个 `channel`）。 | 属契约一致性设计：复合动作在 DSL 中拆分为同时间段的不同通道 item（如一条 `position` + 一条 `rotation`）即可并行表达，文档已给出示例。 |

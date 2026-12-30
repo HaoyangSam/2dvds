@@ -1,0 +1,137 @@
+{
+  "benchmark": "stage6_pure_cpu",
+  "python": "3.11.18",
+  "platform": "Windows-10-10.0.19044-SP0",
+  "processor": "Intel64 Family 6 Model 165 Stepping 3, GenuineIntel",
+  "hardware": {
+    "cpu_logical_cores": 12,
+    "total_memory_mb": 16026,
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce GT 730",
+        "adapter_vendor": "NVIDIA",
+        "driver_version": "30.0.14.7514",
+        "dedicated_memory_mb": 2048,
+        "is_virtual_adapter": false
+      },
+      {
+        "name": "Intel(R) UHD Graphics 630",
+        "adapter_vendor": "Intel Corporation",
+        "driver_version": "27.20.100.8783",
+        "dedicated_memory_mb": null,
+        "is_virtual_adapter": false
+      },
+      {
+        "name": "GameViewer Virtual Display Adapter",
+        "adapter_vendor": "GameViewer",
+        "driver_version": "15.6.5.199",
+        "dedicated_memory_mb": null,
+        "is_virtual_adapter": true
+      }
+    ]
+  },
+  "pure_cpu": true,
+  "gpu_used": false,
+  "external_network_used": false,
+  "metrics": {
+    "mixed_200_compile_preflight": {
+      "iterations": 100,
+      "warmup_iterations": 5,
+      "mean_ms": 18.5449,
+      "median_ms": 17.9051,
+      "p95_ms": 20.2609,
+      "min_ms": 17.5819,
+      "max_ms": 47.7424,
+      "items": 200,
+      "semantic_check": true
+    },
+    "pure_1000_compile": {
+      "iterations": 50,
+      "warmup_iterations": 3,
+      "mean_ms": 130.7761,
+      "median_ms": 122.8803,
+      "p95_ms": 160.7578,
+      "min_ms": 119.8193,
+      "max_ms": 174.4938,
+      "items": 1000,
+      "semantic_check": false
+    },
+    "propose_service": {
+      "iterations": 50,
+      "warmup_iterations": 3,
+      "mean_ms": 17.0184,
+      "median_ms": 16.9275,
+      "p95_ms": 18.3187,
+      "min_ms": 16.0552,
+      "max_ms": 19.7688,
+      "prompt": "小明开心 持续0.5秒；小明旋转45度 持续0.5秒；镜头推近到1.3 持续0.5秒"
+    },
+    "mock_png_256_base64": {
+      "iterations": 50,
+      "warmup_iterations": 5,
+      "mean_ms": 5.6187,
+      "median_ms": 5.5671,
+      "p95_ms": 6.0179,
+      "min_ms": 5.2992,
+      "max_ms": 6.5108,
+      "width": 256,
+      "height": 256,
+      "persisted": false
+    },
+    "dpapi_roundtrip": {
+      "iterations": 50,
+      "warmup_iterations": 5,
+      "mean_ms": 0.3774,
+      "median_ms": 0.3758,
+      "p95_ms": 0.3911,
+      "min_ms": 0.3685,
+      "max_ms": 0.3931,
+      "dpapi_supported": true
+    },
+    "config_get_put": {
+      "iterations": 50,
+      "warmup_iterations": 5,
+      "mean_ms": 22.729,
+      "median_ms": 22.6094,
+      "p95_ms": 24.2127,
+      "min_ms": 21.8871,
+      "max_ms": 24.9332,
+      "store": "temporary app.db KV"
+    },
+    "http_propose_testclient": {
+      "iterations": 50,
+      "warmup_iterations": 5,
+      "mean_ms": 45.2449,
+      "median_ms": 44.4041,
+      "p95_ms": 51.4883,
+      "min_ms": 42.016,
+      "max_ms": 56.0388,
+      "endpoint": "POST /api/v1/projects/{pid}/scenes/{sid}/ai-timeline/propose"
+    }
+  },
+  "thresholds": {
+    "mixed_200_mean_ms_max": 200.0,
+    "pure_1000_mean_ms_max": 150.0,
+    "propose_service_mean_ms_max": 300.0,
+    "mock_png_mean_ms_max": 50.0,
+    "dpapi_roundtrip_mean_ms_max": 20.0,
+    "config_get_put_mean_ms_max": 50.0,
+    "http_propose_p95_ms_max": 500.0
+  },
+  "checks": {
+    "mixed_200_mean_ok": true,
+    "pure_1000_mean_ok": true,
+    "propose_service_mean_ok": true,
+    "mock_png_mean_ok": true,
+    "dpapi_roundtrip_mean_ok": true,
+    "config_get_put_mean_ok": true,
+    "http_propose_p95_ok": true
+  },
+  "all_thresholds_passed": true,
+  "cleanup": {
+    "temp_root": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s6_bench_a1a4f25i",
+    "temp_root_removed": true,
+    "pure_cpu": true,
+    "gpu_used": false
+  }
+}

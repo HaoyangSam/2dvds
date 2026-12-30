@@ -188,3 +188,29 @@
 ### 验收脚本
 - `backend/scripts/benchmark_stage5.py`：阶段 5 纯 CPU 性能基准（落盘 `docs/stage-reports/5-benchmark-raw.json`）。
 - `scripts/run_stage5_e2e.ps1` + `scripts/stage5_e2e_cdp.mjs`：单端口 8000 生产服务 + 9333 真实 Chrome CDP 执行 **19 步** E2E，输出 `docs/stage-reports/5-e2e-raw.json` 与 `docs/stage-reports/screenshots-5/`（15 张 PNG），自动核验临时目录、`%LOCALAPPDATA%\2dvds`、端口/进程清理与第三方 MP3 原件哈希只读未变。
+## 阶段 6 新增模块索引
+
+### 后端
+- **Schema**：
+  - `backend/app/schemas/model_adapter.py`：`ModelPluginInfo`、`ModelAdapterProfile`、`ModelAdapterProfilePublic`、`ModelAdapterProfilePutRequest`、`ModelProfileListResponse`、`ModelConnectionTestResult`、`TextGenerationRequest/Response`、`ImageGenerationRequest/Response`、`ModelGenerationMeta`、`AiGenerationOrigin`、`AiGenerationContextSummary`、`AiNodeRefSummary`、`AiAudioClipRefSummary`、`AiGenerationRecord`、`AiGenerationRecordListResponse`、`AiGenerationVerifyResult`、`AiTimelineProposalRequest/Response`。
+  - `backend/app/schemas/dsl.py`：`DslAnchor`、`DslTimelineItem`、`AnimationDslDocument`、`DslResolvedItemInfo`、`DslCompileResult`、`CompileDslRequest`、`DslPreviewResponse`（及所需嵌套模型，均注册进 `schemas/__init__.py` 的 `SCHEMA_EXPORTS`，导出总数 242）。
+  - `backend/app/schemas/motion.py`：`SaveSceneTimelineRequest.ai_origin`、`SaveSceneTimelineResult.ai_generation_record` 可选字段（默认 `None`）。
+- **纯内核与安全**：`core/dpapi.py`（Windows DPAPI 加解密与 base64 封装，非 Windows 不支持本地密文落盘）、`core/dsl_compiler.py`（`compile_animation_dsl`、`parse_dsl_document_json`）、`core/mock_dsl_planner.py`（`plan_dsl_from_prompt`）。
+- **适配器**：`adapters/model/common.py`（`ModelPluginSpec`、`MockTextParams`、`MockImageParams`、`DisabledModelParams`）、`mock_adapters.py`（`MockTextModelAdapter`、`MockImageGenerationAdapter`）、`disabled_stubs.py`（外部文本/图像禁用桩）、`registry_factory.py`（`build_model_plugin_registry`、`get_model_plugin_registry`、`PLUGIN_META`）。
+- **服务与仓储扩展**：`services/model_config_service.py`（profile CRUD/密钥存取/设备预算/自检/Mock 运行与禁用守卫/`redact_secrets`）、`services/ai_timeline_service.py`（`propose_ai_timeline`、`compile_scene_dsl_preview`、`list_ai_generations`、`verify_ai_generation`）、`services/app_db_service.py`（新增 `get_model_adapter_profiles`/`save_model_adapter_profiles` KV 方法，不改 SQL）、`services/motion_service.py`（`save_scene_timeline` 同事务 `ai_origin` 处理与记录查询/回放读取辅助）。
+- **API 路由**：`api/v1/model_adapters.py`（5 个端点）、`api/v1/ai_timeline.py`（4 个端点），注册于 `main.py` 并补齐新增错误码映射。
+- **测试、向量与基准脚本**：
+  - 后端测试：`backend/tests/test_stage6_t1_models.py`（AST 实测 **29** 个测试函数：模型适配/密钥/设备/AST 审计）、`backend/tests/test_stage6_t2_dsl.py`（**25** 个测试函数：DSL 编译/精度/锚点/歧义/纯预览隔离/向量）、`backend/tests/test_stage6_t3_ai.py`（**17** 个测试函数：提案守卫/零写库/同事务落记录与对账/幂等/脱敏/备份恢复/save-as/旧路径回归）；3 个新文件共 71 个测试函数，含参数化展开新增 74 个 pytest 用例，全量由 196 增至 **270 passed**；基线 26 个 Python 测试文件 0 行修改。
+  - 脚本与向量：`backend/scripts/generate_stage6_vectors.py`、`contracts/vectors/dsl_compiler_vectors.json`（27 条）、`backend/scripts/benchmark_stage6.py`（输出 `docs/stage-reports/6-benchmark-raw.json`）。
+
+### 前端
+- 类型与 API 客户端：`api/types.ts`（全部模型适配/DSL/AI 类型与 `SaveSceneTimelineRequest.ai_origin` 可选字段）、`api/client.ts`（`getModelAdaptersOverview`、`putModelAdapterProfile`、`testModelAdapterProfile`、`generateText`、`generateImage`、`compileSceneDsl`、`proposeAiTimeline`、`listAiGenerations`、`verifyAiGeneration`）。
+- 纯函数与测试：`modules/motion/dslCompiler.ts`（`compileAnimationDslClient`，BigInt 精确时间换算与同步 SHA-256）、`dslCompiler.test.ts`（读取共享 27 向量 + SHA-256 标准向量核对）、`aiDraftModel.ts`（`mergeProposalIntoTimelineDraft`、`buildAiGenerationOrigin`、`sha256HexBrowser`）、`aiDraftModel.test.ts`（5 个测试）。既有 Node 测试文件 0 修改，`test:core` 从 74 增至 **82 pass / 0 fail**。
+- 页面与组件：
+  - `modules/system/ModelAdaptersTab.tsx`：`ModelAdaptersTab`（懒加载，`data-testid="model-adapters-tab"`，含边界 Alert、9 个 profile 表格与行开关/编辑/自检 Modal、Mock 体验卡、TTS/对齐只读状态卡）。
+  - `App.tsx`：`ModelAdaptersTab` 懒加载、`TabsRouter` 的 `'adapters'` 分支（无项目也直接渲染面板）、顶部菜单 `'工具/设置 → 外部模型/AI 工具配置（模型与 AI 适配器）'` 跳转 `goHomeTab('adapters')`。
+  - `modules/motion/MotionExpressionPage.tsx`：在 `TimelineTab` 内新增「AI / DSL 生成时间轴」按钮与 Modal（自然语言提案 Tab / 直接 DSL JSON Tab、预检面板、应用按钮）、`pendingAiOriginRef` 生命周期、`saveTimeline` 可选携带 `ai_origin`、以及「AI / DSL 生成记录（已落库）」卡片与核验按钮。
+
+### 验收脚本与报告
+- `scripts/run_stage6_e2e.ps1`（纯 ASCII）+ `scripts/stage6_e2e_cdp.mjs`：真实 Chrome CDP I.1–I.8 全流程验收，产出 `docs/stage-reports/6-e2e-raw.json` 与 `docs/stage-reports/screenshots-6/`（不改阶段 5 脚本）。
+- 文档与三态报告：`docs/stage-reports/6.md`（按锁定 `docs/stage6-plan.md` A–K 逐项三态核验）。

@@ -229,3 +229,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run_tests.ps1
 ### 验收文档与基准版本
 - 锁定方案：`docs/stage5-plan.md`（commit `df2ad15`，A–K 共 61 编号验收点、7 个后端白名单文件、5 小阶段顺序）。
 - 阶段报告与原始数据：`docs/stage-reports/5.md`、`5-e2e-raw.json`、`5-benchmark-raw.json`、`screenshots-5/`。
+## 阶段 6 开发、测试、基准与真实 Chrome E2E 复现
+
+- **环境与版本不变**：继续使用既有 Python 3.11 虚拟环境 `backend/.venv`（Pydantic v2）与前端既有依赖，阶段 6 **未新增任何 pip 或 npm 第三方依赖**，未引入网络客户端、模型推理框架或 GPU SDK。
+- **五步统一门禁**（在仓库根目录执行，最终 HEAD 提交后复跑应保持 `git status --short` 为空）：
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\admin\Documents\2dvds\scripts\run_tests.ps1
+  ```
+  阶段 6 完成后五步依次为：① `export_schemas.py` 导出 **242** 份 JSON Schema 且与仓库文件零 diff；② pytest 全量 **270 passed**（2 个既有 warning：Starlette `TestClient` 弃用提示、Pillow `Image.getdata` 弃用提示，0 skip / 0 xfail）；③ `tsc --noEmit` 0 错误；④ Node `test:core` **82 pass / 0 fail**；⑤ `vite build` 成功（主 chunk >500 kB 提示仍为既有 TD-010）。
+  - 单独运行新增后端测试：`backend\.venv\Scripts\python.exe -m pytest backend\tests\test_stage6_t1_models.py backend\tests\test_stage6_t2_dsl.py backend\tests\test_stage6_t3_ai.py`（在 `backend` 目录下运行 `.venv\Scripts\python.exe -m pytest tests/test_stage6_t1_models.py tests/test_stage6_t2_dsl.py tests/test_stage6_t3_ai.py`）。
+  - 注意：单独第一个跑 `pytest tests/test_schemas.py` 会触发 1A 既有初始化顺序循环导入（见 `tech-debt.md` TD-034）；全量门禁或先跑任一 `app.main` 测试均正常。
+- **共享向量再生成（确定性）**：`backend\.venv\Scripts\python.exe backend\scripts\generate_stage6_vectors.py` 重新生成 `contracts/vectors/dsl_compiler_vectors.json`（27 条向量）；向量一致性由 pytest 与 Node `dslCompiler.test.ts` 直接读取同一 JSON 文件断言，不依赖 `run_tests.ps1` 自动生成。
+- **纯 CPU 性能基准**：
+  ```powershell
+  .\backend\.venv\Scripts\python.exe backend\scripts\benchmark_stage6.py
+  ```
+  自动在 `%TEMP%` 建独立 `DVDS_HOME` 与项目库，测量 6 组指标并校验门槛（200 项混合编译+语义预检 mean<200ms、1000 项纯编译 mean<150ms、propose 服务调用 mean<300ms、Mock 256×256 PNG mean<50ms、DPAPI 加解密与配置 get/put 50 次、HTTP `TestClient` propose mean/p95），写入 `docs/stage-reports/6-benchmark-raw.json` 并在退出前关闭项目连接与日志文件句柄、删除临时根目录（`temp_root_removed=true`）。
+- **真实 Chrome CDP E2E（单端口 8000 + 9333）**：
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\admin\Documents\2dvds\scripts\run_stage6_e2e.ps1
+  ```
+  脚本为纯 ASCII（兼容 Windows PowerShell 5.1），先执行 `npm run build`，再用 Pillow/fontTools 在 `%TEMP%\dvds_s6_e2e_<8hex>` 合成 WAV（48kHz 2.0s 440Hz 正弦）、PNG 图片与合成 TTF 字体（绝不复制系统字体），并对阶段 6 模型/配置/DPAPI/DSL/planner 共 12 个源文件做 AST 网络库与子进程导入/调用静态审计；随后启动 `scripts/start_app.ps1 -Port 8000 -DvdsHome <tmp>\dvds_home -NoBuildCheck` 与本机 Chrome（`--remote-debugging-port=9333` 独立 profile），运行 `scripts/stage6_e2e_cdp.mjs` 覆盖锁定方案 **I.1–I.8** 全流程（含 UI 新建项目、DPAPI 磁盘字节无密钥明文核验、Mock 文本/PNG 与 503 外部桩、未启用 503→启用→提案零写库→草稿撤销重做→手动保存落生成记录并核验、DSL 溢出/硬重叠/合法音频锚点与帧模式、外部桩提案 503、关开恢复与 UI 手动备份/恢复回退生成记录）。
+  - 输出文件：`docs/stage-reports/6-e2e-raw.json`（含 `results`、`interactionAudit`（区分 `real_ui_mouse_keyboard_input` 与 `api_fixture_preset_disclosed`）、`uncaughtExceptions`、`consoleErrors` 和 runner 合并的 `cleanup` 字段）与截图目录 `docs/stage-reports/screenshots-6/`（≥10 张 PNG；全过时无 `99_e2e_failure.png`、无 `6-e2e-progress.json`）。
+  - `finally` 清理：强制结束本次 8000/9333 监听与属于 `$tmp` 的 Chrome/python 进程，删除 `$tmp` 临时根，核对 `%LOCALAPPDATA%\2dvds` 最大修改时间与存在性前后不变、无残留 `ffmpeg/ffprobe` 进程，并把 cleanup 结果写回 raw JSON。
+  - 不修改既有 `scripts/run_tests.ps1`、`scripts/run_stage5_e2e.ps1` 或 `scripts/stage5_e2e_cdp.mjs`；E2E 测试阶段 5 回归时可继续单独运行原阶段 5 脚本。

@@ -188,3 +188,35 @@ JSON 信封结构为 `{ "_snapshot": { object_type, object_id, schema_version, r
 - 阶段 5 在 `contracts/schemas/` 新增 **17 个** JSON Schema（`AudioClip`、`AudioClipInput`、`AudioTrackView`、`SaveAudioTrackRequest`、`SaveAudioTrackResult`、`AudioTrackSnapshotData`、`AudioTrackSnapshotFile`、`AudioTrackSnapshotStatusResponse`、`AudioMetaView`、`TTSRequest`、`TTSResponse`、`AlignmentRequest`、`AlignmentItem`、`AlignmentResponse`、`AudioAdapterConfig`、`AudioAdapterInfo`、`AudioAdaptersStatusResponse`），并更新 `CharacterComponent`、`CharacterDefinition`、`AssetLibraryItem`、`AssetImportResult`、`ReplaceAssetVersionResult` 等 10 个既有 Schema，导出文件总数从 **195 → 212**。
 - `AudioMetaView.duration_num/duration_den` 与 `total_samples`、`sample_rate` 满足精确分数关系 `Fraction(num, den) == Fraction(total_samples*10**6, sample_rate)`（约分后两元组按最简比）；所有 `*_us` 与 `sample_*` 字段为 JSON 整数，Pydantic `extra='forbid'` 且禁止 NaN/Infinity。
 - `TTSRequest`：`text` 非空、`sample_rate` 合法正整数集合、`speed` 正范围、`audio_format` 枚举（如 `'wav'`）；`AlignmentResponse.items`（`AlignmentItem`）区间满足 `0 <= start_us < end_us` 且顺序不重叠；`AudioAdapterConfig.enabled` 默认 `False`、`device` 默认 `'cpu'`（枚举支持 `'cpu'|'cuda'|'auto'` 配置但默认不启用模型）。
+## 10. 阶段 6 数据与持久化契约（项目 DB 保持 v6、App DB 保持 v2，零 SQL 迁移）
+
+- **项目 SQLite 不升版本**：`LATEST_PROJECT_DB_VERSION` 保持 **6**，业务 `project_meta.schema_version` 仍为 **1**；`0001_core.sql`～`0006_audio.sql` 与 `migrator.py` 零改动，`project_migrations/` 无新增 SQL 文件。应用级 SQLite `DVDS_HOME/app.db` 的 `LATEST_APP_DB_VERSION` 保持 **2**，`app_migrations/` 零改动。
+- **导出 JSON Schema 数量**：`SCHEMA_EXPORTS` 由阶段 5 的 212 份扩展至 **242 份**（新增 `ModelPluginInfo`、`ModelAdapterProfile`、`ModelAdapterProfilePublic`、`ModelAdapterProfilePutRequest`、`ModelProfileListResponse`、`ModelConnectionTestResult`、`TextGenerationRequest/Response`、`ImageGenerationRequest/Response`、`DslAnchor`、`DslTimelineItem`、`AnimationDslDocument`、`DslResolvedItemInfo`、`DslCompileResult`、`CompileDslRequest`、`DslPreviewResponse`、`AiGenerationOrigin`、`AiGenerationContextSummary`、`AiNodeRefSummary`、`AiAudioClipRefSummary`、`AiGenerationRecord`、`AiGenerationRecordListResponse`、`AiGenerationVerifyResult`、`ModelGenerationMeta`、`AiTimelineProposalRequest/Response` 等；所有新增模型均继承 `BaseSchema` 且强类型嵌套，不使用自由 `dict[str, Any]` 字段）。外部 DSL 向量 `contracts/vectors/dsl_compiler_vectors.json` 共 27 条。
+
+### 10.1 机器级模型配置与密钥存储位置
+
+- **非密钥 profile 配置**：存于 `DVDS_HOME/app.db` 的既有键值表 `app_settings`（`key = 'model_adapter_profiles'`、`value_json` 为 `{profile_key: ModelAdapterProfile}`、`updated_at`），由 `AppDbService.get_model_adapter_profiles()` / `save_model_adapter_profiles()` 读写；通过 `AppService` 的 `app.db` 连接与事务持久化。首次未写入时纯内存合成默认配置（所有 profile `enabled=False`），不在 import 或启动时强写文件。
+- **密钥文件（不含明文）**：API Key 经 Windows DPAPI（`CryptProtectData` / `CryptUnprotectData`，当前用户域，`CRYPTPROTECT_UI_FORBIDDEN`，非 `LOCAL_MACHINE`）加密为字节并 base64 编码，通过 `core/atomic_io` 原子写入 `DVDS_HOME/secrets/model_api_keys.json`：
+  `{ "<profile_key>": { "ciphertext_b64": "...", "dpapi": "windows_current_user_v1", "updated_at": "<ISO时间>" } }`。
+  - 密钥明文**绝不写入** `app.db`、项目 `project.sqlite3`、任何 JSON 快照、`ModelAdapterProfilePublic`（仅 `has_api_key`、`api_key_source`（`none`/`dpapi_store`/`env_var`）、`api_key_masked` 形如 `****xxxx`）或日志/错误详情。
+  - 覆盖分支：`api_key` 传 `None` 保留原密钥，非空字符串覆盖，`""` 或 `clear_api_key=True` 清除；非 Windows 平台收到非空 `api_key` 抛 `MODEL_SECRET_STORE_UNSUPPORTED`（422），绝不退化为明文落盘。
+  - 环境变量引用：`api_key_env_var` 仅保存大写环境变量名并记录来源 `env_var`，不回传环境变量值。
+- **项目目录结构不变**：阶段 6 不新增项目子目录，不把 Mock 图片落盘（`ImageGenerationResponse.persisted=false`、`image_data_uri` 仅内存 data URI），不复制系统字体。
+
+### 10.2 AI 生成记录存于既有 `operation_journal`（与时间轴保存同事务原子提交）
+
+- **复用表结构**：项目库既有 `operation_journal` 表（`command_id` 主键/唯一约束、`operation_type`、`request_fingerprint`、`result_json`、`revision_before`、`revision_after`、`created_at` 等既有列），阶段 6 以 `operation_type = 'ai_generation_record'` 写入 `AiGenerationRecord` JSON。
+  - 合成幂等键：`command_id = 'ai_' + sha256('ai_gen:' + req.command_id)[:32]`（35 字符，满足 `^[A-Za-z0-9_-]{8,128}$`），与用户请求自身的 `req.command_id`（`save_scene_timeline` 幂等账本行）不冲突；主键与索引均沿用原表。
+- **事务原子性**：`motion_service.save_scene_timeline` 在单个 `BEGIN IMMEDIATE` 事务内完成：
+  1. 既有乐观锁（`base_revision` 不符抛 `409 REVISION_CONFLICT`）、`command_id` 幂等/指纹冲突（不符抛 `409 COMMAND_CONFLICT`）与 `validate_scene_timeline_events`（含 `lip_sync`/`audio_relative`/重叠/目标校验）；
+  2. 当且仅当 `req.ai_origin` 非空时，服务端核对 `prompt_sha256 == sha256(prompt_text)`（不符 422 `AI_PROPOSAL_INTEGRITY_MISMATCH`）、`proposal_sha256 == canonical_json_sha256(dsl_document)`、并用当前事务内场景节点、音频锚点起点映射和 `fps_num/fps_den` 重新执行 `compile_animation_dsl(doc, semantic_check=True)`，核对 `ai_origin.candidate_event_ids` 为本次重编译事件 ID 与 `req.events` 事件 ID 的子集（不符 422 `AI_PROPOSAL_EVENT_MISMATCH`，整事务回滚，`scene_timelines` 与快照表均不写）；
+  3. 用当前密钥集合 `redact_secrets` 脱敏 `prompt_text` 并重算脱敏后文本哈希（防密钥混入 prompt 落库）；由服务端**从当前事务 DB 重读**生成权威 `context_summary`（`scene_id`、`scene_revision`、`fps_num/fps_den`、`node_refs`（id/kind/name/revision）、`audio_clip_refs`（clip_instance_id/asset_id/asset_revision/start_us）），覆盖客户端自报上下文；
+  4. 更新 `scene_timelines` 行与 `json_snapshots` 快照登记行（事务内），插入 `ai_generation_record` journal 行（`revision_after` 为本次时间轴新 revision），**一次 COMMIT 同时生效或一起回滚**。事务提交后的 `scenes/<sid>.timeline.json` 快照导出失败仍沿用原 `committed=true, snapshot_synced=false` + `SNAPSHOT_EXPORT_FAILED` 警告语义（DB 事实已成立，生成记录已持久化）。
+- **`AiGenerationRecord` 字段**：`record_id`（`"agr_" + sha256("ai_gen_record:" + req.command_id)[:32]`）、`scene_id`、`origin_kind`（`ai_prompt_dsl`/`manual_dsl`/`mock_text_api`）、`profile_key`、`plugin_name`、`provider`、`model_name`、`mock`、`device_used`、`seed`、`prompt_text`（已脱敏）、`prompt_sha256`、`dsl_document`（强类型 `AnimationDslDocument`）、`proposal_sha256`、`applied_event_ids`（`candidate_event_ids` 校验后写入）、`context_summary`（强类型 `AiGenerationContextSummary`）、`timeline_revision_before`、`timeline_revision`、`command_id`、`created_at`。
+- **幂等回放**：同 `command_id` 且指纹一致的重放请求不重复写 `scene_timelines` 也不重复插入 journal 行，直接从 `operation_journal` 读回原 `AiGenerationRecord` 挂到 `SaveSceneTimelineResult.ai_generation_record` 返回。
+- **旧路径完全不变**：`ai_origin=None`（普通手动编辑保存）不写任何 `ai_generation_record` 行，行为与阶段 5 一致。
+- **查询与核验**：`GET .../ai-generations` 用 `WHERE operation_type='ai_generation_record' AND ...` 按 `created_at DESC, rowid DESC` 分页读取并校验属于当前 `scene_id`（limit 1～200，默认 50）；`POST .../ai-generations/{record_id}/verify` 重算 `proposal_sha256` 核对哈希，并按 `applied_event_ids` 检查当前已保存时间轴 `events` 是否仍包含这些事件且内容一致，返回 `proposal_hash_valid` 与 `events_present_in_saved_timeline`；记录不存在返回 404 `AI_GENERATION_NOT_FOUND`。
+- **生命周期行为（实测边界）**：
+  - **正常关闭与重新打开**：`operation_journal` 存于 `project.sqlite3` 内，关闭重开完整保留，时间轴 `revision` 与生成记录不变。
+  - **手动备份与恢复**：备份为 SQLite 在线整库备份，恢复为整库回写（先生成 `pre_restore` 保护备份），因此恢复备份后时间轴 `events`/`revision` 与 `ai_generation_record` 行一并回退到备份时刻。
+  - **另存为（save-as）边界披露**：既有 `backup_service.py` 的 save-as 会执行 `DELETE FROM operation_journal` 以重置命令幂等账本，因此副本中 `ai_generation_record` 记录一并清空（副本 `GET ai-generations` 返回 `total=0`，但时间轴事件本身保留）；源项目的生成记录不受影响（TD-037）。

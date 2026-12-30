@@ -1,0 +1,542 @@
+{
+  "allPassed": true,
+  "pure_cpu": true,
+  "gpu_used": false,
+  "project_db_schema_version": 6,
+  "project_id": "proj_3a41144152484ea7977ed4ef5e21dc38",
+  "scene_id": "scn_d718fec7f8614a3098fda648b85006db",
+  "record_id_first": "agr_fd4ff77e0f7c922cc0bd9bb60515d70c",
+  "backup_id_used": "bkp_732b0c6e79394167",
+  "results": [
+    {
+      "step": "I0-nav-exact-6-and-stage6-ast-no-network-or-subprocess",
+      "ok": true,
+      "detail": {
+        "navLabels": [
+          "项目主页",
+          "角色资产",
+          "场景资产",
+          "动作与表情",
+          "视频制作",
+          "素材库"
+        ],
+        "astFiles": 12,
+        "badImports": [],
+        "badCalls": []
+      },
+      "at": "2026-12-30T04:37:32.407Z"
+    },
+    {
+      "step": "I.2a-no-project-model-adapters-entry-and-boundary-alert",
+      "ok": true,
+      "detail": {
+        "projectOpen": false,
+        "profileRows": 9,
+        "boundaryText": "模型与 AI 适配器（阶段 6 · 接口与 Mock 层）\n硬件摘要：CPU 逻辑核心 12 核 · 内存 15.7 GB（16026 MB） · GPU NVIDIA GeForce GT 730（显存 2048 MB）、Intel(R) UHD Graphics 630（显存 未知 MB）\n阶段 6 提供通用适配接口、确定性 Mock 与外部模型禁用守卫；外部模型接口即使启用也不会联网。Mock 输出均标注 mock=true，Mock 图片仅在内存预览，不写入素材库。\n阶段 6 仅实现通用适配接口、确定性 Mock 与外部禁用守卫：不调用真实外部模型，不发起网络推理；TTS 与强制对齐沿用阶段 5 禁用接口（模型功能尚未配置）"
+      },
+      "at": "2026-12-30T04:37:33.641Z"
+    },
+    {
+      "step": "I.2b-api-key-dpapi-encrypted-no-plaintext-anywhere-and-mask-only",
+      "ok": true,
+      "detail": {
+        "initialApiKeyValEmpty": true,
+        "placeholderOk": true,
+        "savedInfoText": "配置已保存：device_resolved=cpu · device_fallback=false\n密钥状态：已加密保存 ****4e5b；按配置固定使用 CPU",
+        "rowMaskedText": "text.deepseek\n外部预留·禁用桩\ndeepseek.text\n\t\n\t\ndeepseek-chat\nhttps://api.example.invalid/v1\n\t\ncpu（预算 2048 MB，CPU 回退 允许）\n解析：cpu\n\t已加密保存 ****4e5b\t\n配 置\n本地自检",
+        "diskCheck": {
+          "secrets_file_exists": true,
+          "appdb_exists": true,
+          "appdb_contains_plaintext": false,
+          "secrets_file_contains_plaintext": false,
+          "project_files_with_plaintext": [],
+          "appdb_bytes": 57344,
+          "secrets_file_bytes": 548,
+          "ciphertext_prefix": "{\n  \"text.deepseek\": {\n    \"ciphertext_b64\": \"AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAA5wGzOgvQg0yywG51wfhKpgAAAAAmAAAARABWAEQAUwAgAE0AbwBkAGUAbAAgAEEAUABJACAASwBlAHkAAA"
+        }
+      },
+      "at": "2026-12-30T04:37:37.873Z"
+    },
+    {
+      "step": "I.2c-local-self-test-network-contacted-false",
+      "ok": true,
+      "detail": {
+        "selfTestText": "自检结果：text.deepseek · ok=true · mock=false · network_contacted=false\n外部模型接口已预留（禁用桩）：本地配置格式检查完成，未接入真实执行器，本次未连接任何网络；即使启用调用也会返回 503。"
+      },
+      "at": "2026-12-30T04:37:38.312Z"
+    },
+    {
+      "step": "I.2d-cuda-8192-vram-shortfall-device-fallback-true-on-gt730",
+      "ok": true,
+      "detail": {
+        "fallbackInfo": "配置已保存：device_resolved=cpu · device_fallback=true\n密钥状态：未设置；显卡 NVIDIA GeForce GT 730 显存 2048 MB 低于配置预算 8192 MB；allow_cpu_fallback=True，已明确回退 CPU"
+      },
+      "at": "2026-12-30T04:37:41.488Z"
+    },
+    {
+      "step": "I.2e-mock-text-and-png-playground-mock-true-memory-only",
+      "ok": true,
+      "detail": {
+        "mockTextOutHead": "mock=true\n设备：cpu（回退） · 耗时 0.0ms\n[Mock 文本模拟] 已接收指令（字数=19，prompt_seed_sha256前16位=38c830abf9f9f32e，seed=42）。该输出由本地规则生成，未调用任何真实模型或外部接口。\nsha256=b57ea453b4e233f3fed27779592122c6c14e5506384f17d18a9dab9dfb63bbe1\nMock 模拟，未调用真实模型（纯 CPU 内存生成）"
+      },
+      "at": "2026-12-30T04:37:44.831Z"
+    },
+    {
+      "step": "I.2f-external-stub-text-generate-503-model-feature-not-configured-ui",
+      "ok": true,
+      "detail": {
+        "stubErrText": "运行被拒绝 [MODEL_FEATURE_NOT_CONFIGURED]（不会联网 / 未接入真实模型）\n外部文本模型接口（provider=deepseek）仅为预留接口，尚未接入真实推理执行器（MODEL_FEATURE_NOT_CONFIGURED）。外部模型禁用桩即使已启用也直接拒绝；请确认选择的是 Mock 档案并已启用。"
+      },
+      "at": "2026-12-30T04:37:45.646Z"
+    },
+    {
+      "step": "I.2g-tts-alignment-still-disabled-stage5-interface-unchanged",
+      "ok": true,
+      "detail": {
+        "ttsCardText": "TTS / 强制对齐适配器状态（只读 · 阶段 6 未接入）\nTTS / 强制对齐：接口预留，本阶段未接入真实模型\n模型功能尚未配置\nTTS · qwen3_tts (接口预留)：enabled=false\n强制对齐 · whisperx (接口预留)：enabled=false",
+        "audioStatus": "模型功能尚未配置",
+        "adaptersEnabled": [
+          false,
+          false
+        ]
+      },
+      "at": "2026-12-30T04:37:45.658Z"
+    },
+    {
+      "step": "I.1a-ui-create-project-db-v6",
+      "ok": true,
+      "detail": {
+        "pid": "proj_3a41144152484ea7977ed4ef5e21dc38",
+        "dbSchemaVersion": 6,
+        "projectRevision": 1
+      },
+      "at": "2026-12-30T04:37:49.712Z"
+    },
+    {
+      "step": "I.1b-fixture-scene-ready-and-motion-five-subtabs-preserved",
+      "ok": true,
+      "detail": {
+        "initialTimelineRevision": 0,
+        "initialEventCount": 0,
+        "motionSubTabs": [
+          "场景时间轴",
+          "动作模板库",
+          "角色表情映射",
+          "字幕轨",
+          "音频轨"
+        ],
+        "clipId": "acl_9a413ed7e30245c684955cadb3a7a455"
+      },
+      "at": "2026-12-30T04:37:59.322Z"
+    },
+    {
+      "step": "I.3a-unenabled-mock-propose-rejected-with-MODEL_NOT_ENABLED-and-db-unchanged",
+      "ok": true,
+      "detail": {
+        "modelNotEnabledVisible": true,
+        "timelineRevision": 0
+      },
+      "at": "2026-12-30T04:38:00.445Z"
+    },
+    {
+      "step": "I.3b-proposal-preview-lists-events-zero-db-write-no-draft-dirty",
+      "ok": true,
+      "detail": {
+        "revisionBefore": 0,
+        "revisionAfterPropose": 0,
+        "dirtyWhileModal": false,
+        "previewShaText": "proposal_sha256: df4d61e0d78e3a30…",
+        "candidateCountText": "预检结果：\ncan_apply=true\nproposal_sha256: df4d61e0d78e3a30…\n新增事件数：3 · 合并后事件数：3（现有 0）\nMock 模拟，未调用真实模型；仅生成候选提案，未修改任何项目数据\n未检测到硬冲突（硬重叠/ID 冲突/精度溢出会阻止应用）。\n事件 ID\ttarget\tchannel\tstart → end (µs)\nevt_3225fb4add…\tnode_cd05583dc53e4a07b88140d66f2c7daa\texp"
+      },
+      "at": "2026-12-30T04:38:02.201Z"
+    },
+    {
+      "step": "I.3c-apply-to-local-draft-dirty-tag-no-db-write-preview-summary-changed",
+      "ok": true,
+      "detail": {
+        "dirtyTag": "时间轴未保存更改",
+        "serverTimelineEvents": 0,
+        "draftEventCount": 3,
+        "aiRecordsCount": "0",
+        "summaryBefore": "当前时刻求值结果（只读）\n求值时间：time_us=0\n相机：x=0, y=0, zoom=1\n字幕文字：x=0, y=0, rot=0, sx=1，表情=normal\n道具一号：x=700, y=300, rot=0, sx=1，表情=normal\n主角：x=300, y=240, rot=0, sx=1，表情=no",
+        "summaryAfter": "当前时刻求值结果（只读）\n求值时间：time_us=2000000\n相机：x=0, y=0, zoom=1.3\n字幕文字：x=0, y=0, rot=0, sx=1，表情=normal\n道具一号：x=700, y=300, rot=0, sx=1，表情=normal\n主角：x=400, y=240, rot=0, sx=1，表情=happy\n移动游标/播放只改预览时间 state，不修改场景或时间轴草稿，不会新增 dirty。"
+      },
+      "at": "2026-12-30T04:38:03.350Z"
+    },
+    {
+      "step": "I.4a-ctrl-z-undo-restores-clean-draft-and-original-event-count",
+      "ok": true,
+      "detail": {
+        "dirtyAfterUndo": false,
+        "draftEventCount": 0
+      },
+      "at": "2026-12-30T04:38:04.308Z"
+    },
+    {
+      "step": "I.4b-ctrl-y-redo-restores-proposal-events",
+      "ok": true,
+      "detail": {
+        "draftEventCount": 3
+      },
+      "at": "2026-12-30T04:38:04.885Z"
+    },
+    {
+      "step": "I.4c-manual-save-persists-timeline-and-ai-record-atomically",
+      "ok": true,
+      "detail": {
+        "timelineRevisionBefore": 0,
+        "timelineRevisionAfter": 1,
+        "savedEvents": 3,
+        "recordId": "agr_fd4ff77e0f7c922cc0bd9bb60515d70c",
+        "recordTimelineRevBefore": 0,
+        "recordTimelineRevAfter": 1
+      },
+      "at": "2026-12-30T04:38:06.130Z"
+    },
+    {
+      "step": "I.4d-generation-record-verify-endpoint-ui-pass",
+      "ok": true,
+      "detail": {
+        "verifyText": "核验 agr_fd4ff77e…：proposal_hash_valid=true · events_present=true\n提案哈希一致；3 个 AI 事件均存在于当前已保存时间轴"
+      },
+      "at": "2026-12-30T04:38:06.999Z"
+    },
+    {
+      "step": "I.5a-dsl-submicrosecond-without-rounding-rejected-overflow-and-apply-disabled",
+      "ok": true,
+      "detail": {
+        "disabledApply": true,
+        "issues": "[TIME_PRECISION_OVERFLOW] 时间 0.0000005 秒换算为 0.5000000 微秒，超出整数微秒精度（最多 6 位小数秒）"
+      },
+      "at": "2026-12-30T04:38:09.152Z"
+    },
+    {
+      "step": "I.5b-dsl-hard-overlap-preflight-can_apply-false-apply-disabled-db-unchanged",
+      "ok": true,
+      "detail": {
+        "canApplyTag": "can_apply=false",
+        "disabledApply": true,
+        "revision": 1,
+        "serverEvents": 3
+      },
+      "at": "2026-12-30T04:38:10.448Z"
+    },
+    {
+      "step": "I.5c-dsl-audio-relative-offset-and-frame-mode-compile-succeeds",
+      "ok": true,
+      "detail": {
+        "canApplyTag": "can_apply=true"
+      },
+      "at": "2026-12-30T04:38:11.751Z"
+    },
+    {
+      "step": "I.6-external-disabled-stub-ai-propose-503-timeline-unchanged",
+      "ok": true,
+      "detail": {
+        "revision": 1,
+        "applyDisabled": true,
+        "issues": "[MODEL_FEATURE_NOT_CONFIGURED] 外部文本模型接口（provider=deepseek）仅为预留接口，尚未接入真实推理执行器（MODEL_FEATURE_NOT_CONFIGURED）"
+      },
+      "at": "2026-12-30T04:38:15.829Z"
+    },
+    {
+      "step": "H-menu-enters-model-adapters-with-project-open",
+      "ok": true,
+      "detail": {
+        "profileKeyOpen": "proj_3a41144152484ea7977ed4ef5e21dc38"
+      },
+      "at": "2026-12-30T04:38:17.992Z"
+    },
+    {
+      "step": "I.7a-clean-close-project",
+      "ok": true,
+      "detail": {
+        "closed": true
+      },
+      "at": "2026-12-30T04:38:19.981Z"
+    },
+    {
+      "step": "I.7b-reopen-restores-timeline-events-revision-and-ai-records",
+      "ok": true,
+      "detail": {
+        "timelineRevision": 1,
+        "eventsCount": 3,
+        "recordCardHasId": true
+      },
+      "at": "2026-12-30T04:38:25.194Z"
+    },
+    {
+      "step": "I.7c-second-ai-proposal-advances-timeline-revision-and-adds-record",
+      "ok": true,
+      "detail": {
+        "beforeRev": 1,
+        "afterRev": 2,
+        "eventsCount": 4
+      },
+      "at": "2026-12-30T04:38:33.958Z"
+    },
+    {
+      "step": "I.7d-backup-restore-rolls-back-both-timeline-and-ai-generation-records",
+      "ok": true,
+      "detail": {
+        "restoredTimelineRevision": 1,
+        "backupMomentRevision": 1,
+        "restoredEventsCount": 3,
+        "aiRecordsTotal": 1,
+        "remainingRecordId": "agr_fd4ff77e0f7c922cc0bd9bb60515d70c"
+      },
+      "at": "2026-12-30T04:38:44.759Z"
+    },
+    {
+      "step": "I.8-zero-uncaught-zero-console-error-audit-separated-and-screenshots-complete",
+      "ok": true,
+      "detail": {
+        "uncaughtCount": 0,
+        "consoleErrorCount": 0,
+        "uncaughtExceptions": [],
+        "consoleErrors": [],
+        "realUiCount": 25,
+        "fixtureCount": 1,
+        "screenshotCount": 17,
+        "screenshots": [
+          "01_model_adapters_no_project_boundary.png",
+          "02_deepseek_api_key_saved_masked_in_modal.png",
+          "03_cuda_8192_budget_fallback_to_cpu.png",
+          "04_mock_text_and_png_memory_preview.png",
+          "05_external_stub_text_generate_503_model_run_error.png",
+          "06_ai_propose_model_not_enabled_precheck.png",
+          "07_proposal_preview_events_zero_db_write.png",
+          "08_applied_to_local_draft_dirty_undoable.png",
+          "09_redo_restored_proposal_in_draft.png",
+          "10_saved_ai_record_and_verify_pass.png",
+          "11_dsl_time_precision_overflow_blocked.png",
+          "12_dsl_hard_overlap_precheck_can_apply_false.png",
+          "13_dsl_audio_relative_and_frame_mode_compile_ok.png",
+          "14_ai_external_stub_propose_503_rejected.png",
+          "15_reopen_project_timeline_and_ai_records_restored.png",
+          "16_manual_backup_created_before_second_ai_apply.png",
+          "17_backup_restore_rolls_back_timeline_and_ai_records.png"
+        ]
+      },
+      "at": "2026-12-30T04:38:44.893Z"
+    }
+  ],
+  "interactionAudit": [
+    {
+      "scope": "top-menu",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "顶部菜单点击「工具/设置 → 外部模型/AI 工具配置」"
+    },
+    {
+      "scope": "I.2",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "无项目状态下通过顶部「工具/设置 → 外部模型/AI 工具配置」真实鼠标点击进入面板"
+    },
+    {
+      "scope": "I.2",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "点击 text.deepseek 行启用开关（PUT 保存 enabled=true）"
+    },
+    {
+      "scope": "I.2",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "真实键盘在 api_key 密码框输入测试密钥并点击保存配置（密码框不回填，界面只显示掩码）"
+    },
+    {
+      "scope": "I.2",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "在 Modal 中选择 device=cuda、显存预算 8192 MB 并保存，实测展示 device_fallback=true"
+    },
+    {
+      "scope": "I.2",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "点击 image.mock 行开关启用 Mock 生图档案"
+    },
+    {
+      "scope": "I.2",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "在 Mock 体验卡选择 Mock 档案并点击运行文本与运行生图（真实 PNG 内存预览）"
+    },
+    {
+      "scope": "I.2",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "外部桩 text.deepseek 在 playground 点击运行，UI 展示 503 MODEL_FEATURE_NOT_CONFIGURED"
+    },
+    {
+      "scope": "top-menu",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "顶部菜单点击「文件 → 新建项目…」"
+    },
+    {
+      "scope": "I.1",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "UI 新建项目对话框输入目录与名称，真实点击创建并打开"
+    },
+    {
+      "scope": "I.1",
+      "kind": "api_fixture_preset_disclosed",
+      "what": "API 预置夹具（明确披露）：合成 TTF 字体、3 张 PNG 图片、含部件的角色「主角」(chr_a9044e1a90474528bb71ff6bd887089f)、含角色节点「主角」/道具「道具一号」/文本「字幕文字」的场景(scn_d718fec7f8614a3098fda648b85006db)、WAV 音频导入与 2.0s 音频片段(acl_9a413ed7e30245c684955cadb3a7a455)"
+    },
+    {
+      "scope": "project-close",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "UI 点击关闭项目并正常关闭会话"
+    },
+    {
+      "scope": "project-open",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "UI 打开项目对话框输入路径并点击检查并打开"
+    },
+    {
+      "scope": "I.3",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "未启用 text.mock_dsl 时点击生成候选提案，预检区展示 MODEL_NOT_ENABLED"
+    },
+    {
+      "scope": "I.3",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "显式点击一键启用内置 Mock 剧本适配器（PUT 写机器级配置，不偷偷启用）"
+    },
+    {
+      "scope": "I.3",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "输入自然语言指令并点击生成候选提案（预检）"
+    },
+    {
+      "scope": "I.6",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "在时间轴 AI 弹窗切换外部禁用桩 text.deepseek 并点击生成提案，实测展示 503"
+    },
+    {
+      "scope": "top-menu",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "顶部菜单点击「工具/设置 → 外部模型/AI 工具配置」"
+    },
+    {
+      "scope": "H",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "有项目状态下顶部「工具/设置」再次进入模型与 AI 适配器标签"
+    },
+    {
+      "scope": "project-close",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "UI 点击关闭项目并正常关闭会话"
+    },
+    {
+      "scope": "project-open",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "UI 打开项目对话框输入路径并点击检查并打开"
+    },
+    {
+      "scope": "I.7",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "在项目主页「备份、恢复与自动保存」点击立即创建手动备份"
+    },
+    {
+      "scope": "I.7",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "备份后再次通过 AI 提案应用到本地草稿并手动保存，推进时间轴 revision 至 2"
+    },
+    {
+      "scope": "I.7",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "在备份列表选择目标备份并点击恢复此备份 → 确认恢复"
+    },
+    {
+      "scope": "project-close",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "UI 点击关闭项目并正常关闭会话"
+    },
+    {
+      "scope": "project-open",
+      "kind": "real_ui_mouse_keyboard_input",
+      "what": "UI 打开项目对话框输入路径并点击检查并打开"
+    }
+  ],
+  "interactionAuditCounts": {
+    "real_ui_mouse_keyboard_input": 25,
+    "api_fixture_preset_disclosed": 1
+  },
+  "uncaughtExceptions": [],
+  "consoleErrors": [],
+  "screenshots": [
+    "01_model_adapters_no_project_boundary.png",
+    "02_deepseek_api_key_saved_masked_in_modal.png",
+    "03_cuda_8192_budget_fallback_to_cpu.png",
+    "04_mock_text_and_png_memory_preview.png",
+    "05_external_stub_text_generate_503_model_run_error.png",
+    "06_ai_propose_model_not_enabled_precheck.png",
+    "07_proposal_preview_events_zero_db_write.png",
+    "08_applied_to_local_draft_dirty_undoable.png",
+    "09_redo_restored_proposal_in_draft.png",
+    "10_saved_ai_record_and_verify_pass.png",
+    "11_dsl_time_precision_overflow_blocked.png",
+    "12_dsl_hard_overlap_precheck_can_apply_false.png",
+    "13_dsl_audio_relative_and_frame_mode_compile_ok.png",
+    "14_ai_external_stub_propose_503_rejected.png",
+    "15_reopen_project_timeline_and_ai_records_restored.png",
+    "16_manual_backup_created_before_second_ai_apply.png",
+    "17_backup_restore_rolls_back_timeline_and_ai_records.png"
+  ],
+  "navLabels": [
+    "项目主页",
+    "角色资产",
+    "场景资产",
+    "动作与表情",
+    "视频制作",
+    "素材库"
+  ],
+  "motionSubTabs": [
+    "场景时间轴",
+    "动作模板库",
+    "角色表情映射",
+    "字幕轨",
+    "音频轨"
+  ],
+  "astAudit": {
+    "ast_no_network_or_subprocess_ok": true,
+    "ast_files_count": 12,
+    "ast_bad_imports": [],
+    "ast_bad_calls": []
+  },
+  "secretDiskCheck": {
+    "secrets_file_exists": true,
+    "appdb_exists": true,
+    "appdb_contains_plaintext": false,
+    "secrets_file_contains_plaintext": false,
+    "project_files_with_plaintext": [],
+    "appdb_bytes": 57344,
+    "secrets_file_bytes": 548,
+    "ciphertext_prefix": "{\n  \"text.deepseek\": {\n    \"ciphertext_b64\": \"AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAA5wGzOgvQg0yywG51wfhKpgAAAAAmAAAARABWAEQAUwAgAE0AbwBkAGUAbAAgAEEAUABJACAASwBlAHkAAA"
+  },
+  "boundaryFacts": {
+    "ffmpeg_on_path": false,
+    "tts_alignment_enabled": [
+      {
+        "kind": "tts",
+        "enabled": false
+      },
+      {
+        "kind": "alignment",
+        "enabled": false
+      }
+    ],
+    "external_real_api_called": false
+  },
+  "cleanup": {
+    "git_head_before_run": "51defe2b88c5ed576b3d5406b5f512115a5b600c",
+    "localappdata_2dvds_exists_after": false,
+    "ffmpeg_or_ffprobe_running_after": false,
+    "temp_root_removed": true,
+    "localappdata_2dvds_untouched": true,
+    "port_8000_listening_after": false,
+    "temp_root": "C:\\Users\\admin\\AppData\\Local\\Temp\\dvds_s6_e2e_6b960ba2",
+    "runner_error": "",
+    "dist_index_mtime_utc": "2026-12-30T04:37:23.1088981Z",
+    "leftover_test_processes_after": 0,
+    "runner_exit_code": 0,
+    "failure_screenshot_exists": false,
+    "git_branch": "main",
+    "port_9333_listening_after": false
+  }
+}
