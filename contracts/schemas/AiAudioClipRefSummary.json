@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "asset_id": {
+      "title": "Asset Id",
+      "type": "string"
+    },
+    "asset_revision": {
+      "minimum": 1,
+      "title": "Asset Revision",
+      "type": "integer"
+    },
+    "clip_instance_id": {
+      "title": "Clip Instance Id",
+      "type": "string"
+    },
+    "start_us": {
+      "minimum": 0,
+      "title": "Start Us",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "clip_instance_id",
+    "asset_id",
+    "asset_revision",
+    "start_us"
+  ],
+  "title": "AiAudioClipRefSummary",
+  "type": "object"
+}

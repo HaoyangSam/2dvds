@@ -1,0 +1,2284 @@
+{
+  "schema_version": 1,
+  "description": "阶段 6 外部剧本 Animation DSL Python/TS 跨语言黄金向量",
+  "vectors": [
+    {
+      "name": "exact_seconds_to_us",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "精确微秒",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "小明",
+            "start": "0.125",
+            "duration": "0.25",
+            "params": {
+              "kind": "transform",
+              "target_x": 500
+            }
+          },
+          {
+            "kind": "expression",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0.5",
+            "duration": "1.0",
+            "params": {
+              "kind": "expression",
+              "expression": "happy"
+            }
+          }
+        ],
+        "duration": "2.5"
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_05afcf9de275c8a7919d96bf9a8fdfa4",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 125000,
+              "duration_us": 250000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 500.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          },
+          {
+            "id": "evt_17a724a5e134c76459613865af18e985",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_expression",
+            "channel": "expression",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 500000,
+              "duration_us": 1000000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "expression",
+            "params": {
+              "kind": "expression",
+              "expression": "happy"
+            }
+          }
+        ],
+        "duration_us": 2500000,
+        "source_sha256": "849cbc686109e600a22285da4160094c6db1f11872c3af5eb014d39716aaa059"
+      }
+    },
+    {
+      "name": "precision_overflow_default_rejected",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "非整微秒默认拒绝",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0.1234567",
+            "duration": "1",
+            "params": {
+              "kind": "transform",
+              "target_x": 1
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "TIME_PRECISION_OVERFLOW",
+      "expected": null
+    },
+    {
+      "name": "explicit_rounding_half_even",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "舍入_half_even",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "1.2345675",
+            "duration": "0.5000004",
+            "rounding": "half_even",
+            "params": {
+              "kind": "transform",
+              "target_x": 100
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_e6f3c5305ea3905e33999278676d4c14",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 1234568,
+              "duration_us": 500000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 100.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          }
+        ],
+        "duration_us": 1734568,
+        "source_sha256": "e68f6c65d0e566e16bf4992f537ee355befbc362bbade067f30eedc8d1df271e",
+        "span_start_us_check": 1234568
+      }
+    },
+    {
+      "name": "explicit_rounding_half_up",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "舍入_half_up",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "1.2345675",
+            "duration": "0.5000004",
+            "rounding": "half_up",
+            "params": {
+              "kind": "transform",
+              "target_x": 100
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_e6f3c5305ea3905e33999278676d4c14",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 1234568,
+              "duration_us": 500000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 100.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          }
+        ],
+        "duration_us": 1734568,
+        "source_sha256": "1edfa497ec4095298534a2f01bb2722f06d71b2e6665faf15f929dd05ca4b2ff",
+        "span_start_us_check": 1234568
+      }
+    },
+    {
+      "name": "explicit_rounding_floor",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "舍入_floor",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "1.2345675",
+            "duration": "0.5000004",
+            "rounding": "floor",
+            "params": {
+              "kind": "transform",
+              "target_x": 100
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_7db8e2eff2c59df468998137b202914a",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 1234567,
+              "duration_us": 500000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 100.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          }
+        ],
+        "duration_us": 1734567,
+        "source_sha256": "ea5d9168e734ba4ee99790c8f3377d4b6907f8f3098d2f3f5d213ab2853151e1",
+        "span_start_us_check": 1234567
+      }
+    },
+    {
+      "name": "explicit_rounding_ceil",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "舍入_ceil",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "1.2345675",
+            "duration": "0.5000004",
+            "rounding": "ceil",
+            "params": {
+              "kind": "transform",
+              "target_x": 100
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_b331b82b60aec3cf31e1f38aa3c12743",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 1234568,
+              "duration_us": 500001
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 100.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          }
+        ],
+        "duration_us": 1734569,
+        "source_sha256": "bfc79e9939903d8fdb8bbb5dd3aa80b98fb1ca99dd81554019a7d1fdbfc7c286",
+        "span_start_us_check": 1234568
+      }
+    },
+    {
+      "name": "explicit_rounding_half_even_even_branch",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "银行家偶数分支",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "1.2345685",
+            "duration": "0.5",
+            "rounding": "half_even",
+            "params": {
+              "kind": "transform",
+              "target_x": 100
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_e6f3c5305ea3905e33999278676d4c14",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 1234568,
+              "duration_us": 500000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 100.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          }
+        ],
+        "duration_us": 1734568,
+        "source_sha256": "e0aeb7daf0afe6cc733e3555d30ae449e688ce2b21bbb234d3f753f11b4fd1d1"
+      }
+    },
+    {
+      "name": "align_to_frame_ntsc_fractional_fps",
+      "fps_num": 24000,
+      "fps_den": 1001,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "23.976帧对齐",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0.1",
+            "duration": "0.3",
+            "align_to": "frame",
+            "params": {
+              "kind": "transform",
+              "target_x": 200
+            }
+          },
+          {
+            "kind": "expression",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0.5",
+            "duration": "0.25",
+            "align_to": "frame",
+            "frame_rounding": "ceil",
+            "params": {
+              "kind": "expression",
+              "expression": "surprised"
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_aedec9c08ce741bfff416679b6cf0d5d",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "frame",
+              "start_frame": 2,
+              "duration_frames": 7
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 200.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          },
+          {
+            "id": "evt_026e2fa4e9a69dd71b1e7160766e0a47",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_expression",
+            "channel": "expression",
+            "span": {
+              "mode": "frame",
+              "start_frame": 12,
+              "duration_frames": 6
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "expression",
+            "params": {
+              "kind": "expression",
+              "expression": "surprised"
+            }
+          }
+        ],
+        "duration_us": 750750,
+        "source_sha256": "e3631fd59bab4d3ddb2e98192fb35bb93e650736c8796e3f288312c365d34520"
+      }
+    },
+    {
+      "name": "time_mode_frames_stays_frame_span",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "显式整数帧区间",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "prop_dddddddddddddddddddddddddddddddd",
+            "time_mode": "frames",
+            "start_frame": 12,
+            "duration_frames": 24,
+            "params": {
+              "kind": "transform",
+              "target_y": 120
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_e99b76f0b89bada420a5814801b6a438",
+            "target_instance_id": "prop_dddddddddddddddddddddddddddddddd",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "frame",
+              "start_frame": 12,
+              "duration_frames": 24
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": null,
+              "target_y": 120.0,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          }
+        ],
+        "duration_us": 1500000,
+        "source_sha256": "0f24a2f5f6b8ab298158cc7696fcdee3a725ce99047b42f5c5234afa6d8f2c85"
+      }
+    },
+    {
+      "name": "audio_relative_negative_offset_and_offset_us",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "音频相对负偏移与整数微秒偏移",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "lip_sync",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "999",
+            "duration": "0.4",
+            "anchor": {
+              "mode": "audio_relative",
+              "audio_clip_instance_id": "acl_11111111111111111111111111111111",
+              "offset": "-0.25"
+            },
+            "params": {
+              "kind": "lip_sync",
+              "viseme": "A"
+            }
+          },
+          {
+            "kind": "lip_sync",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "999",
+            "duration": "0.3",
+            "anchor": {
+              "mode": "audio_relative",
+              "audio_clip_instance_id": "acl_11111111111111111111111111111111",
+              "offset_us": 300000
+            },
+            "params": {
+              "kind": "lip_sync",
+              "viseme": "O"
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_42843b0d79854497b70be874b49419f6",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_lip_sync",
+            "channel": "lip_sync",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 0,
+              "duration_us": 400000
+            },
+            "anchor": {
+              "anchor_mode": "audio_relative",
+              "audio_clip_instance_id": "acl_11111111111111111111111111111111",
+              "offset_us": -250000
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "lip_sync",
+            "params": {
+              "kind": "lip_sync",
+              "viseme": "A"
+            }
+          },
+          {
+            "id": "evt_3ccf3f99b9c5b2c9b2f44a88d8de41c1",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_lip_sync",
+            "channel": "lip_sync",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 0,
+              "duration_us": 300000
+            },
+            "anchor": {
+              "anchor_mode": "audio_relative",
+              "audio_clip_instance_id": "acl_11111111111111111111111111111111",
+              "offset_us": 300000
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "lip_sync",
+            "params": {
+              "kind": "lip_sync",
+              "viseme": "O"
+            }
+          }
+        ],
+        "duration_us": 2600000,
+        "source_sha256": "10125f7d31fc1bdf09d6cdaab678f46dc5e05d3be52a28f56064fc24c856236b"
+      }
+    },
+    {
+      "name": "camera_pan_zoom_shake_seed_injected",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "相机三种动作与seed注入",
+        "seed": 777,
+        "items": [
+          {
+            "kind": "camera",
+            "target": "scene_camera",
+            "start": "0",
+            "duration": "0.5",
+            "params": {
+              "kind": "camera_pan",
+              "target_x": 120,
+              "target_y": -30
+            }
+          },
+          {
+            "kind": "camera",
+            "target": "scene_camera",
+            "start": "0.6",
+            "duration": "0.5",
+            "params": {
+              "kind": "camera_zoom",
+              "target_zoom": 1.25
+            }
+          },
+          {
+            "kind": "camera",
+            "target": "scene_camera",
+            "start": "1.2",
+            "duration": "0.3",
+            "params": {
+              "kind": "camera_shake",
+              "seed": null
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_f18e6c3e455de1e2ae8219d99e33553f",
+            "target_instance_id": "scene_camera",
+            "track_id": "track_camera",
+            "channel": "camera",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 0,
+              "duration_us": 500000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "camera",
+            "params": {
+              "kind": "camera_pan",
+              "target_x": 120.0,
+              "target_y": -30.0,
+              "target_zoom": null,
+              "seed": 777
+            }
+          },
+          {
+            "id": "evt_d5eaeb8db80418e368800cac3d90be66",
+            "target_instance_id": "scene_camera",
+            "track_id": "track_camera",
+            "channel": "camera",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 600000,
+              "duration_us": 500000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "camera",
+            "params": {
+              "kind": "camera_zoom",
+              "target_x": null,
+              "target_y": null,
+              "target_zoom": 1.25,
+              "seed": 777
+            }
+          },
+          {
+            "id": "evt_df148d0d5f1a4e74cc4f171334c26452",
+            "target_instance_id": "scene_camera",
+            "track_id": "track_camera",
+            "channel": "camera",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 1200000,
+              "duration_us": 300000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "camera",
+            "params": {
+              "kind": "camera_shake",
+              "target_x": null,
+              "target_y": null,
+              "target_zoom": null,
+              "seed": 777
+            }
+          }
+        ],
+        "duration_us": 1500000,
+        "source_sha256": "f6971ec416dcbcd4e44aec5efc6def8d1fbe3165cbf2080435fc75f512a2aafb"
+      }
+    },
+    {
+      "name": "text_typewriter_and_highlight",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "打字机与高亮",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "text",
+            "target": "字幕文本",
+            "start": "0",
+            "duration": "1.2",
+            "params": {
+              "kind": "typewriter",
+              "start_chars": 0,
+              "end_chars": 10
+            }
+          },
+          {
+            "kind": "text",
+            "target": "text_cccccccccccccccccccccccccccccccc",
+            "start": "1.3",
+            "duration": "0.5",
+            "params": {
+              "kind": "subtitle_highlight",
+              "from_char": 1,
+              "to_char": 3,
+              "color": {
+                "r": 1.0,
+                "g": 0.8,
+                "b": 0.0,
+                "a": 1.0
+              }
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_acc903e3609810e2a760e9dac70355d7",
+            "target_instance_id": "text_cccccccccccccccccccccccccccccccc",
+            "track_id": "track_text",
+            "channel": "typewriter",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 0,
+              "duration_us": 1200000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "text",
+            "params": {
+              "kind": "typewriter",
+              "start_chars": 0,
+              "end_chars": 10
+            }
+          },
+          {
+            "id": "evt_fc896998b7046dd8eaca1670a9409bec",
+            "target_instance_id": "text_cccccccccccccccccccccccccccccccc",
+            "track_id": "track_text",
+            "channel": "highlight",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 1300000,
+              "duration_us": 500000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "text",
+            "params": {
+              "kind": "subtitle_highlight",
+              "from_char": 1,
+              "to_char": 3,
+              "color": {
+                "r": 1.0,
+                "g": 0.8,
+                "b": 0.0,
+                "a": 1.0
+              }
+            }
+          }
+        ],
+        "duration_us": 1800000,
+        "source_sha256": "53ee3648f41127498c329afb7679124463174f94e73b7c447463362353e46e67"
+      }
+    },
+    {
+      "name": "soft_overlap_allow_overlap_warning",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "允许软重叠",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0",
+            "duration": "1",
+            "allow_overlap": true,
+            "channel": "position",
+            "params": {
+              "kind": "transform",
+              "target_x": 100
+            }
+          },
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0.5",
+            "duration": "1",
+            "allow_overlap": true,
+            "channel": "position",
+            "priority": 5,
+            "params": {
+              "kind": "transform",
+              "target_x": 200
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_30d88b2c7cfb3683591509240a8c5d21",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 0,
+              "duration_us": 1000000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": true,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 100.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          },
+          {
+            "id": "evt_5ae37e62169a9350636b198b79e12cc6",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 500000,
+              "duration_us": 1000000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 5,
+            "allow_overlap": true,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 200.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          }
+        ],
+        "duration_us": 1500000,
+        "source_sha256": "cb819a928fe00be00d75a59b589f8d5fde3f8f4e18ff5a9dd245a5bea7bb86c7"
+      }
+    },
+    {
+      "name": "duplicate_name_target_ambiguous",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        },
+        {
+          "node_id": "node_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "name": "小明",
+          "node_kind": "character_instance"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "同名歧义",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "expression",
+            "target": "小明",
+            "start": "0",
+            "duration": "1",
+            "params": {
+              "kind": "expression",
+              "expression": "happy"
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "DSL_TARGET_AMBIGUOUS",
+      "expected": null
+    },
+    {
+      "name": "target_not_found",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "目标不存在",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "不存在角色",
+            "start": "0",
+            "duration": "1",
+            "params": {
+              "kind": "transform",
+              "target_x": 1
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "TIMELINE_TARGET_NOT_FOUND",
+      "expected": null
+    },
+    {
+      "name": "target_type_mismatch",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "目标类型不匹配",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "expression",
+            "target": "text_cccccccccccccccccccccccccccccccc",
+            "start": "0",
+            "duration": "1",
+            "params": {
+              "kind": "expression",
+              "expression": "sad"
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "TIMELINE_TARGET_TYPE_MISMATCH",
+      "expected": null
+    },
+    {
+      "name": "hard_overlap_rejected",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "同通道硬重叠",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0",
+            "duration": "1",
+            "channel": "rotation",
+            "params": {
+              "kind": "transform",
+              "target_rotation": 30
+            }
+          },
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0.5",
+            "duration": "1",
+            "channel": "rotation",
+            "params": {
+              "kind": "transform",
+              "target_rotation": 90
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "TIMELINE_OVERLAP_CONFLICT",
+      "expected": null
+    },
+    {
+      "name": "field_conflict_seconds_and_frames",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "字段冲突混用",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "time_mode": "frames",
+            "start": "0",
+            "start_frame": 0,
+            "duration_frames": 10,
+            "params": {
+              "kind": "transform",
+              "target_x": 10
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "DSL_FIELD_CONFLICT",
+      "expected": null
+    },
+    {
+      "name": "field_conflict_anchor_offset_both",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "锚点偏移冲突",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "lip_sync",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "duration": "0.2",
+            "anchor": {
+              "mode": "audio_relative",
+              "audio_clip_instance_id": "acl_11111111111111111111111111111111",
+              "offset": "0.1",
+              "offset_us": 100000
+            },
+            "params": {
+              "kind": "lip_sync",
+              "viseme": "E"
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "DSL_FIELD_CONFLICT",
+      "expected": null
+    },
+    {
+      "name": "duplicate_custom_event_id",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "自定义事件ID重复",
+        "seed": 42,
+        "items": [
+          {
+            "id": "evt_11111111111111111111111111111111",
+            "kind": "expression",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0",
+            "duration": "1",
+            "params": {
+              "kind": "expression",
+              "expression": "happy"
+            }
+          },
+          {
+            "id": "evt_11111111111111111111111111111111",
+            "kind": "expression",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "2",
+            "duration": "1",
+            "params": {
+              "kind": "expression",
+              "expression": "sad"
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "DSL_DUPLICATE_EVENT_ID",
+      "expected": null
+    },
+    {
+      "name": "audio_anchor_unresolved",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "音频锚点缺失",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "lip_sync",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0",
+            "duration": "0.5",
+            "anchor": {
+              "mode": "audio_relative",
+              "audio_clip_instance_id": "acl_missing",
+              "offset": "0"
+            },
+            "params": {
+              "kind": "lip_sync",
+              "viseme": "I"
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "AUDIO_ANCHOR_UNRESOLVED",
+      "expected": null
+    },
+    {
+      "name": "audio_relative_negative_resolved_start",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "音频负解析起点",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "lip_sync",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0",
+            "duration": "0.5",
+            "anchor": {
+              "mode": "audio_relative",
+              "audio_clip_instance_id": "acl_22222222222222222222222222222222",
+              "offset": "-12.0"
+            },
+            "params": {
+              "kind": "lip_sync",
+              "viseme": "U"
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "AUDIO_ANCHOR_UNRESOLVED",
+      "expected": null
+    },
+    {
+      "name": "merge_with_existing_conflict",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [
+        {
+          "id": "evt_71606d15c405d1bef9829da754128ba4",
+          "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "track_id": "track_motion",
+          "channel": "position",
+          "span": {
+            "mode": "microsecond",
+            "start_us": 1000000,
+            "duration_us": 1000000
+          },
+          "anchor": {
+            "anchor_mode": "absolute",
+            "audio_clip_instance_id": null,
+            "offset_us": 0
+          },
+          "priority": 0,
+          "allow_overlap": false,
+          "easing": "linear",
+          "event_kind": "motion",
+          "params": {
+            "kind": "transform",
+            "target_x": 300.0,
+            "target_y": null,
+            "target_scale_x": null,
+            "target_scale_y": null,
+            "target_rotation": null,
+            "target_opacity": null
+          }
+        }
+      ],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "与已有冲突",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "1.5",
+            "duration": "0.5",
+            "channel": "position",
+            "params": {
+              "kind": "transform",
+              "target_x": 999
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": "TIMELINE_OVERLAP_CONFLICT",
+      "expected": null
+    },
+    {
+      "name": "hard_overlap_semantic_off_compiles",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": false,
+      "dsl": {
+        "version": 1,
+        "name": "语义关闭编译重叠事件",
+        "seed": 42,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0",
+            "duration": "1",
+            "channel": "position",
+            "params": {
+              "kind": "transform",
+              "target_x": 100
+            }
+          },
+          {
+            "kind": "motion",
+            "target": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "start": "0.5",
+            "duration": "1",
+            "channel": "position",
+            "params": {
+              "kind": "transform",
+              "target_x": 200
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_07a5e8c3c9c2aaecc973d21bec878eec",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 0,
+              "duration_us": 1000000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 100.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          },
+          {
+            "id": "evt_98506db12b4e7024451221519d01dcf7",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 500000,
+              "duration_us": 1000000
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 200.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          }
+        ],
+        "duration_us": 1500000,
+        "source_sha256": "2cbc207aae745c3174358e163e4259ba45472de4ee9afc71b7ae9fe13033d54e"
+      }
+    },
+    {
+      "name": "parse_invalid_json_text",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": null,
+      "raw_text": "{not valid json",
+      "expected_error": "DSL_DOCUMENT_INVALID",
+      "expected": null
+    },
+    {
+      "name": "parse_wrong_version_or_empty_items",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": null,
+      "raw_text": "{\"version\":2,\"items\":[]}",
+      "expected_error": "DSL_DOCUMENT_INVALID",
+      "expected": null
+    },
+    {
+      "name": "doc_level_rounding_inherited",
+      "fps_num": 24,
+      "fps_den": 1,
+      "nodes": [
+        {
+          "node_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "name": "小明",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "node_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "name": "同名角色",
+          "node_kind": "character_instance"
+        },
+        {
+          "node_id": "text_cccccccccccccccccccccccccccccccc",
+          "name": "字幕文本",
+          "node_kind": "text"
+        },
+        {
+          "node_id": "prop_dddddddddddddddddddddddddddddddd",
+          "name": "同名道具",
+          "node_kind": "prop_image"
+        }
+      ],
+      "audio_anchor_starts_us": {
+        "acl_11111111111111111111111111111111": 2000000,
+        "acl_22222222222222222222222222222222": 10000000
+      },
+      "existing_events": [],
+      "semantic_check": true,
+      "dsl": {
+        "version": 1,
+        "name": "文档默认舍入",
+        "seed": 42,
+        "rounding": "half_up",
+        "duration": null,
+        "items": [
+          {
+            "kind": "motion",
+            "target": "小明",
+            "start": "0",
+            "duration": "0.0000015",
+            "params": {
+              "kind": "transform",
+              "target_x": 1.0
+            }
+          }
+        ]
+      },
+      "raw_text": null,
+      "expected_error": null,
+      "expected": {
+        "events": [
+          {
+            "id": "evt_869e72fc4b5702f11dbbafe8625c2498",
+            "target_instance_id": "node_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "track_id": "track_motion",
+            "channel": "position",
+            "span": {
+              "mode": "microsecond",
+              "start_us": 0,
+              "duration_us": 2
+            },
+            "anchor": {
+              "anchor_mode": "absolute",
+              "audio_clip_instance_id": null,
+              "offset_us": 0
+            },
+            "priority": 0,
+            "allow_overlap": false,
+            "easing": "linear",
+            "event_kind": "motion",
+            "params": {
+              "kind": "transform",
+              "target_x": 1.0,
+              "target_y": null,
+              "target_scale_x": null,
+              "target_scale_y": null,
+              "target_rotation": null,
+              "target_opacity": null
+            }
+          }
+        ],
+        "duration_us": 2,
+        "source_sha256": "c60fee6a72db744db192705c20792e4b13acd3cf0e968667f56480ad4b76d275"
+      }
+    }
+  ]
+}

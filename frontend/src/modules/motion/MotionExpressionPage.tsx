@@ -5,8 +5,10 @@ import {
 import type { ApiClient } from '../../api/client.ts';
 import { ApiClientError } from '../../api/client.ts';
 import type {
-  ActionPreset, ActionPresetEvent, AssetLibraryItem, CharacterDefinition, CharacterListItem, ExpressionMapView,
-  ExpressionName, ProjectEntity, ProjectFontItem, SceneDefinition, SceneListItem, SceneTimelineView,
+  ActionPreset, ActionPresetEvent, AiGenerationOrigin, AiGenerationRecord, AiGenerationVerifyResult,
+  AnimationDslDocument, AssetLibraryItem, CharacterDefinition, CharacterListItem, ExpressionMapView,
+  ExpressionName, ModelAdapterProfilePublic, ProjectEntity, ProjectFontItem, SaveSceneTimelineRequest,
+  SceneDefinition, SceneListItem, SceneTimelineView,
 } from '../../api/types.ts';
 import { EXPRESSION_OPTIONS } from '../../api/types.ts';
 import { frameIndexFromUsExplicit, frameTimeUsExact } from '../../core/timebase.ts';
@@ -26,6 +28,7 @@ import type { SubtitleTrackDraft } from '../text/subtitleDraftModel.ts';
 import AudioTrackTab from './AudioTrackTab.tsx';
 import { VISEME_VALUES } from '../audio/audioModel.ts';
 import { buildAudioAnchorStartMap } from '../audio/audioTrackDraftModel.ts';
+import { buildAiGenerationOrigin, mergeProposalIntoTimelineDraft } from './aiDraftModel.ts';
 
 export interface MotionEditorHandle {
   save: () => Promise<boolean>;
@@ -93,6 +96,44 @@ interface TimelineTabProps {
   projectFonts: ProjectFontItem[];
 }
 
+interface AiDslPreviewState {
+  events: EvalTimelineEvent[];
+  proposalSha256: string;
+  canApply: boolean;
+  issues: Array<{ code: string; message: string; severity: string }>;
+  warnings: string[];
+  existingCount: number;
+  projectedCount: number;
+  originKind: 'ai_prompt_dsl' | 'manual_dsl';
+  profileKey: string;
+  pluginName: string;
+  provider: string;
+  modelName: string;
+  mock: boolean;
+  seed: number;
+  promptText: string;
+  dslDocument: AnimationDslDocument | null;
+  notice: string;
+}
+
+function spanStartUsOf(ev: EvalTimelineEvent, fpsNum: number, fpsDen: number): number {
+  if (ev.span.mode === 'microsecond') return ev.span.start_us;
+  return Math.floor((ev.span.start_frame * 1_000_000 * fpsDen) / fpsNum);
+}
+
+function sampleDslTextForScene(scene: SceneDefinition | null): string {
+  const node = scene?.nodes.find((n) => n.node_kind !== 'background_image') ?? scene?.nodes[0];
+  const target = node?.name ?? '角色';
+  return JSON.stringify({
+    version: 1,
+    name: '手动 DSL 示例',
+    seed: 42,
+    items: [
+      { kind: 'motion', target, start: '3.0', duration: '0.5', params: { kind: 'transform', target_x: 420 } },
+    ],
+  }, null, 2);
+}
+
 function TimelineTab({ api, project, isActive, isVisible, projectFonts, history, onHandle, onDirtyReport, onOpenScenes }: TimelineTabProps) {
   const [scenes, setScenes] = useState<SceneListItem[]>([]);
   const [scene, setScene] = useState<SceneDefinition | null>(null);
@@ -102,6 +143,18 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [newKind, setNewKind] = useState<'motion' | 'expression' | 'camera' | 'text' | 'lip_sync'>('motion');
   const [sceneAudioClips, setSceneAudioClips] = useState<import('../../api/types.ts').AudioClipView[]>([]);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
+  const [aiProfiles, setAiProfiles] = useState<ModelAdapterProfilePublic[]>([]);
+  const [aiProfileKey, setAiProfileKey] = useState('text.mock_dsl');
+  const [aiMode, setAiMode] = useState<'prompt' | 'dsl'>('prompt');
+  const [aiPrompt, setAiPrompt] = useState('主角开心 持续0.5秒；主角旋转45度 持续0.5秒；镜头推近到1.3 持续0.5秒');
+  const [aiDslText, setAiDslText] = useState('');
+  const [aiProposing, setAiProposing] = useState(false);
+  const [aiPreview, setAiPreview] = useState<AiDslPreviewState | null>(null);
+  const pendingAiOriginRef = useRef<AiGenerationOrigin | null>(null);
+  const [aiRecords, setAiRecords] = useState<AiGenerationRecord[]>([]);
+  const [aiRecordsTotal, setAiRecordsTotal] = useState(0);
+  const [aiVerifyMap, setAiVerifyMap] = useState<Record<string, AiGenerationVerifyResult>>({});
   const [newTarget, setNewTarget] = useState<string>('');
   const [newChannel, setNewChannel] = useState<'position' | 'rotation' | 'scale' | 'opacity' | 'typewriter' | 'highlight'>('position');
   const [saving, setSaving] = useState(false);
@@ -163,6 +216,7 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
     if (clearScopeHistory) history.clearScope(sceneTimelineScope(sid));
     setTlView(view);
     const d = draftFromTimelineView(view);
+    pendingAiOriginRef.current = null;
     setCommitted(structuredClone(d));
     setDraft(d);
     draftRef.current = d;
@@ -235,6 +289,358 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
     if (!isActive) setPlaying(false);
   }, [isActive]);
 
+  const fetchAiRecords = useCallback(async (sid: string) => {
+    try {
+      const res = await api.listAiGenerations(project.id, sid, 20, 0);
+      setAiRecords(res.records);
+      setAiRecordsTotal(res.total);
+    } catch {
+      /* 列表失败不阻塞时间轴编辑 */
+    }
+  }, [api, project.id]);
+
+  useEffect(() => {
+    if (!scene?.id) return;
+    void fetchAiRecords(scene.id);
+  }, [scene?.id, fetchAiRecords]);
+
+  const refreshAiProfiles = useCallback(async () => {
+    try {
+      const ov = await api.getModelAdaptersOverview();
+      setAiProfiles(ov.profiles);
+    } catch {
+      setAiProfiles([]);
+    }
+  }, [api]);
+
+  const openAiModal = useCallback(() => {
+    setAiPreview(null);
+    if (!aiDslText) setAiDslText(sampleDslTextForScene(scene));
+    setAiModalOpen(true);
+    void refreshAiProfiles();
+  }, [aiDslText, scene, refreshAiProfiles]);
+
+  const enableAiProfile = async (key: string) => {
+    const p = aiProfiles.find((x) => x.profile_key === key);
+    if (!p) return;
+    try {
+      await api.putModelAdapterProfile(key, {
+        plugin_name: p.plugin_name, enabled: true, model_name: p.model_name, base_url: p.base_url,
+        device: p.device, vram_budget_mb: p.vram_budget_mb, allow_cpu_fallback: p.allow_cpu_fallback,
+        timeout_sec: p.timeout_sec, seed: p.seed, temperature: p.temperature,
+        api_key_env_var: p.api_key_env_var, api_key: null, clear_api_key: false,
+      });
+      message.success(`已启用 ${key}（Mock 仅本地运行，不联网）`);
+      await refreshAiProfiles();
+    } catch (err) {
+      message.error(`启用失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const handleAiPropose = async () => {
+    if (!scene) return;
+    setAiProposing(true);
+    try {
+      const res = await api.proposeAiTimeline(project.id, scene.id, {
+        prompt: aiPrompt, profile_key: aiProfileKey, seed: null,
+        base_timeline_revision: tlView?.revision ?? 0, merge_with_existing: true,
+      });
+      const evs = res.proposed_events as unknown as EvalTimelineEvent[];
+      const curDraft = draftRef.current;
+      const mergeCheck = curDraft
+        ? mergeProposalIntoTimelineDraft(curDraft, evs, fpsNum, fpsDen, audioAnchorMap, curDraft.events, scene.nodes)
+        : { ok: true, code: null, message: null, warningConflictIds: [] };
+      const issues: Array<{ code: string; message: string; severity: string }> = res.conflicts.map((c) => ({ code: c.code, message: c.message, severity: 'error' }));
+      if (!mergeCheck.ok) issues.push({ code: mergeCheck.code ?? 'TIMELINE_CONFLICT', message: mergeCheck.message ?? '客户端预检冲突', severity: 'error' });
+      const warns = res.warnings.map((w) => w.message);
+      setAiPreview({
+        events: evs, proposalSha256: res.proposal_sha256,
+        canApply: Boolean(res.can_apply) && mergeCheck.ok && evs.length > 0,
+        issues, warnings: warns,
+        existingCount: res.existing_event_count, projectedCount: res.projected_event_count,
+        originKind: 'ai_prompt_dsl', profileKey: aiProfileKey,
+        pluginName: res.adapter.plugin_name, provider: res.adapter.provider, modelName: res.adapter.model_name,
+        mock: res.adapter.mock, seed: (aiProfiles.find((x) => x.profile_key === aiProfileKey)?.seed ?? 42), promptText: aiPrompt,
+        dslDocument: res.document, notice: res.notice,
+      });
+      setAiDslText(res.dsl_text);
+    } catch (err) {
+      const code = err instanceof ApiClientError ? err.code : 'AI_PROPOSE_FAILED';
+      const msg = err instanceof Error ? err.message : String(err);
+      setAiPreview({
+        events: [], proposalSha256: '', canApply: false,
+        issues: [{ code, message: msg, severity: 'error' }], warnings: [],
+        existingCount: draftRef.current?.events.length ?? 0, projectedCount: draftRef.current?.events.length ?? 0,
+        originKind: 'ai_prompt_dsl', profileKey: aiProfileKey, pluginName: '', provider: '', modelName: '',
+        mock: true, seed: 42, promptText: aiPrompt, dslDocument: null,
+        notice: '提案被拒绝，未修改任何项目数据',
+      });
+    } finally {
+      setAiProposing(false);
+    }
+  };
+
+  const handleAiCompileDsl = async () => {
+    if (!scene) return;
+    setAiProposing(true);
+    try {
+      const res = await api.compileSceneDsl(project.id, scene.id, {
+        dsl_text: aiDslText, merge_with_existing: true, semantic_check: false,
+      });
+      const evs = (res.compile?.events ?? []) as unknown as EvalTimelineEvent[];
+      const curDraft = draftRef.current;
+      const mergeCheck = curDraft
+        ? mergeProposalIntoTimelineDraft(curDraft, evs, fpsNum, fpsDen, audioAnchorMap, curDraft.events, scene.nodes)
+        : { ok: true, code: null, message: null, warningConflictIds: [] };
+      const issues: Array<{ code: string; message: string; severity: string }> = res.issues.map((i) => ({ code: i.code, message: i.message, severity: i.severity }));
+      if (!mergeCheck.ok) issues.push({ code: mergeCheck.code ?? 'TIMELINE_CONFLICT', message: mergeCheck.message ?? '客户端预检冲突', severity: 'error' });
+      let parsedDoc: AnimationDslDocument | null = null;
+      try { parsedDoc = JSON.parse(aiDslText) as AnimationDslDocument; } catch { parsedDoc = null; }
+      setAiPreview({
+        events: evs, proposalSha256: res.compile?.source_sha256 ?? '',
+        canApply: res.can_merge_cleanly && mergeCheck.ok && evs.length > 0,
+        issues, warnings: (res.compile?.warnings ?? []).map((w) => w.message),
+        existingCount: res.current_event_count, projectedCount: res.preview_event_count,
+        originKind: 'manual_dsl', profileKey: 'manual.dsl', pluginName: 'external_dsl_compiler',
+        provider: 'local_dsl', modelName: 'dsl-v1', mock: true, seed: 42, promptText: '',
+        dslDocument: parsedDoc, notice: '纯预览编译（未写库）',
+      });
+    } catch (err) {
+      const code = err instanceof ApiClientError ? err.code : 'DSL_COMPILE_FAILED';
+      const msg = err instanceof Error ? err.message : String(err);
+      setAiPreview({
+        events: [], proposalSha256: '', canApply: false,
+        issues: [{ code, message: msg, severity: 'error' }], warnings: [],
+        existingCount: draftRef.current?.events.length ?? 0, projectedCount: draftRef.current?.events.length ?? 0,
+        originKind: 'manual_dsl', profileKey: 'manual.dsl', pluginName: 'external_dsl_compiler',
+        provider: 'local_dsl', modelName: 'dsl-v1', mock: true, seed: 42, promptText: '',
+        dslDocument: null, notice: '编译失败，未修改任何项目数据',
+      });
+    } finally {
+      setAiProposing(false);
+    }
+  };
+
+  const applyAiPreviewToDraft = () => {
+    const curDraft = draftRef.current;
+    if (!scene || !curDraft || !aiPreview || !aiPreview.canApply || aiPreview.events.length === 0 || !aiPreview.dslDocument) return;
+    const merged = mergeProposalIntoTimelineDraft(curDraft, aiPreview.events, fpsNum, fpsDen, audioAnchorMap, curDraft.events, scene.nodes);
+    if (!merged.ok) {
+      message.error(`提案无法应用：${merged.message ?? merged.code}`, 5);
+      return;
+    }
+    applyDraft(merged.nextDraft, null, 'AI/DSL 生成提案应用');
+    pendingAiOriginRef.current = buildAiGenerationOrigin({
+      originKind: aiPreview.originKind, profileKey: aiPreview.profileKey,
+      pluginName: aiPreview.pluginName, provider: aiPreview.provider, modelName: aiPreview.modelName,
+      mock: aiPreview.mock, seed: aiPreview.seed, promptText: aiPreview.promptText,
+      dslDocument: aiPreview.dslDocument, proposalSha256: aiPreview.proposalSha256,
+      candidateEventIds: merged.addedEventIds,
+    });
+    const firstStart = spanStartUsOf(aiPreview.events[0], fpsNum, fpsDen);
+    setPreviewTimeUs(firstStart);
+    setSelectedEventId(aiPreview.events[0].id);
+    setAiModalOpen(false);
+    message.success('已应用到本地时间轴草稿（尚未写入 SQLite，可撤销）', 5);
+  };
+
+  const handleVerifyRecord = async (recordId: string) => {
+    if (!scene) return;
+    try {
+      const res = await api.verifyAiGeneration(project.id, scene.id, recordId);
+      setAiVerifyMap((prev) => ({ ...prev, [recordId]: res }));
+    } catch (err) {
+      message.error(`核验失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  const renderAiRecordsCard = () => {
+    const latestVerify = Object.values(aiVerifyMap).slice(-1)[0] ?? null;
+    return (
+      <Card
+        size="small" style={{ marginTop: 12 }} title="AI / DSL 生成记录（已落库）"
+        extra={<Button size="small" onClick={() => scene && void fetchAiRecords(scene.id)} data-testid="ai-gen-refresh-btn">刷新记录</Button>}
+        data-testid="ai-generation-records-card"
+      >
+        <div style={{ fontSize: 12, color: '#666', marginBottom: 8 }}>
+          仅记录手动点击「保存时间轴」且携带 AI 来源的落库操作；纯预览与应用到草稿阶段零落库。当前共 <span data-testid="ai-generation-count">{aiRecordsTotal}</span> 条。
+        </div>
+        {aiRecords.length === 0 ? (
+          <span style={{ fontSize: 12, color: '#888' }}>当前场景尚无已落库的 AI 生成记录。</span>
+        ) : (
+          <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }} data-testid="ai-generation-records-table">
+            <thead>
+              <tr style={{ background: '#fafafa' }}>
+                <th style={{ textAlign: 'left', padding: 4 }}>record_id</th>
+                <th style={{ textAlign: 'left', padding: 4 }}>适配器 / 类型</th>
+                <th style={{ textAlign: 'left', padding: 4 }}>提示摘要</th>
+                <th style={{ textAlign: 'left', padding: 4 }}>时间轴 revision</th>
+                <th style={{ textAlign: 'left', padding: 4 }}>核验</th>
+              </tr>
+            </thead>
+            <tbody>
+              {aiRecords.map((r) => (
+                <tr key={r.record_id} style={{ borderTop: '1px solid #f0f0f0' }} data-testid={`ai-gen-row-${r.record_id}`}>
+                  <td style={{ padding: 4, fontFamily: 'monospace' }}>{r.record_id.slice(0, 12)}…</td>
+                  <td style={{ padding: 4 }}>
+                    {r.plugin_name} <Tag color={r.mock ? 'blue' : 'orange'}>mock={String(r.mock)}</Tag>
+                  </td>
+                  <td style={{ padding: 4, maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.prompt_text}>
+                    {r.prompt_text ? r.prompt_text.slice(0, 24) : '（手动 DSL）'}
+                  </td>
+                  <td style={{ padding: 4 }}>{r.timeline_revision_before} → {r.timeline_revision}</td>
+                  <td style={{ padding: 4 }}>
+                    <Button size="small" onClick={() => void handleVerifyRecord(r.record_id)} data-testid={`ai-gen-verify-${r.record_id}`}>核验</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {latestVerify && (
+          <Alert
+            style={{ marginTop: 8 }} type={latestVerify.proposal_hash_valid && latestVerify.events_present_in_saved_timeline ? 'success' : 'warning'}
+            showIcon data-testid="ai-gen-verify-result"
+            message={`核验 ${latestVerify.record_id.slice(0, 12)}…：proposal_hash_valid=${String(latestVerify.proposal_hash_valid)} · events_present=${String(latestVerify.events_present_in_saved_timeline)}`}
+            description={latestVerify.detail}
+          />
+        )}
+      </Card>
+    );
+  };
+
+  const selectedAiProfile = aiProfiles.find((p) => p.profile_key === aiProfileKey) ?? null;
+
+  const renderAiDslModal = () => (
+    <Modal
+      title="AI / DSL 生成时间轴（提案 → 预检 → 本地草稿）"
+      width={980}
+      open={aiModalOpen}
+      onCancel={() => setAiModalOpen(false)}
+      footer={[
+        <Button key="close" onClick={() => setAiModalOpen(false)} data-testid="ai-dsl-close-btn">关闭（不修改草稿）</Button>,
+        <Button
+          key="apply" type="primary" data-testid="ai-apply-draft-btn"
+          disabled={!aiPreview || !aiPreview.canApply || aiPreview.events.length === 0 || !aiPreview.dslDocument}
+          onClick={applyAiPreviewToDraft}
+        >应用到本地草稿（可撤销）</Button>,
+      ]}
+    >
+      <div data-testid="ai-dsl-modal">
+        <Alert
+          type="info" showIcon style={{ marginBottom: 10 }}
+          message="AI 提案与 DSL 预检安全边界"
+          description="应用只写入当前时间轴本地草稿并进入撤销栈（可 Ctrl+Z 撤销 / Ctrl+Y 重做），不会立即写库；手动点击「保存时间轴」后才写入 SQLite 并记录 AI 生成记录。Mock 仅本地规则解析，不会调用真实外部模型。"
+        />
+        <Space wrap size={8} style={{ marginBottom: 10 }}>
+          <span style={{ fontSize: 12 }}>文本适配器：</span>
+          <Select
+            style={{ width: 280 }} value={aiProfileKey} onChange={setAiProfileKey} data-testid="ai-dsl-profile-select"
+            options={(aiProfiles.length > 0 ? aiProfiles.filter((p) => p.profile_key.startsWith('text.')) : [{ profile_key: 'text.mock_dsl', plugin_name: 'mock' } as ModelAdapterProfilePublic]).map((p) => ({ value: p.profile_key, label: `${p.profile_key}（${p.enabled ? '已启用' : '未启用'}）` }))}
+          />
+          <span style={{ fontSize: 12 }} data-testid="ai-mock-enabled-status">
+            当前档案 enabled={String(selectedAiProfile ? selectedAiProfile.enabled : true)}（不会调用真实外部模型）
+          </span>
+          {selectedAiProfile && !selectedAiProfile.enabled && selectedAiProfile.profile_key === 'text.mock_dsl' && (
+            <Button size="small" type="dashed" onClick={() => void enableAiProfile('text.mock_dsl')} data-testid="ai-dsl-enable-mock-btn">
+              一键启用内置 Mock 剧本适配器
+            </Button>
+          )}
+        </Space>
+        <Tabs
+          activeKey={aiMode}
+          onChange={(k) => setAiMode(k as 'prompt' | 'dsl')}
+          items={[
+            {
+              key: 'prompt',
+              label: '自然语言指令 → Mock DSL',
+              children: (
+                <Space direction="vertical" style={{ width: '100%' }} size={6}>
+                  <Input.TextArea rows={3} value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)} data-testid="ai-prompt-input" />
+                  <Button type="primary" loading={aiProposing} onClick={() => void handleAiPropose()} data-testid="ai-propose-btn">
+                    生成候选提案（预检）
+                  </Button>
+                </Space>
+              ),
+            },
+            {
+              key: 'dsl',
+              label: '直接编辑 / 粘贴 DSL JSON',
+              children: (
+                <Space direction="vertical" style={{ width: '100%' }} size={6}>
+                  <Input.TextArea rows={8} value={aiDslText} onChange={(e) => setAiDslText(e.target.value)} data-testid="ai-dsl-json-input" style={{ fontFamily: 'monospace', fontSize: 12 }} />
+                  <Space size={6}>
+                    <Button type="primary" loading={aiProposing} onClick={() => void handleAiCompileDsl()} data-testid="ai-dsl-compile-btn">
+                      编译并预检
+                    </Button>
+                    <Button size="small" onClick={() => setAiDslText(sampleDslTextForScene(scene))} data-testid="ai-dsl-sample-btn">填入示例 DSL</Button>
+                  </Space>
+                </Space>
+              ),
+            },
+          ]}
+        />
+        <div style={{ marginTop: 12, border: '1px solid #e5e7eb', borderRadius: 6, padding: 10 }} data-testid="ai-dsl-preview-panel">
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 6 }}>
+            <span style={{ fontWeight: 600, fontSize: 13 }}>预检结果：</span>
+            <Tag color={aiPreview?.canApply ? 'green' : 'red'} data-testid="ai-can-apply-tag">
+              can_apply={String(Boolean(aiPreview?.canApply))}
+            </Tag>
+            <Tag data-testid="ai-proposal-sha-tag">proposal_sha256: {aiPreview?.proposalSha256 ? `${aiPreview.proposalSha256.slice(0, 16)}…` : '无'}</Tag>
+            <span style={{ fontSize: 12 }} data-testid="ai-preview-counts">
+              新增事件数：{aiPreview?.events.length ?? 0} · 合并后事件数：{aiPreview ? aiPreview.projectedCount : (draft?.events.length ?? 0)}（现有 {aiPreview?.existingCount ?? (draft?.events.length ?? 0)}）
+            </span>
+          </div>
+          {aiPreview?.notice && <div style={{ fontSize: 12, color: '#666', marginBottom: 4 }}>{aiPreview.notice}</div>}
+          <div data-testid="ai-dsl-issues">
+            {aiPreview && aiPreview.issues.length > 0 ? (
+              <Space direction="vertical" size={2} style={{ width: '100%' }}>
+                {aiPreview.issues.map((it, idx) => (
+                  <Alert key={`${it.code}-${idx}`} type={it.severity === 'error' ? 'error' : 'warning'} message={`[${it.code}] ${it.message}`} />
+                ))}
+              </Space>
+            ) : (
+              <span style={{ fontSize: 12, color: aiPreview ? '#389e0d' : '#888' }}>
+                {aiPreview ? '未检测到硬冲突（硬重叠/ID 冲突/精度溢出会阻止应用）。' : '尚未运行提案或编译预检。'}
+              </span>
+            )}
+          </div>
+          {aiPreview && aiPreview.warnings.length > 0 && (
+            <div style={{ fontSize: 12, color: '#d46b08', marginTop: 4 }} data-testid="ai-dsl-warnings">
+              警告：{aiPreview.warnings.join('；')}
+            </div>
+          )}
+          {aiPreview && aiPreview.events.length > 0 && (
+            <table style={{ width: '100%', fontSize: 12, marginTop: 8, borderCollapse: 'collapse' }} data-testid="ai-candidate-events-table">
+              <thead>
+                <tr style={{ background: '#fafafa' }}>
+                  <th style={{ textAlign: 'left', padding: 3 }}>事件 ID</th>
+                  <th style={{ textAlign: 'left', padding: 3 }}>target</th>
+                  <th style={{ textAlign: 'left', padding: 3 }}>channel</th>
+                  <th style={{ textAlign: 'left', padding: 3 }}>start → end (µs)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {aiPreview.events.slice(0, 12).map((e) => {
+                  const st = e.span.mode === 'microsecond' ? e.span.start_us : spanStartUsOf(e, fpsNum, fpsDen);
+                  const en = e.span.mode === 'microsecond' ? e.span.start_us + e.span.duration_us : st + Math.ceil((e.span.duration_frames * 1_000_000 * fpsDen) / fpsNum);
+                  return (
+                    <tr key={e.id} style={{ borderTop: '1px solid #f0f0f0' }}>
+                      <td style={{ padding: 3, fontFamily: 'monospace' }}>{e.id.slice(0, 14)}…</td>
+                      <td style={{ padding: 3 }}>{e.target_instance_id}</td>
+                      <td style={{ padding: 3 }}>{e.event_kind}/{e.channel}</td>
+                      <td style={{ padding: 3 }}>{st} → {en}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+
   const applyDraft = useCallback((next: SceneTimelineDraft, mergeKey: string | null, label: string) => {
     const cur = draftRef.current;
     if (!cur) return;
@@ -270,19 +676,34 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
     if (!sc || !d) { message.info('请先选择场景'); return false; }
     setSaving(true);
     try {
-      const res = await api.saveSceneTimeline(project.id, sc.id, {
+      const pendingAi = pendingAiOriginRef.current;
+      const draftEvIds = new Set(d.events.map((e) => e.id));
+      const aiOriginToSend = pendingAi
+        ? { ...pendingAi, candidate_event_ids: pendingAi.candidate_event_ids.filter((id) => draftEvIds.has(id)) }
+        : null;
+      const saveBody: SaveSceneTimelineRequest = {
         base_revision: view?.revision ?? 0,
         command_id: makeCommandId(),
         duration_us: d.duration_us,
         events: d.events as unknown as SceneTimelineView['events'],
-      });
+      };
+      if (aiOriginToSend && aiOriginToSend.candidate_event_ids.length > 0) {
+        saveBody.ai_origin = aiOriginToSend;
+      }
+      const res = await api.saveSceneTimeline(project.id, sc.id, saveBody);
       applyLoaded(res.timeline, false);
       setSnapshotFailed(!res.snapshot_synced);
-      const hasSoftWarn = res.warnings.some((w) => w.code === 'TIMELINE_OVERLAP_WARNING');
-      message.success(
-        `时间轴已保存（revision r${res.revision}，JSON 快照${res.snapshot_synced ? '已同步' : '导出失败可重试'}）${hasSoftWarn ? '；含软重叠提示' : ''}，场景 revision 不变`,
-        5,
-      );
+      pendingAiOriginRef.current = null;
+      void fetchAiRecords(sc.id);
+      if (res.ai_generation_record) {
+        message.success(`已保存并写入 AI 生成记录（record_id=${res.ai_generation_record.record_id.slice(0, 12)}…，生成记录 revision r${res.revision}）`, 6);
+      } else {
+        const hasSoftWarn = res.warnings.some((w) => w.code === 'TIMELINE_OVERLAP_WARNING');
+        message.success(
+          `时间轴已保存（revision r${res.revision}，JSON 快照${res.snapshot_synced ? '已同步' : '导出失败可重试'}）${hasSoftWarn ? '；含软重叠提示' : ''}，场景 revision 不变`,
+          5,
+        );
+      }
       return true;
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 409 && err.code === 'TIMELINE_OVERLAP_CONFLICT') {
@@ -485,6 +906,7 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
                       options={scene.nodes.filter((n) => (newKind === 'text' ? n.node_kind === 'text' : ((newKind === 'expression' || newKind === 'lip_sync') ? n.node_kind === 'character_instance' : (newKind === 'motion' || n.node_kind === 'character_instance')))).map((n) => ({ value: n.node_id, label: `${n.name} (${n.node_kind})` }))} />
                   )}
                   <Button size="small" type="primary" onClick={addEvent} data-testid="add-timeline-event-btn">添加事件</Button>
+                  <Button size="small" onClick={openAiModal} data-testid="open-ai-dsl-btn">AI / DSL 生成时间轴</Button>
                 </Space>
               }>
                 <div style={{ marginBottom: 8, fontSize: 12, color: '#666', position: 'relative', height: 18 }} data-testid="timeline-ruler">
@@ -764,8 +1186,11 @@ function TimelineTab({ api, project, isActive, isVisible, projectFonts, history,
               </Row>
             </Card>
           )}
+          {scene && renderAiRecordsCard()}
         </Space>
       )}
+
+      {renderAiDslModal()}
 
       {/* 切换场景未保存三选守卫 */}
       <Modal

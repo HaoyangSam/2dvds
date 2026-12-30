@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from contextlib import closing
@@ -21,12 +22,20 @@ from app.core.action_presets import (
     validate_action_preset_span_bounds,
 )
 from app.core.atomic_io import content_sha256_hex
+from app.core.dsl_compiler import canonical_json_sha256, compile_animation_dsl
+from app.core.dpapi import redact_secrets
 from app.core.errors import DomainError
 from app.core.timeline_eval import soft_overlap_conflicts, validate_scene_timeline_events
 from app.db.connection import immediate_transaction, open_connection
 from app.db.migrator import PROJECT_MIGRATIONS_DIR, current_db_version
 from app.schemas.api import ApiWarning
 from app.schemas.base import new_id, utc_now
+from app.schemas.model_adapter import (
+    AiAudioClipRefSummary,
+    AiGenerationContextSummary,
+    AiGenerationRecord,
+    AiNodeRefSummary,
+)
 from app.schemas.motion import (
     ActionPreset,
     ActionPresetDeleteResult,
@@ -158,6 +167,7 @@ def save_scene_timeline(service: ProjectService, scene_id: str, req: SaveSceneTi
         fingerprint = content_sha256_hex({"scene_id": scene_id, "op": "save_scene_timeline", **req.model_dump(mode="json")})
         replay_view: SceneTimelineView | None = None
         out_view: SceneTimelineView | None = None
+        ai_record_out: AiGenerationRecord | None = None
         soft_warns: list[ApiWarning] = []
 
         with closing(open_connection(db_path, busy_timeout_ms=service._config.sqlite_busy_timeout_ms)) as conn:
@@ -170,6 +180,7 @@ def save_scene_timeline(service: ProjectService, scene_id: str, req: SaveSceneTi
                 if prior_json is not None:
                     stored = SaveSceneTimelineResult.model_validate_json(prior_json)
                     replay_view = stored.timeline
+                    ai_record_out = stored.ai_generation_record
                     soft_warns = _soft_overlap_warnings(stored.timeline.events, fps_num, fps_den, audio_map)
                 else:
                     trow = tx.execute("SELECT * FROM scene_timelines WHERE scene_id=?", (scene_id,)).fetchone()
@@ -208,14 +219,90 @@ def save_scene_timeline(service: ProjectService, scene_id: str, req: SaveSceneTi
                         ),
                         status="pending_export", now_str=now_str,
                     )
+                    ai_rec: AiGenerationRecord | None = None
+                    ai_journal_cid: str | None = None
+                    if req.ai_origin is not None:
+                        origin = req.ai_origin
+                        if origin.prompt_text:
+                            calc_p_sha = hashlib.sha256(origin.prompt_text.encode("utf-8")).hexdigest()
+                            if calc_p_sha != origin.prompt_sha256:
+                                raise DomainError(
+                                    "AI_PROPOSAL_INTEGRITY_MISMATCH",
+                                    "ai_origin.prompt_sha256 与 prompt_text 内容不一致（拒绝落库）",
+                                    source="motion_service",
+                                    details={"expected": calc_p_sha, "got": origin.prompt_sha256},
+                                )
+                        calc_doc_sha = canonical_json_sha256(origin.dsl_document.model_dump(mode="json"))
+                        if calc_doc_sha != origin.proposal_sha256:
+                            raise DomainError(
+                                "AI_PROPOSAL_INTEGRITY_MISMATCH",
+                                "ai_origin.proposal_sha256 与规范化 dsl_document 摘要不一致（可能提案被手工改动，拒绝落库）",
+                                source="motion_service",
+                                details={"expected": calc_doc_sha, "got": origin.proposal_sha256},
+                            )
+                        recompiled = compile_animation_dsl(
+                            origin.dsl_document, nodes=scene_defn.nodes, fps_num=fps_num, fps_den=fps_den,
+                            audio_clip_starts_us=audio_map, semantic_check=True,
+                        )
+                        compiled_id_set = {e.id for e in recompiled.events}
+                        req_id_set = {e.id for e in req.events}
+                        cand_set = set(origin.candidate_event_ids)
+                        bad_ids = sorted(cid for cid in cand_set if cid not in compiled_id_set or cid not in req_id_set)
+                        if bad_ids:
+                            raise DomainError(
+                                "AI_PROPOSAL_EVENT_MISMATCH",
+                                f"ai_origin.candidate_event_ids 中有 {len(bad_ids)} 个事件未通过 DSL 重编译对账或不在本次保存事件中（拒绝落库）",
+                                source="motion_service",
+                                suggestion="请先在「AI/DSL」弹窗重新执行「应用到草稿」并保持提案事件在草稿中，再点击保存时间轴",
+                                details={"mismatch_count": len(bad_ids), "sample_ids": bad_ids[:8]},
+                            )
+                        applied_ids = list(dict.fromkeys(cid for cid in origin.candidate_event_ids if cid in req_id_set))
+                        # 密钥脱敏兜底（即使提示词被用户粘贴了已配置密钥也不入库）
+                        from app.services import model_config_service as _mcs
+                        known_secrets = _mcs.collect_redacted_known_secrets(service.app_db.db_path.parent)
+                        safe_prompt = redact_secrets(origin.prompt_text, known_secrets) if origin.prompt_text else ""
+                        safe_prompt_sha = hashlib.sha256(safe_prompt.encode("utf-8")).hexdigest()
+
+                        used_target_ids = sorted({ev.target_instance_id for ev in canon_events if ev.id in cand_set and ev.target_instance_id != "scene_camera"})
+                        node_kind_map = {n.node_id: n.node_kind for n in scene_defn.nodes}
+                        node_refs = [AiNodeRefSummary(node_id=nid, node_kind=str(node_kind_map[nid])) for nid in used_target_ids if nid in node_kind_map]
+                        audio_rows = tx.execute(
+                            "SELECT clip_instance_id, asset_id, asset_revision, start_us FROM scene_audio_clips WHERE scene_id=? ORDER BY start_us, clip_instance_id",
+                            (scene_id,),
+                        ).fetchall()
+                        audio_refs = [
+                            AiAudioClipRefSummary(clip_instance_id=str(ar["clip_instance_id"]), asset_id=str(ar["asset_id"]), asset_revision=int(ar["asset_revision"]), start_us=int(ar["start_us"]))
+                            for ar in audio_rows
+                        ]
+                        ctx_summary = AiGenerationContextSummary(
+                            scene_id=scene_id, scene_revision=int(scene_defn.revision), fps_num=fps_num, fps_den=fps_den,
+                            node_refs=node_refs, audio_clip_refs=audio_refs,
+                        )
+                        record_id = "agr_" + hashlib.sha256(f"ai_gen_record:{req.command_id}".encode("utf-8")).hexdigest()[:32]
+                        ai_journal_cid = "ai_" + hashlib.sha256(f"ai_gen:{req.command_id}".encode("utf-8")).hexdigest()[:32]
+                        ai_rec = AiGenerationRecord(
+                            record_id=record_id, scene_id=scene_id, origin_kind=origin.origin_kind,
+                            profile_key=origin.profile_key, plugin_name=origin.plugin_name, provider=origin.provider,
+                            model_name=origin.model_name, mock=origin.mock, device_used=origin.device_used,
+                            seed=origin.seed, prompt_text=safe_prompt, prompt_sha256=safe_prompt_sha,
+                            dsl_document=origin.dsl_document, proposal_sha256=origin.proposal_sha256,
+                            applied_event_ids=applied_ids, context_summary=ctx_summary,
+                            timeline_revision_before=current_rev, timeline_revision=next_rev,
+                            command_id=req.command_id, created_at=now_str,
+                        )
+                        ai_record_out = ai_rec
                     view = SceneTimelineView(
                         scene_id=scene_id, exists=True, duration_us=req.duration_us, events=canon_events,
                         revision=next_rev, updated_at=datetime.fromisoformat(now_str),
                     )
                     res_for_journal = SaveSceneTimelineResult(
-                        committed=True, snapshot_synced=False, revision=next_rev, timeline=view, warnings=[]
+                        committed=True, snapshot_synced=False, revision=next_rev, timeline=view, warnings=[],
+                        ai_generation_record=ai_rec,
                     )
                     _insert_journal(tx, req.command_id, "save_scene_timeline", fingerprint, res_for_journal.model_dump_json(), next_rev, now_str)
+                    if ai_rec is not None and ai_journal_cid is not None:
+                        # 合成独立 command_id（^ai_[0-9a-f]{32}$），绝不与普通时间轴 command_id 冲突；同一事务提交/回滚
+                        _insert_journal(tx, ai_journal_cid, "ai_generation_record", fingerprint, ai_rec.model_dump_json(), next_rev, now_str)
                     out_view = view
 
         if replay_view is not None:
@@ -226,6 +313,7 @@ def save_scene_timeline(service: ProjectService, scene_id: str, req: SaveSceneTi
             return SaveSceneTimelineResult(
                 committed=True, snapshot_synced=synced, idempotent_replay=True,
                 revision=replay_view.revision, timeline=replay_view, warnings=[*twarns, *soft_warns],
+                ai_generation_record=ai_record_out,
             )
 
         assert out_view is not None
@@ -236,6 +324,7 @@ def save_scene_timeline(service: ProjectService, scene_id: str, req: SaveSceneTi
         return SaveSceneTimelineResult(
             committed=True, snapshot_synced=synced, idempotent_replay=False,
             revision=out_view.revision, timeline=out_view, warnings=[*twarns, *soft_warns],
+            ai_generation_record=ai_record_out,
         )
 
 

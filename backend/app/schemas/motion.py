@@ -7,6 +7,7 @@ from typing import Annotated, Literal, Union
 from pydantic import Field, field_validator, model_validator
 
 from .api import ApiWarning
+from .model_adapter import AiGenerationOrigin, AiGenerationRecord
 from .base import BaseSchema, ID_PATTERN
 from .character import COMMAND_ID_PATTERN
 from .persistence import ProjectSnapshotHeader
@@ -224,6 +225,7 @@ class SaveSceneTimelineRequest(BaseSchema):
     command_id: str = Field(pattern=COMMAND_ID_PATTERN)
     duration_us: int = Field(default=0, ge=0)
     events: list[TimelineEventEntity] = Field(default_factory=list, max_length=20000)
+    ai_origin: AiGenerationOrigin | None = None
 
     @field_validator("events")
     @classmethod
@@ -248,6 +250,7 @@ class SaveSceneTimelineResult(BaseSchema):
     revision: int = Field(ge=1)
     timeline: SceneTimelineView
     warnings: list[ApiWarning] = Field(default_factory=list)
+    ai_generation_record: AiGenerationRecord | None = None
 
 
 class SceneTimelineSnapshotData(BaseSchema):

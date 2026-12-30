@@ -167,6 +167,15 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "DSL_SCRIPT_INVALID": 422,
     "TIME_PRECISION_OVERFLOW": 422,
     "TIME_NEGATIVE": 422,
+    "DSL_DOCUMENT_INVALID": 422,
+    "DSL_TARGET_AMBIGUOUS": 422,
+    "DSL_DUPLICATE_EVENT_ID": 422,
+    "DSL_FIELD_CONFLICT": 422,
+    "TIME_INVALID_DECIMAL": 422,
+    "AI_DSL_UNPARSEABLE": 422,
+    "AI_PROPOSAL_INTEGRITY_MISMATCH": 422,
+    "AI_PROPOSAL_EVENT_MISMATCH": 422,
+    "AI_GENERATION_NOT_FOUND": 404,
     "MODEL_DEVICE_UNAVAILABLE": 422,
     "MODEL_SECRET_STORE_UNSUPPORTED": 422,
     "MODEL_SECRET_ENCRYPT_FAILED": 500,
@@ -389,8 +398,8 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     from app.api.v1 import characters as characters_routes
     from app.api.v1 import fonts as fonts_routes
     from app.api.v1 import motion as motion_routes
-    from app.api.v1 import external_dsl as external_dsl_routes
     from app.api.v1 import model_adapters as model_adapter_routes
+    from app.api.v1 import ai_timeline as ai_timeline_routes
     from app.api.v1 import scenes as scenes_routes
     from app.api.v1 import subtitles as subtitles_routes
     from app.api.v1 import system as system_routes
@@ -402,7 +411,7 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     app.include_router(audio_routes.router)
     app.include_router(audio_adapter_routes.router)
     app.include_router(model_adapter_routes.router)
-    app.include_router(external_dsl_routes.router)
+    app.include_router(ai_timeline_routes.router)
     app.include_router(characters_routes.router)
     app.include_router(scenes_routes.router)
     app.include_router(motion_routes.router)

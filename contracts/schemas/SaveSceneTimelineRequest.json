@@ -1,5 +1,283 @@
 {
   "$defs": {
+    "AiAudioClipRefSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_id": {
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "asset_revision": {
+          "minimum": 1,
+          "title": "Asset Revision",
+          "type": "integer"
+        },
+        "clip_instance_id": {
+          "title": "Clip Instance Id",
+          "type": "string"
+        },
+        "start_us": {
+          "minimum": 0,
+          "title": "Start Us",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clip_instance_id",
+        "asset_id",
+        "asset_revision",
+        "start_us"
+      ],
+      "title": "AiAudioClipRefSummary",
+      "type": "object"
+    },
+    "AiGenerationContextSummary": {
+      "additionalProperties": false,
+      "description": "保存事务内服务端权威重读的场景上下文快照（不相信客户端上下文）。",
+      "properties": {
+        "audio_clip_refs": {
+          "items": {
+            "$ref": "#/$defs/AiAudioClipRefSummary"
+          },
+          "title": "Audio Clip Refs",
+          "type": "array"
+        },
+        "fps_den": {
+          "minimum": 1,
+          "title": "Fps Den",
+          "type": "integer"
+        },
+        "fps_num": {
+          "minimum": 1,
+          "title": "Fps Num",
+          "type": "integer"
+        },
+        "node_refs": {
+          "items": {
+            "$ref": "#/$defs/AiNodeRefSummary"
+          },
+          "title": "Node Refs",
+          "type": "array"
+        },
+        "scene_id": {
+          "title": "Scene Id",
+          "type": "string"
+        },
+        "scene_revision": {
+          "minimum": 0,
+          "title": "Scene Revision",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scene_id",
+        "scene_revision",
+        "fps_num",
+        "fps_den"
+      ],
+      "title": "AiGenerationContextSummary",
+      "type": "object"
+    },
+    "AiGenerationOrigin": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate_event_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20000,
+          "minItems": 1,
+          "title": "Candidate Event Ids",
+          "type": "array"
+        },
+        "context_summary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AiGenerationContextSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "device_used": {
+          "default": "cpu",
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Device Used",
+          "type": "string"
+        },
+        "dsl_document": {
+          "$ref": "#/$defs/AnimationDslDocument"
+        },
+        "mock": {
+          "default": true,
+          "title": "Mock",
+          "type": "boolean"
+        },
+        "model_name": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Model Name",
+          "type": "string"
+        },
+        "origin_kind": {
+          "default": "ai_prompt_dsl",
+          "enum": [
+            "ai_prompt_dsl",
+            "manual_dsl",
+            "mock_text_api"
+          ],
+          "title": "Origin Kind",
+          "type": "string"
+        },
+        "plugin_name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Plugin Name",
+          "type": "string"
+        },
+        "profile_key": {
+          "default": "",
+          "maxLength": 80,
+          "title": "Profile Key",
+          "type": "string"
+        },
+        "prompt_sha256": {
+          "maxLength": 64,
+          "minLength": 64,
+          "title": "Prompt Sha256",
+          "type": "string"
+        },
+        "prompt_text": {
+          "default": "",
+          "maxLength": 20000,
+          "title": "Prompt Text",
+          "type": "string"
+        },
+        "proposal_sha256": {
+          "maxLength": 64,
+          "minLength": 64,
+          "title": "Proposal Sha256",
+          "type": "string"
+        },
+        "provider": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Provider",
+          "type": "string"
+        },
+        "seed": {
+          "default": 42,
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "plugin_name",
+        "provider",
+        "model_name",
+        "prompt_sha256",
+        "dsl_document",
+        "proposal_sha256",
+        "candidate_event_ids"
+      ],
+      "title": "AiGenerationOrigin",
+      "type": "object"
+    },
+    "AiNodeRefSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "node_kind": {
+          "title": "Node Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "node_id",
+        "node_kind"
+      ],
+      "title": "AiNodeRefSummary",
+      "type": "object"
+    },
+    "AnimationDslDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "duration": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/DslTimelineItem"
+          },
+          "maxItems": 2000,
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "name": {
+          "default": "未命名剧本",
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "rounding": {
+          "anyOf": [
+            {
+              "enum": [
+                "half_even",
+                "half_up",
+                "floor",
+                "ceil"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rounding"
+        },
+        "seed": {
+          "default": 42,
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "version": {
+          "const": 1,
+          "default": 1,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "AnimationDslDocument",
+      "type": "object"
+    },
     "AudioAnchor": {
       "additionalProperties": false,
       "properties": {
@@ -221,6 +499,348 @@
         "b"
       ],
       "title": "ColorValue",
+      "type": "object"
+    },
+    "DslAnchor": {
+      "additionalProperties": false,
+      "properties": {
+        "audio_clip_instance_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Clip Instance Id"
+        },
+        "mode": {
+          "default": "absolute",
+          "enum": [
+            "absolute",
+            "audio_relative"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "offset": {
+          "anyOf": [
+            {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Offset"
+        },
+        "offset_us": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Offset Us"
+        }
+      },
+      "title": "DslAnchor",
+      "type": "object"
+    },
+    "DslCameraMotionParams": {
+      "additionalProperties": false,
+      "description": "相机参数输入：camera_shake 允许省略 seed，由编译器注入文档 seed 后转严格 CameraMotionParams。",
+      "properties": {
+        "kind": {
+          "enum": [
+            "camera_pan",
+            "camera_zoom",
+            "camera_shake"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seed"
+        },
+        "target_x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target X"
+        },
+        "target_y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Y"
+        },
+        "target_zoom": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Zoom"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "DslCameraMotionParams",
+      "type": "object"
+    },
+    "DslTimelineItem": {
+      "additionalProperties": false,
+      "properties": {
+        "align_to": {
+          "default": "microsecond",
+          "enum": [
+            "microsecond",
+            "frame"
+          ],
+          "title": "Align To",
+          "type": "string"
+        },
+        "allow_overlap": {
+          "default": false,
+          "title": "Allow Overlap",
+          "type": "boolean"
+        },
+        "anchor": {
+          "$ref": "#/$defs/DslAnchor"
+        },
+        "channel": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Channel"
+        },
+        "duration": {
+          "default": "0",
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Duration",
+          "type": "string"
+        },
+        "duration_frames": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Frames"
+        },
+        "easing": {
+          "default": "linear",
+          "enum": [
+            "linear",
+            "ease_in_out",
+            "ease_out"
+          ],
+          "title": "Easing",
+          "type": "string"
+        },
+        "frame_rounding": {
+          "default": "floor",
+          "enum": [
+            "floor",
+            "ceil",
+            "half_even"
+          ],
+          "title": "Frame Rounding",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{1,20}_[0-9a-f]{32}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "kind": {
+          "enum": [
+            "motion",
+            "expression",
+            "camera",
+            "lip_sync",
+            "text"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "params": {
+          "discriminator": {
+            "mapping": {
+              "camera_pan": "#/$defs/DslCameraMotionParams",
+              "camera_shake": "#/$defs/DslCameraMotionParams",
+              "camera_zoom": "#/$defs/DslCameraMotionParams",
+              "expression": "#/$defs/ExpressionEventParams",
+              "lip_sync": "#/$defs/LipSyncParams",
+              "subtitle_highlight": "#/$defs/TextHighlightParams",
+              "transform": "#/$defs/TransformMotionParams",
+              "typewriter": "#/$defs/TextTypewriterParams"
+            },
+            "propertyName": "kind"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TransformMotionParams"
+            },
+            {
+              "$ref": "#/$defs/ExpressionEventParams"
+            },
+            {
+              "$ref": "#/$defs/DslCameraMotionParams"
+            },
+            {
+              "$ref": "#/$defs/LipSyncParams"
+            },
+            {
+              "$ref": "#/$defs/TextTypewriterParams"
+            },
+            {
+              "$ref": "#/$defs/TextHighlightParams"
+            }
+          ],
+          "title": "Params"
+        },
+        "priority": {
+          "default": 0,
+          "title": "Priority",
+          "type": "integer"
+        },
+        "rounding": {
+          "anyOf": [
+            {
+              "enum": [
+                "half_even",
+                "half_up",
+                "floor",
+                "ceil"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rounding"
+        },
+        "start": {
+          "default": "0",
+          "maxLength": 32,
+          "minLength": 1,
+          "title": "Start",
+          "type": "string"
+        },
+        "start_frame": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Frame"
+        },
+        "target": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "time_mode": {
+          "default": "seconds",
+          "enum": [
+            "seconds",
+            "frames"
+          ],
+          "title": "Time Mode",
+          "type": "string"
+        },
+        "track_id": {
+          "anyOf": [
+            {
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Track Id"
+        }
+      },
+      "required": [
+        "kind",
+        "target",
+        "params"
+      ],
+      "title": "DslTimelineItem",
       "type": "object"
     },
     "ExpressionEventParams": {
@@ -841,6 +1461,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "ai_origin": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AiGenerationOrigin"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "base_revision": {
       "minimum": 0,
       "title": "Base Revision",

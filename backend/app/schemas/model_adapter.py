@@ -5,9 +5,13 @@ import re
 from typing import Literal
 from urllib.parse import parse_qsl, urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
-from .base import BaseSchema
+from .api import ApiWarning
+from .base import BaseSchema, ID_PATTERN
+from .character import COMMAND_ID_PATTERN
+from .dsl import AnimationDslDocument, DslCompileResult, HardConflictInfo
+from .timeline import TimelineEventEntity
 
 PROFILE_KEY_PATTERN = r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$"
 PROFILE_KEY_RE = re.compile(PROFILE_KEY_PATTERN)
@@ -213,4 +217,119 @@ class ImageGenerationResponse(BaseSchema):
     planned_device: str = "cpu"
     device_fallback: bool = False
     elapsed_ms: float = Field(ge=0.0)
+    notice: str# ==================== 6-T3：AI 提案 → 本地草稿 → 手动保存原子落库生成记录 ====================
+
+
+class AiNodeRefSummary(BaseSchema):
+    node_id: str
+    node_kind: str
+
+
+class AiAudioClipRefSummary(BaseSchema):
+    clip_instance_id: str
+    asset_id: str
+    asset_revision: int = Field(ge=1)
+    start_us: int = Field(ge=0)
+
+
+class AiGenerationContextSummary(BaseSchema):
+    """保存事务内服务端权威重读的场景上下文快照（不相信客户端上下文）。"""
+
+    scene_id: str
+    scene_revision: int = Field(ge=0)
+    fps_num: int = Field(ge=1)
+    fps_den: int = Field(ge=1)
+    node_refs: list[AiNodeRefSummary] = Field(default_factory=list)
+    audio_clip_refs: list[AiAudioClipRefSummary] = Field(default_factory=list)
+
+
+class AiGenerationOrigin(BaseSchema):
+    origin_kind: Literal["ai_prompt_dsl", "manual_dsl", "mock_text_api"] = "ai_prompt_dsl"
+    profile_key: str = Field(default="", max_length=80)
+    plugin_name: str = Field(min_length=1, max_length=80)
+    provider: str = Field(min_length=1, max_length=80)
+    model_name: str = Field(min_length=1, max_length=120)
+    mock: bool = True
+    device_used: str = Field(default="cpu", min_length=1, max_length=32)
+    seed: int = Field(default=42, ge=0, le=2147483647)
+    prompt_text: str = Field(default="", max_length=20000)
+    prompt_sha256: str = Field(min_length=64, max_length=64)
+    dsl_document: AnimationDslDocument
+    proposal_sha256: str = Field(min_length=64, max_length=64)
+    candidate_event_ids: list[str] = Field(min_length=1, max_length=20000)
+    context_summary: AiGenerationContextSummary | None = None
+
+
+class AiGenerationRecord(BaseSchema):
+    record_id: str = Field(pattern=ID_PATTERN)
+    scene_id: str
+    origin_kind: Literal["ai_prompt_dsl", "manual_dsl", "mock_text_api"] = "ai_prompt_dsl"
+    profile_key: str = Field(default="", max_length=80)
+    plugin_name: str
+    provider: str
+    model_name: str
+    mock: bool = True
+    device_used: str = "cpu"
+    seed: int = Field(ge=0, le=2147483647)
+    prompt_text: str = ""
+    prompt_sha256: str
+    dsl_document: AnimationDslDocument
+    proposal_sha256: str
+    applied_event_ids: list[str] = Field(min_length=1)
+    context_summary: AiGenerationContextSummary
+    timeline_revision_before: int = Field(ge=0)
+    timeline_revision: int = Field(ge=1)
+    command_id: str = Field(pattern=COMMAND_ID_PATTERN)
+    created_at: str
+
+
+class ModelGenerationMeta(BaseSchema):
+    plugin_name: str
+    provider: str
+    model_name: str
+    mock: bool = True
+    device_used: str = "cpu"
+    elapsed_ms: float = Field(ge=0)
+    prompt_sha256: str
     notice: str
+
+
+class AiTimelineProposalRequest(BaseSchema):
+    prompt: str = Field(min_length=1, max_length=10000)
+    profile_key: str = Field(default="text.mock_dsl", min_length=3, max_length=80)
+    seed: int | None = Field(default=None, ge=0, le=2147483647)
+    base_timeline_revision: int = Field(ge=0)
+    anchor_audio_clip_instance_id: str | None = Field(default=None, min_length=1, max_length=128)
+    merge_with_existing: bool = True
+
+
+class AiTimelineProposalResponse(BaseSchema):
+    proposal_sha256: str = Field(min_length=64, max_length=64)
+    dsl_text: str
+    document: AnimationDslDocument
+    compile: DslCompileResult | None = None
+    proposed_events: list[TimelineEventEntity] = Field(default_factory=list)
+    base_timeline_revision: int = Field(ge=0)
+    existing_event_count: int = Field(ge=0)
+    projected_event_count: int = Field(ge=0)
+    can_apply: bool
+    conflicts: list[HardConflictInfo] = Field(default_factory=list)
+    warnings: list[ApiWarning] = Field(default_factory=list)
+    adapter: ModelGenerationMeta
+    notice: str
+    persisted: Literal[False] = False
+
+
+class AiGenerationRecordListResponse(BaseSchema):
+    records: list[AiGenerationRecord] = Field(default_factory=list)
+    total: int = Field(ge=0)
+
+
+class AiGenerationVerifyResult(BaseSchema):
+    record_id: str
+    proposal_hash_valid: bool
+    events_present_in_saved_timeline: bool
+    current_timeline_revision: int = Field(ge=0)
+    record_timeline_revision: int = Field(ge=1)
+    detail: str
+

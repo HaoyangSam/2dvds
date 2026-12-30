@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "anchor_audio_clip_instance_id": {
+      "anyOf": [
+        {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Anchor Audio Clip Instance Id"
+    },
+    "base_timeline_revision": {
+      "minimum": 0,
+      "title": "Base Timeline Revision",
+      "type": "integer"
+    },
+    "merge_with_existing": {
+      "default": true,
+      "title": "Merge With Existing",
+      "type": "boolean"
+    },
+    "profile_key": {
+      "default": "text.mock_dsl",
+      "maxLength": 80,
+      "minLength": 3,
+      "title": "Profile Key",
+      "type": "string"
+    },
+    "prompt": {
+      "maxLength": 10000,
+      "minLength": 1,
+      "title": "Prompt",
+      "type": "string"
+    },
+    "seed": {
+      "anyOf": [
+        {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Seed"
+    }
+  },
+  "required": [
+    "prompt",
+    "base_timeline_revision"
+  ],
+  "title": "AiTimelineProposalRequest",
+  "type": "object"
+}

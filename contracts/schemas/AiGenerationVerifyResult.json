@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "current_timeline_revision": {
+      "minimum": 0,
+      "title": "Current Timeline Revision",
+      "type": "integer"
+    },
+    "detail": {
+      "title": "Detail",
+      "type": "string"
+    },
+    "events_present_in_saved_timeline": {
+      "title": "Events Present In Saved Timeline",
+      "type": "boolean"
+    },
+    "proposal_hash_valid": {
+      "title": "Proposal Hash Valid",
+      "type": "boolean"
+    },
+    "record_id": {
+      "title": "Record Id",
+      "type": "string"
+    },
+    "record_timeline_revision": {
+      "minimum": 1,
+      "title": "Record Timeline Revision",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "record_id",
+    "proposal_hash_valid",
+    "events_present_in_saved_timeline",
+    "current_timeline_revision",
+    "record_timeline_revision",
+    "detail"
+  ],
+  "title": "AiGenerationVerifyResult",
+  "type": "object"
+}

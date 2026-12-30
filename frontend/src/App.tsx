@@ -57,6 +57,7 @@ const CharacterAssemblyPage = lazy(() => import('./modules/character/CharacterAs
 const AssetLibraryPage = lazy(() => import('./modules/library/AssetLibraryPage.tsx'));
 const SceneAssemblyPage = lazy(() => import('./modules/scene/SceneAssemblyPage.tsx'));
 const MotionExpressionPage = lazy(() => import('./modules/motion/MotionExpressionPage.tsx'));
+const ModelAdaptersTab = lazy(() => import('./modules/system/ModelAdaptersTab.tsx'));
 
 function makeCommandId(): string {
   const bytes = new Uint8Array(12);
@@ -922,7 +923,7 @@ export default function App() {
       children: [
         { key: 'goto-fonts', label: '字体管理（当前已实现 · 1B）' },
         { key: 'goto-hardware', label: '硬件画像与加速偏好' },
-        { key: 'future-ai-tools', label: `外部模型/AI 工具配置（未实现 · 计划阶段 ${'6'}）` },
+        { key: 'future-ai-tools', label: '外部模型/AI 工具配置（模型与 AI 适配器）' },
       ],
     },
   ];
@@ -960,7 +961,7 @@ export default function App() {
         handleRedo();
         break;
       case 'future-ai-tools':
-        Modal.info({ title: '未实现（计划阶段 6）', content: '外部模型与 AI 工具接入不在阶段 1B 范围内；当前软件不调用任何外部模型接口。' });
+        goHomeTab('adapters');
         break;
       case 'goto-overview':
         goHomeTab('overview');
@@ -1636,6 +1637,13 @@ function TabsRouter(props: TabsRouterProps) {
   // 延迟加载三个重型子面板实现拆包，首次切换时自动加载 chunk
   void props.historyTick;
   if (!props.project || !props.draft || !props.committedDraft) {
+    if (props.activeKey === 'adapters') {
+      return (
+        <Suspense fallback={<Spin />}>
+          <ModelAdaptersTab api={props.api} />
+        </Suspense>
+      );
+    }
     // 未打开项目时仍提供硬件偏好查看入口，所有按钮有响应
     return (
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -1720,6 +1728,15 @@ function TabsRouter(props: TabsRouterProps) {
                 projectOpen={true}
                 onPickRecentDirectory={props.onPickRecentDirectory}
               />
+            </Suspense>
+          ),
+        },
+        {
+          key: 'adapters',
+          label: '模型与 AI 适配器',
+          children: (
+            <Suspense fallback={<Spin />}>
+              <ModelAdaptersTab api={props.api} />
             </Suspense>
           ),
         },

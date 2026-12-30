@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "RationalValue": {
+      "additionalProperties": false,
+      "description": "可 JSON 序列化的最简分数（分母恒为正）。",
+      "properties": {
+        "denominator": {
+          "exclusiveMinimum": 0,
+          "title": "Denominator",
+          "type": "integer"
+        },
+        "numerator": {
+          "title": "Numerator",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "title": "RationalValue",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "anchor_resolved_start_us_rational": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RationalValue"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "end_us_rational": {
+      "$ref": "#/$defs/RationalValue"
+    },
+    "event_id": {
+      "title": "Event Id",
+      "type": "string"
+    },
+    "index": {
+      "minimum": 0,
+      "title": "Index",
+      "type": "integer"
+    },
+    "resolved_target_instance_id": {
+      "title": "Resolved Target Instance Id",
+      "type": "string"
+    },
+    "start_us_rational": {
+      "$ref": "#/$defs/RationalValue"
+    },
+    "target_input": {
+      "title": "Target Input",
+      "type": "string"
+    },
+    "time_mode_resolved": {
+      "enum": [
+        "microsecond",
+        "frame"
+      ],
+      "title": "Time Mode Resolved",
+      "type": "string"
+    }
+  },
+  "required": [
+    "index",
+    "event_id",
+    "target_input",
+    "resolved_target_instance_id",
+    "time_mode_resolved",
+    "start_us_rational",
+    "end_us_rational"
+  ],
+  "title": "DslResolvedItemInfo",
+  "type": "object"
+}

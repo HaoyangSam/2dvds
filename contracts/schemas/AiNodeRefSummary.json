@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "node_id": {
+      "title": "Node Id",
+      "type": "string"
+    },
+    "node_kind": {
+      "title": "Node Kind",
+      "type": "string"
+    }
+  },
+  "required": [
+    "node_id",
+    "node_kind"
+  ],
+  "title": "AiNodeRefSummary",
+  "type": "object"
+}

@@ -1002,6 +1002,7 @@ export interface SaveSceneTimelineRequest {
   command_id: string;
   duration_us: number;
   events: TimelineEventData[];
+  ai_origin?: AiGenerationOrigin | null;
 }
 
 export interface SaveSceneTimelineResult {
@@ -1011,6 +1012,7 @@ export interface SaveSceneTimelineResult {
   revision: number;
   timeline: SceneTimelineView;
   warnings: ApiWarning[];
+  ai_generation_record?: AiGenerationRecord | null;
 }
 
 export interface SceneTimelinePreviewRequest {
@@ -1445,4 +1447,320 @@ export interface AudioAdapterInfoData {
 export interface AudioAdaptersStatusView {
   adapters: AudioAdapterInfoData[];
   status_message: string;
+}
+
+
+/* ---------------- 阶段 6：模型适配器、DSL 与 AI 生成记录（snake_case 与后端一致） ---------------- */
+
+export interface GpuSummaryItemView {
+  name: string;
+  adapter_vendor: string;
+  dedicated_memory_mb: number | null;
+  is_virtual_adapter: boolean;
+  cuda_candidate: boolean;
+}
+
+export interface ModelHardwareSummaryView {
+  cpu_logical_cores: number;
+  total_memory_mb: number;
+  gpus: GpuSummaryItemView[];
+  has_nvidia_gpu: boolean;
+}
+
+export interface ModelPluginInfoView {
+  category: string;
+  name: string;
+  plugin_version: string;
+  api_version: string;
+  runtime_kind: string;
+  capability: string;
+  provider: string;
+  default_model: string;
+  requires_api_key: boolean;
+  description: string;
+}
+
+export interface ModelAdapterProfilePublic {
+  profile_key: string;
+  capability: string;
+  plugin_name: string;
+  provider: string;
+  enabled: boolean;
+  model_name: string;
+  base_url: string;
+  device: string;
+  vram_budget_mb: number;
+  allow_cpu_fallback: boolean;
+  timeout_sec: number;
+  seed: number;
+  temperature: number;
+  api_key_env_var: string;
+  has_api_key: boolean;
+  api_key_source: string;
+  api_key_masked: string;
+  device_resolved: string;
+  device_fallback: boolean;
+  device_note: string;
+}
+
+export interface ModelProfileListResponse {
+  profiles: ModelAdapterProfilePublic[];
+  plugins: ModelPluginInfoView[];
+  hardware_summary: ModelHardwareSummaryView;
+  audio_adapters_note: string;
+  stage_boundary: string;
+}
+
+export interface ModelAdapterProfilePutRequest {
+  plugin_name?: string;
+  enabled: boolean;
+  model_name: string;
+  base_url: string;
+  device: string;
+  vram_budget_mb: number;
+  allow_cpu_fallback: boolean;
+  timeout_sec: number;
+  seed: number;
+  temperature: number;
+  api_key_env_var: string;
+  api_key?: string | null;
+  clear_api_key?: boolean;
+}
+
+export interface ModelConnectionTestResult {
+  profile_key: string;
+  ok: boolean;
+  mock: boolean;
+  checked_locally: boolean;
+  network_contacted: boolean;
+  message: string;
+  warnings: string[];
+}
+
+export interface TextGenerationRequest {
+  profile_key: string;
+  prompt: string;
+  seed?: number | null;
+  max_output_chars?: number;
+}
+
+export interface TextGenerationResponse {
+  text: string;
+  mock: boolean;
+  provider: string;
+  model_name: string;
+  plugin_name: string;
+  profile_key: string;
+  seed: number;
+  device_used: string;
+  planned_device: string;
+  device_fallback: boolean;
+  prompt_sha256: string;
+  output_sha256: string;
+  elapsed_ms: number;
+  notice: string;
+}
+
+export interface ImageGenerationRequest {
+  profile_key: string;
+  prompt: string;
+  width?: number;
+  height?: number;
+  seed?: number | null;
+}
+
+export interface ImageGenerationResponse {
+  image_data_uri: string;
+  image_sha256: string;
+  width: number;
+  height: number;
+  mock: boolean;
+  persisted: false;
+  provider: string;
+  model_name: string;
+  plugin_name: string;
+  profile_key: string;
+  seed: number;
+  device_used: string;
+  planned_device: string;
+  device_fallback: boolean;
+  elapsed_ms: number;
+  notice: string;
+}
+
+export interface AnimationDslDocument {
+  version: 1;
+  name: string;
+  seed: number;
+  duration?: string | null;
+  rounding?: string | null;
+  items: Array<Record<string, unknown>>;
+}
+
+export interface DslResolvedItemInfoView {
+  index: number;
+  event_id: string;
+  kind: string;
+  target_instance_id: string;
+  channel: string;
+  start_us: number | null;
+  end_us: number | null;
+  start_frame: number | null;
+  end_frame: number | null;
+}
+
+export interface DslCompileResult {
+  events: TimelineEventData[];
+  duration_us: number;
+  items: DslResolvedItemInfoView[];
+  warnings: ApiWarning[];
+  source_sha256: string;
+  fps_num: number;
+  fps_den: number;
+}
+
+export interface HardConflictInfoView {
+  code: string;
+  message: string;
+  target_instance_id: string;
+  channel: string;
+  event_ids: string[];
+}
+
+export interface DslPreflightIssueView {
+  code: string;
+  message: string;
+  severity: string;
+}
+
+export interface DslCompilePreviewResponse {
+  compile: DslCompileResult | null;
+  hard_conflicts: HardConflictInfoView[];
+  can_merge_cleanly: boolean;
+  base_timeline_revision: number;
+  current_event_count: number;
+  preview_event_count: number;
+  issues: DslPreflightIssueView[];
+  persisted: false;
+}
+
+export interface CompileDslRequestPayload {
+  dsl_text?: string | null;
+  document?: AnimationDslDocument | null;
+  merge_with_existing: boolean;
+  semantic_check: boolean;
+}
+
+export interface ModelGenerationMetaView {
+  plugin_name: string;
+  provider: string;
+  model_name: string;
+  mock: boolean;
+  device_used: string;
+  elapsed_ms: number;
+  prompt_sha256: string;
+  notice: string;
+}
+
+export interface AiNodeRefSummaryView {
+  node_id: string;
+  name: string;
+  node_kind: string;
+  character_id: string | null;
+}
+
+export interface AiAudioClipRefSummaryView {
+  clip_instance_id: string;
+  label: string;
+  start_us: number;
+  duration_us: number;
+}
+
+export interface AiGenerationContextSummary {
+  scene_id: string;
+  scene_revision: number;
+  fps_num: number;
+  fps_den: number;
+  node_refs: AiNodeRefSummaryView[];
+  audio_clip_refs: AiAudioClipRefSummaryView[];
+}
+
+export interface AiTimelineProposalRequestPayload {
+  prompt: string;
+  profile_key: string;
+  seed?: number | null;
+  base_timeline_revision?: number;
+  anchor_audio_clip_instance_id?: string | null;
+  merge_with_existing?: boolean;
+}
+
+export interface AiTimelineProposalResponse {
+  proposal_sha256: string;
+  dsl_text: string;
+  document: AnimationDslDocument;
+  compile: DslCompileResult | null;
+  proposed_events: TimelineEventData[];
+  base_timeline_revision: number;
+  existing_event_count: number;
+  projected_event_count: number;
+  can_apply: boolean;
+  conflicts: HardConflictInfoView[];
+  warnings: ApiWarning[];
+  adapter: ModelGenerationMetaView;
+  notice: string;
+  persisted: false;
+}
+
+export interface AiGenerationOrigin {
+  origin_kind: 'ai_prompt_dsl' | 'manual_dsl' | 'mock_text_api';
+  profile_key: string;
+  plugin_name: string;
+  provider: string;
+  model_name: string;
+  mock: boolean;
+  device_used: string;
+  seed: number;
+  prompt_text: string;
+  prompt_sha256: string;
+  dsl_document: AnimationDslDocument;
+  proposal_sha256: string;
+  candidate_event_ids: string[];
+  context_summary?: AiGenerationContextSummary | null;
+}
+
+export interface AiGenerationRecord {
+  record_id: string;
+  scene_id: string;
+  origin_kind: string;
+  profile_key: string;
+  plugin_name: string;
+  provider: string;
+  model_name: string;
+  mock: boolean;
+  device_used: string;
+  seed: number;
+  prompt_text: string;
+  prompt_sha256: string;
+  dsl_document: AnimationDslDocument;
+  proposal_sha256: string;
+  applied_event_ids: string[];
+  context_summary: AiGenerationContextSummary | null;
+  timeline_revision_before: number;
+  timeline_revision: number;
+  command_id: string;
+  created_at: string;
+}
+
+export interface AiGenerationRecordListResponse {
+  records: AiGenerationRecord[];
+  total: number;
+}
+
+export interface AiGenerationVerifyResult {
+  record_id: string;
+  proposal_hash_valid: boolean;
+  events_present_in_saved_timeline: boolean;
+  current_timeline_revision: number;
+  record_timeline_revision: number;
+  detail: string;
 }

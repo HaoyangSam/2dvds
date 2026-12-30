@@ -96,6 +96,20 @@ import type { AudioMetaView, AudioTrackView, SaveAudioTrackPayload, SaveAudioTra
   SubtitleShiftResult,
   SrtParseResponse,
   SrtExportRequest,
+  ModelProfileListResponse,
+  ModelAdapterProfilePublic,
+  ModelAdapterProfilePutRequest,
+  ModelConnectionTestResult,
+  TextGenerationRequest,
+  TextGenerationResponse,
+  ImageGenerationRequest,
+  ImageGenerationResponse,
+  CompileDslRequestPayload,
+  DslCompilePreviewResponse,
+  AiTimelineProposalRequestPayload,
+  AiTimelineProposalResponse,
+  AiGenerationRecordListResponse,
+  AiGenerationVerifyResult,
 } from './types.ts';
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -656,6 +670,44 @@ export class ApiClient {
 
   saveSceneTimeline(projectId: string, sceneId: string, req: SaveSceneTimelineRequest): Promise<SaveSceneTimelineResult> {
     return this.request('PUT', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/timeline`, req);
+  }
+
+  /* ---------------- 阶段 6：模型适配器与 AI/DSL 时间轴 API ---------------- */
+
+  getModelAdaptersOverview(): Promise<ModelProfileListResponse> {
+    return this.request('GET', `/model-adapters/overview`);
+  }
+
+  putModelAdapterProfile(profileKey: string, req: ModelAdapterProfilePutRequest): Promise<ModelAdapterProfilePublic> {
+    return this.request('PUT', `/model-adapters/profiles/${encodeURIComponent(profileKey)}`, req);
+  }
+
+  testModelAdapterProfile(profileKey: string): Promise<ModelConnectionTestResult> {
+    return this.request('POST', `/model-adapters/profiles/${encodeURIComponent(profileKey)}/test`, {});
+  }
+
+  generateText(req: TextGenerationRequest): Promise<TextGenerationResponse> {
+    return this.request('POST', `/model-adapters/text-generate`, req);
+  }
+
+  generateImage(req: ImageGenerationRequest): Promise<ImageGenerationResponse> {
+    return this.request('POST', `/model-adapters/image-generate`, req);
+  }
+
+  compileSceneDsl(projectId: string, sceneId: string, req: CompileDslRequestPayload): Promise<DslCompilePreviewResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/dsl/compile`, req);
+  }
+
+  proposeAiTimeline(projectId: string, sceneId: string, req: AiTimelineProposalRequestPayload): Promise<AiTimelineProposalResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/ai-timeline/propose`, req);
+  }
+
+  listAiGenerations(projectId: string, sceneId: string, limit = 50, offset = 0): Promise<AiGenerationRecordListResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/ai-generations?limit=${encodeURIComponent(String(limit))}&offset=${encodeURIComponent(String(offset))}`);
+  }
+
+  verifyAiGeneration(projectId: string, sceneId: string, recordId: string): Promise<AiGenerationVerifyResult> {
+    return this.request('POST', `/projects/${encodeURIComponent(projectId)}/scenes/${encodeURIComponent(sceneId)}/ai-generations/${encodeURIComponent(recordId)}/verify`, {});
   }
 
   /* ---------------- 阶段 3：表情映射 API ---------------- */
