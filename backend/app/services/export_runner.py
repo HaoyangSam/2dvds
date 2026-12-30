@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import shutil
 import sqlite3
 import subprocess
@@ -612,7 +613,6 @@ def _execute_job(service, root: Path, db_path: Path, export_id: str, options: Ex
     part_path = out_dir / f".{final_path.stem}.{export_id}.part.mp4"
 
     temp_dir = Path(tempfile.mkdtemp(prefix=f"dvds_export_{export_id[-8:]}_"))
-    font_conn = _connect_ro(db_path, timeout_ms)
     started_iso = _utc_now_iso()
     attempts: list[ExportAttemptRecord] = []
     video_duration_us = int(round(total_frames * fps_den * 1_000_000 / fps_num))
@@ -688,7 +688,6 @@ def _execute_job(service, root: Path, db_path: Path, export_id: str, options: Ex
                 bundles=bundles,
                 root=root,
                 asset_path_cache=asset_path_cache,
-                font_conn=font_conn,
                 media=media,
                 options=options,
                 cancel_event=cancel_event,
@@ -824,10 +823,6 @@ def _execute_job(service, root: Path, db_path: Path, export_id: str, options: Ex
             },
         )
     finally:
-        try:
-            font_conn.close()
-        except Exception:
-            pass
         shutil.rmtree(temp_dir, ignore_errors=True)
 
 
@@ -875,7 +870,6 @@ def _run_encode_once_with_progress(
     bundles: dict[str, _SceneBundle],
     root: Path,
     asset_path_cache: dict[tuple[str, int], Path],
-    font_conn: sqlite3.Connection,
     media: Any,
     options: ExportOptions,
     cancel_event: threading.Event,
@@ -916,7 +910,6 @@ def _run_encode_once_with_progress(
 
     proc: subprocess.Popen | None = None
     err_fh = None
-    shot_rasterizers: dict[int, FrameRasterizer] = {}
     last_db_write = time.monotonic()
     last_reported = 0
     try:
@@ -929,69 +922,130 @@ def _run_encode_once_with_progress(
         assert proc.stdout is not None and proc.stdin is not None
         _start_progress_reader(export_id, proc.stdout)
 
-        # 预展开帧映射（避免 O(F^2) 求和）
-        frame_to_local: list[tuple[int, int]] = []
+        # 预展开帧映射（避免 O(F^2) 求和）：(frame_index, shot_idx, local_time_us)
+        frame_plan: list[tuple[int, int, int]] = []
         g_idx = 0
         for shot_idx, p in enumerate(plans):
             for _j in range(int(p.frame_count)):
                 t_global = compute_master_frame_time_us(g_idx, fps_num, fps_den)
                 local_t = int(p.trim_start_us) + min(max(0, t_global - int(p.global_start_us)), max(0, int(p.duration_us) - 1))
-                frame_to_local.append((shot_idx, local_t))
+                frame_plan.append((g_idx, shot_idx, local_t))
                 g_idx += 1
 
-        def get_rasterizer(s_idx: int) -> FrameRasterizer:
-            r = shot_rasterizers.get(s_idx)
-            if r is not None:
-                return r
-            b = bundles[shots[s_idx].scene_id]
+        # 有界队列容量与机器设置 frame_buffer_count 联动（上限 8 防止 1080p RGBA 单帧 8.3MB 占用过多内存）
+        try:
+            fbc = int(service.app_db.get_hardware_settings().frame_buffer_count)
+        except Exception:
+            fbc = 4
+        q_maxsize = max(1, min(fbc, 8))
+        frame_queue: queue.Queue[tuple[str, Any]] = queue.Queue(maxsize=q_maxsize)
 
-            def font_resolver(font_ref: Any, weight: int):
-                return trs._resolve_font(font_conn, root, service, font_ref.font_id, font_ref.source_type, weight)
+        def _producer_loop() -> None:
+            # 生产者线程使用本线程独立只读连接解析字体，绝不跨线程共用主线程 SQLite 连接
+            prod_font_conn = _connect_ro(db_path, timeout_ms)
+            prod_rasterizers: dict[int, FrameRasterizer] = {}
 
-            r = FrameRasterizer(
-                base_sizes_by_node_id=base_sizes,
-                image_path_loader=image_loader,
-                font_resolver=font_resolver,
-                subtitle_managed_node_ids=b.subtitle_managed_ids,
-                burn_subtitles=bool(options.burn_subtitles),
-            )
-            shot_rasterizers[s_idx] = r
-            return r
+            def _put(item: tuple[str, Any]) -> bool:
+                while True:
+                    if cancel_event.is_set():
+                        return False
+                    try:
+                        frame_queue.put(item, timeout=0.2)
+                        return True
+                    except queue.Full:
+                        continue
 
-        for frame_idx, (shot_idx, local_t) in enumerate(frame_to_local):
+            try:
+                def get_prod_rast(s_idx: int) -> FrameRasterizer:
+                    r = prod_rasterizers.get(s_idx)
+                    if r is not None:
+                        return r
+                    b = bundles[shots[s_idx].scene_id]
+
+                    def font_resolver(font_ref: Any, weight: int):
+                        return trs._resolve_font(prod_font_conn, root, service, font_ref.font_id, font_ref.source_type, weight)
+
+                    r = FrameRasterizer(
+                        base_sizes_by_node_id=base_sizes,
+                        image_path_loader=image_loader,
+                        font_resolver=font_resolver,
+                        subtitle_managed_node_ids=b.subtitle_managed_ids,
+                        burn_subtitles=bool(options.burn_subtitles),
+                    )
+                    prod_rasterizers[s_idx] = r
+                    return r
+
+                for frame_idx, shot_idx, local_t in frame_plan:
+                    if cancel_event.is_set():
+                        break
+                    shot = shots[shot_idx]
+                    b = bundles[shot.scene_id]
+                    r = get_prod_rast(shot_idx)
+                    snapshot = compile_scene_ir(
+                        b.defn, b.chars, b.events, b.maps, media,
+                        time_us=int(local_t), frame_index=int(frame_idx), seed=0,
+                        subtitle_cues=b.cues if b.cues else None,
+                        audio_anchor_starts_us=b.audio_map,
+                    )
+                    # 镜头线性黑场淡入淡出系数
+                    local_elapsed = int(local_t) - int(shot.trim_start_us)
+                    k_bright = 1.0
+                    if int(shot.fade_in_us) > 0 and local_elapsed < int(shot.fade_in_us):
+                        k_bright = min(k_bright, max(0.0, local_elapsed / float(shot.fade_in_us)))
+                    remain_us = int(shot.duration_us) - local_elapsed
+                    if int(shot.fade_out_us) > 0 and remain_us < int(shot.fade_out_us):
+                        k_bright = min(k_bright, max(0.0, remain_us / float(shot.fade_out_us)))
+                    black_mix = max(0.0, min(1.0, 1.0 - k_bright))
+                    rgba_bytes = r.render_rgba_bytes(snapshot, out_width=width, out_height=height, black_mix=black_mix)
+                    if not _put(("frame", rgba_bytes)):
+                        break
+                _put(("end", None))
+            except Exception as exc:
+                _put(("error", exc))
+            finally:
+                for rr in prod_rasterizers.values():
+                    rr.clear_caches()
+                prod_rasterizers.clear()
+                try:
+                    prod_font_conn.close()
+                except Exception:
+                    pass
+
+        prod_thread = threading.Thread(target=_producer_loop, name=f"dvds-render-prod-{export_id[-6:]}", daemon=True)
+        prod_thread.start()
+        broken_pipe = False
+        while True:
             if cancel_event.is_set():
                 raise _CancelledSignal()
-            b = bundles[shots[shot_idx].scene_id]
-            r = get_rasterizer(shot_idx)
-            snapshot = compile_scene_ir(
-                b.defn,
-                b.chars,
-                b.events,
-                b.maps,
-                media,
-                time_us=int(local_t),
-                frame_index=int(frame_idx),
-                seed=0,
-                subtitle_cues=b.cues if b.cues else None,
-                audio_anchor_starts_us=b.audio_map,
-            )
-            rgba_bytes = r.render_rgba_bytes(snapshot, out_width=width, out_height=height)
             try:
-                proc.stdin.write(rgba_bytes)
-            except (BrokenPipeError, OSError):
+                kind, payload = frame_queue.get(timeout=0.5)
+            except queue.Empty:
+                if proc.poll() is not None and broken_pipe:
+                    break
+                continue
+            if kind == "end":
                 break
-            now = time.monotonic()
-            if now - last_db_write >= 0.4:
-                with _PROGRESS_LOCK:
-                    last_reported = _PROGRESS_FRAMES.get(export_id, frame_idx)
-                _update_job_db(
-                    db_path,
-                    timeout_ms,
-                    export_id,
-                    {"encoded_frames": min(total_frames, max(0, int(last_reported))), "selected_encoder": encoder},
-                )
-                last_db_write = now
+            if kind == "error":
+                raise payload  # type: ignore[misc]
+            if kind == "frame":
+                try:
+                    proc.stdin.write(payload)
+                except (BrokenPipeError, OSError):
+                    broken_pipe = True
+                    break
+                now = time.monotonic()
+                if now - last_db_write >= 0.4:
+                    with _PROGRESS_LOCK:
+                        last_reported = _PROGRESS_FRAMES.get(export_id, 0)
+                    _update_job_db(
+                        db_path,
+                        timeout_ms,
+                        export_id,
+                        {"encoded_frames": min(total_frames, max(0, int(last_reported))), "selected_encoder": encoder},
+                    )
+                    last_db_write = now
 
+        prod_thread.join(timeout=10.0)
         try:
             proc.stdin.close()
         except OSError:
@@ -1010,8 +1064,6 @@ def _run_encode_once_with_progress(
             return 0, err_tail or "编码完成"
         return (rc if rc != 0 else -1), err_tail or f"FFmpeg 退出码 {rc} 或未生成有效输出"
     finally:
-        for r in shot_rasterizers.values():
-            r.clear_caches()
         if proc is not None and proc.poll() is None:
             _terminate_proc(proc, 3.0)
         if err_fh is not None:

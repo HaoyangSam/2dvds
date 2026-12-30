@@ -121,6 +121,12 @@ export interface ApiClientOptions {
   onWarning?: (warnings: ApiWarning[], requestId: string | null) => void;
 }
 
+import type {
+  StoryboardViewData, SaveStoryboardRequestData, SaveStoryboardResultData, FfmpegMachineConfigData, FfmpegCandidatesResponseData,
+  FfmpegProbeRequestData, FfmpegCapabilityReportData, ExportOptionsData, ExportPreflightReportData, ExportJobViewData,
+  ExportJobListResponseData, ExportVerifyResultData,
+} from './types.ts';
+
 export class ApiClientError extends Error {
   readonly code: string;
   readonly category: string;
@@ -869,5 +875,44 @@ export class ApiClient {
     const resp = await fetch(this.assetContentUrl(projectId, assetId, assetRevision));
     if (!resp.ok) throw new Error(`音频内容读取失败（HTTP ${resp.status}）`);
     return resp.arrayBuffer();
+  }
+
+  /* ---------------- 阶段 7：视频制作 API ---------------- */
+  getFfmpegConfig(): Promise<FfmpegMachineConfigData> {
+    return this.request<FfmpegMachineConfigData>('GET', '/system/ffmpeg-config');
+  }
+  saveFfmpegConfig(body: FfmpegMachineConfigData): Promise<FfmpegMachineConfigData> {
+    return this.request<FfmpegMachineConfigData>('PUT', '/system/ffmpeg-config', body);
+  }
+  getFfmpegCandidates(dir?: string): Promise<FfmpegCandidatesResponseData> {
+    const qs = dir ? `?dir=${encodeURIComponent(dir)}` : '';
+    return this.request<FfmpegCandidatesResponseData>('GET', `/system/ffmpeg-candidates${qs}`);
+  }
+  probeFfmpeg(body: FfmpegProbeRequestData = {}): Promise<FfmpegCapabilityReportData> {
+    return this.request<FfmpegCapabilityReportData>('POST', '/system/ffmpeg-probe', body);
+  }
+  getStoryboard(projectId: string): Promise<StoryboardViewData> {
+    return this.request<StoryboardViewData>('GET', `/projects/${encodeURIComponent(projectId)}/storyboard`);
+  }
+  saveStoryboard(projectId: string, body: SaveStoryboardRequestData): Promise<SaveStoryboardResultData> {
+    return this.request<SaveStoryboardResultData>('POST', `/projects/${encodeURIComponent(projectId)}/storyboard/save`, body);
+  }
+  preflightExport(projectId: string, body: ExportOptionsData): Promise<ExportPreflightReportData> {
+    return this.request<ExportPreflightReportData>('POST', `/projects/${encodeURIComponent(projectId)}/export/preflight`, body);
+  }
+  startExport(projectId: string, body: ExportOptionsData): Promise<ExportJobViewData> {
+    return this.request<ExportJobViewData>('POST', `/projects/${encodeURIComponent(projectId)}/exports`, body);
+  }
+  listExportJobs(projectId: string, limit = 50, offset = 0): Promise<ExportJobListResponseData> {
+    return this.request<ExportJobListResponseData>('GET', `/projects/${encodeURIComponent(projectId)}/exports?limit=${limit}&offset=${offset}`);
+  }
+  getExportJob(projectId: string, exportId: string): Promise<ExportJobViewData> {
+    return this.request<ExportJobViewData>('GET', `/projects/${encodeURIComponent(projectId)}/exports/${encodeURIComponent(exportId)}`);
+  }
+  cancelExport(projectId: string, exportId: string): Promise<ExportJobViewData> {
+    return this.request<ExportJobViewData>('POST', `/projects/${encodeURIComponent(projectId)}/exports/${encodeURIComponent(exportId)}/cancel`, {});
+  }
+  verifyExportJob(projectId: string, exportId: string): Promise<ExportVerifyResultData> {
+    return this.request<ExportVerifyResultData>('POST', `/projects/${encodeURIComponent(projectId)}/exports/${encodeURIComponent(exportId)}/verify`, {});
   }
 }

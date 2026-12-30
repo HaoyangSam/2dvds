@@ -186,6 +186,28 @@ _ERROR_STATUS_MAP: dict[str, int] = {
     "MODEL_PLUGIN_MISMATCH": 422,
     "MODEL_API_KEY_INVALID": 422,
     "MODEL_OUTPUT_INVALID": 502,
+    # 阶段 7：视频制作 / 分镜 / FFmpeg 自检 / 导出任务与生命周期保护
+    "STORYBOARD_REVISION_CONFLICT": 409,
+    "EXPORT_JOB_RUNNING": 409,
+    "EXPORT_NOT_RUNNING": 409,
+    "STORYBOARD_SHOT_INVALID": 422,
+    "STORYBOARD_FADE_INVALID": 422,
+    "FFMPEG_PATH_INVALID": 422,
+    "FFMPEG_UNAVAILABLE": 422,
+    "FFMPEG_AAC_MISSING": 422,
+    "EXPORT_MP3_DECODER_MISSING": 422,
+    "EXPORT_PREFLIGHT_FAILED": 422,
+    "EXPORT_OUTPUT_EXISTS": 422,
+    "EXPORT_DIR_FORBIDDEN": 422,
+    "EXPORT_FILENAME_INVALID": 422,
+    "EXPORT_DIMENSIONS_INVALID": 422,
+    "EXPORT_FONT_MISSING": 422,
+    "EXPORT_ANCHOR_UNRESOLVED": 422,
+    "EXPORT_ASSET_FILE_MISSING": 422,
+    "EXPORT_IMAGE_DECODE_FAILED": 422,
+    "DB_VERSION_UNSUPPORTED": 422,
+    "EXPORT_JOB_NOT_FOUND": 404,
+    "EXPORT_ENCODE_FAILED": 500,
 }
 
 
@@ -313,6 +335,23 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
 
     @app.post("/api/v1/projects/close", response_model=CloseProjectResponse)
     def close_project() -> CloseProjectResponse:
+        # 阶段 7 生命周期保护：存在运行中/排队中导出任务时拒绝关闭项目（409 EXPORT_JOB_RUNNING）
+        from app.services import export_runner
+
+        if service.get_current().project is not None:
+            try:
+                export_runner.recover_interrupted_jobs(service)
+                lst = export_runner.list_export_jobs(service, limit=5, recover_stale=False)
+                active_jobs = [j for j in lst.items if j.status in ("pending", "running")]
+            except DomainError:
+                active_jobs = []
+            if active_jobs or export_runner.has_running_export_for_project(service):
+                raise DomainError(
+                    "EXPORT_JOB_RUNNING",
+                    "当前项目有正在运行的导出任务，请先在「视频制作 → 导出」取消或等待导出完成后再关闭项目",
+                    category="conflict",
+                    source="main.close_project",
+                )
         return service.close_project()
 
     def _read_snapshot_status() -> ProjectSnapshotStatusResponse:
@@ -404,7 +443,9 @@ def create_app(config: AppConfig | None = None, project_service: ProjectService 
     from app.api.v1 import subtitles as subtitles_routes
     from app.api.v1 import system as system_routes
     from app.api.v1 import text as text_routes
+    from app.api.v1 import video_export as video_export_routes
 
+    app.include_router(video_export_routes.router)
     app.include_router(fonts_routes.router)
     app.include_router(system_routes.router)
     app.include_router(assets_routes.router)

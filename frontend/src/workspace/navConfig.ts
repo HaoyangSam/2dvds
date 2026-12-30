@@ -120,9 +120,9 @@ export const WORKSPACE_NAV_ITEMS: readonly WorkspaceNavItem[] = [
   {
     key: 'video',
     label: '视频制作',
-    implemented: false,
-    stageLabel: '未实现 · 计划阶段 5',
-    description: '分镜、字幕文字排版与成片预览导出将在视频制作阶段开放（编码加速偏好可在项目主页提前配置，第 7 阶段生效）。',
+    implemented: true,
+    stageLabel: null,
+    description: '分镜镜头串联、整片总时间轴预览、FFmpeg 编码器自检与 MP4/AAC 混流导出（阶段 7）',
   },
   {
     key: 'library',

@@ -1764,3 +1764,192 @@ export interface AiGenerationVerifyResult {
   record_timeline_revision: number;
   detail: string;
 }
+
+/* ---------------- 阶段 7：视频制作（分镜、FFmpeg 自检、导出与核验） ---------------- */
+export type Stage7VideoEncoderMode = 'auto' | 'cpu' | 'hardware';
+export type Stage7ExportStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+
+export interface StoryboardShotData {
+  shot_id: string;
+  scene_id: string;
+  scene_timeline_revision: number;
+  trim_start_us: number;
+  duration_us: number;
+  fade_in_us: number;
+  fade_out_us: number;
+  label: string;
+}
+
+export interface StoryboardViewData {
+  exists: boolean;
+  shots: StoryboardShotData[];
+  revision: number;
+  total_duration_us: number;
+  total_frames: number;
+  updated_at: string | null;
+  idempotent_replay: boolean;
+}
+
+export interface SaveStoryboardRequestData {
+  base_revision: number;
+  command_id: string;
+  shots: StoryboardShotData[];
+}
+
+export interface SaveStoryboardResultData {
+  committed: boolean;
+  idempotent_replay: boolean;
+  revision: number;
+  storyboard: StoryboardViewData;
+  warnings: ApiWarning[];
+}
+
+export interface FfmpegMachineConfigData {
+  ffmpeg_path: string | null;
+}
+
+export interface FfmpegCandidateItemData {
+  path: string;
+  source: string;
+}
+
+export interface FfmpegCandidatesResponseData {
+  candidates: FfmpegCandidateItemData[];
+}
+
+export interface FfmpegProbeRequestData {
+  ffmpeg_path?: string | null;
+  video_encoder_mode?: Stage7VideoEncoderMode | null;
+  preferred_encoder?: 'auto' | 'libx264' | 'h264_nvenc' | 'h264_qsv' | 'h264_amf' | null;
+}
+
+export interface FfmpegCapabilityReportData {
+  ffmpeg_path: string;
+  version_line: string;
+  encoders_listed: string[];
+  decoders_listed: string[];
+  aac_listed: boolean;
+  mp3_decoder_listed: boolean;
+  ffprobe_path: string | null;
+  probes: Array<{ encoder: string; listed_in_ffmpeg: boolean; one_frame_self_check_passed: boolean; note: string }>;
+  selection: {
+    selected_encoder: string;
+    pixel_format: string;
+    color_primaries: string;
+    color_matrix: string;
+    used_fallback: boolean;
+    reason: string;
+  };
+  probed_duration_ms: number;
+  notes: string[];
+}
+
+export interface ExportOptionsData {
+  output_dir: string;
+  filename: string;
+  width?: number | null;
+  height?: number | null;
+  crf?: number;
+  include_audio?: boolean;
+  burn_subtitles?: boolean;
+  overwrite_existing?: boolean;
+  video_encoder_mode?: Stage7VideoEncoderMode | null;
+  preferred_encoder?: 'auto' | 'libx264' | 'h264_nvenc' | 'h264_qsv' | 'h264_amf' | null;
+}
+
+export interface ExportShotPlanData {
+  shot_id: string;
+  scene_id: string;
+  scene_timeline_revision: number;
+  order_index: number;
+  global_start_us: number;
+  global_end_us: number;
+  duration_us: number;
+  trim_start_us: number;
+  frame_count: number;
+}
+
+export interface ExportPreflightIssueData {
+  code: string;
+  severity: 'error' | 'warning';
+  message: string;
+  shot_id?: string | null;
+  scene_id?: string | null;
+}
+
+export interface ExportPreflightReportData {
+  can_export: boolean;
+  issues: ExportPreflightIssueData[];
+  shot_plans: ExportShotPlanData[];
+  total_duration_us: number;
+  total_frames: number;
+  width: number;
+  height: number;
+  fps_num: number;
+  fps_den: number;
+  audio_sample_rate: number;
+  audio_channels: number;
+  estimated_video_bytes_uncompressed_per_frame: number;
+  free_disk_bytes: number | null;
+  suggested_output_dir: string;
+  encoder_summary: {
+    ffmpeg_path: string;
+    ffmpeg_version: string;
+    selected_encoder: string;
+    used_fallback: boolean;
+    listed_hardware_encoders: string[];
+    self_check_passed_encoders: string[];
+  };
+}
+
+export interface ExportJobViewData {
+  export_id: string;
+  status: Stage7ExportStatus;
+  output_path: string;
+  output_dir: string;
+  filename: string;
+  file_sha256: string | null;
+  file_size_bytes: number | null;
+  selected_encoder: string | null;
+  used_fallback: boolean;
+  decision_reason: string;
+  requested_options: ExportOptionsData;
+  source_fingerprint: {
+    storyboard_revision: number;
+    scene_timeline_revisions: Array<{ scene_id: string; revision: number }>;
+    audio_track_revisions: Array<{ scene_id: string; revision: number }>;
+    total_frames: number;
+    total_duration_us: number;
+  };
+  total_frames: number;
+  encoded_frames: number;
+  video_duration_us: number;
+  audio_duration_us: number;
+  container_duration_us: number;
+  error_code: string | null;
+  error_message: string;
+  attempts: Array<{ encoder: string; returncode: number; note: string }>;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface ExportJobListResponseData {
+  items: ExportJobViewData[];
+  total: number;
+}
+
+export interface ExportVerifyResultData {
+  export_id: string;
+  exists: boolean;
+  sha256_matches: boolean;
+  sha256_actual: string | null;
+  decode_self_check_passed: boolean;
+  container_duration_us: number | null;
+  expected_duration_us: number;
+  width: number | null;
+  height: number | null;
+  video_codec: string | null;
+  audio_codec: string | null;
+  message: string;
+}

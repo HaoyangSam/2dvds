@@ -58,6 +58,7 @@ const AssetLibraryPage = lazy(() => import('./modules/library/AssetLibraryPage.t
 const SceneAssemblyPage = lazy(() => import('./modules/scene/SceneAssemblyPage.tsx'));
 const MotionExpressionPage = lazy(() => import('./modules/motion/MotionExpressionPage.tsx'));
 const ModelAdaptersTab = lazy(() => import('./modules/system/ModelAdaptersTab.tsx'));
+const VideoProductionPage = lazy(() => import('./modules/video/VideoProductionPage.tsx'));
 
 function makeCommandId(): string {
   const bytes = new Uint8Array(12);
@@ -336,7 +337,15 @@ export default function App() {
       setCloseSecondConfirmOpen(false);
       return true;
     } catch (err) {
-      message.error(`关闭项目失败：${err instanceof Error ? err.message : String(err)}`);
+      const code = (err as { code?: string } | null)?.code;
+      if (code === 'EXPORT_JOB_RUNNING') {
+        Modal.warning({
+          title: '当前有正在运行的导出任务，无法关闭项目',
+          content: `后端拒绝关闭（错误码 EXPORT_JOB_RUNNING，HTTP 409）：${err instanceof Error ? err.message : String(err)}。请前往左侧「视频制作 → 导出任务与历史」点击「取消导出」或等待导出完成后再关闭项目。`,
+        });
+      } else {
+        message.error(`关闭项目失败：${err instanceof Error ? err.message : String(err)}`);
+      }
       return false;
     } finally {
       setCloseBusy(false);
@@ -1229,7 +1238,16 @@ export default function App() {
                   void openProjectDialog('open');
                 }}
               />
-            ) : activeNav === 'characters' || activeNav === 'scenes' || activeNav === 'motions' ? null : activeNav === 'library' ? (
+            ) : activeNav === 'characters' || activeNav === 'scenes' || activeNav === 'motions' ? null : activeNav === 'video' ? (
+              <Suspense fallback={<Spin />}>
+                <VideoProductionPage
+                  key={project?.id ?? 'no-project'}
+                  api={api}
+                  project={project}
+                  isActive={activeNav === 'video'}
+                />
+              </Suspense>
+            ) : activeNav === 'library' ? (
               <Suspense fallback={<Spin />}>
                 <AssetLibraryPage api={api} project={project} />
               </Suspense>
@@ -1277,7 +1295,7 @@ export default function App() {
                   <Button block onClick={() => void openProjectDialog('create')}>新建项目</Button>
                   <Button block onClick={() => void openProjectDialog('open')}>打开项目</Button>
                   <Button block type="primary" onClick={() => void doSave(false)}>保存项目 (Ctrl+S)</Button>
-                  <Button block onClick={requestCloseProject}>关闭项目</Button>
+                  <Button block data-testid="close-project-btn" onClick={requestCloseProject}>关闭项目</Button>
                 </Space>
               </Card>
               {warnings.length > 0 && (

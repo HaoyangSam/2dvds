@@ -217,7 +217,8 @@ class FrameRasterizer:
         margin = text_canvas_origin_offset(st, 1.0)
         return _apply_opacity(img, node.opacity), affine_to_pil_inverse(node.world_matrix, -float(margin), -float(margin))
 
-    def render_snapshot(self, snapshot: RenderSceneSnapshot) -> Image.Image:
+    def render_snapshot(self, snapshot: RenderSceneSnapshot, *, black_mix: float = 0.0) -> Image.Image:
+        """合成单帧 RGBA 图像；black_mix ∈ [0,1] 表示向纯黑混合比例（用于镜头黑场淡入淡出，1 为纯黑）。"""
         w, h = int(snapshot.media.width), int(snapshot.media.height)
         bg = (28, 33, 44, 255)
         for n in snapshot.nodes:
@@ -249,13 +250,29 @@ class FrameRasterizer:
                 resample=Image.Resampling.BICUBIC,
             )
             canvas.alpha_composite(warped)
+        bm = max(0.0, min(1.0, float(black_mix)))
+        if bm > 0.0:
+            black = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+            blended = Image.blend(black, canvas, 1.0 - bm)
+            black.close()
+            canvas.close()
+            return blended
         return canvas
 
-    def render_rgba_bytes(self, snapshot: RenderSceneSnapshot, *, out_width: int | None = None, out_height: int | None = None) -> bytes:
-        img = self.render_snapshot(snapshot)
-        if out_width is not None and out_height is not None and (img.width != int(out_width) or img.height != int(out_height)):
-            img = img.resize((int(out_width), int(out_height)), Image.Resampling.LANCZOS)
+    def render_rgba_bytes(
+        self,
+        snapshot: RenderSceneSnapshot,
+        *,
+        out_width: int | None = None,
+        out_height: int | None = None,
+        black_mix: float = 0.0,
+    ) -> bytes:
+        img = self.render_snapshot(snapshot, black_mix=black_mix)
         try:
+            if out_width is not None and out_height is not None and (img.width != int(out_width) or img.height != int(out_height)):
+                resized = img.resize((int(out_width), int(out_height)), Image.Resampling.LANCZOS)
+                img.close()
+                img = resized
             return img.tobytes()
         finally:
             img.close()
